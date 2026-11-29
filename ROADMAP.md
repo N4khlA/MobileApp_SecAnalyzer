@@ -113,9 +113,9 @@ self-contained module.
       minified lines; a key repeated on 5+ minified lines is a translation
       table, not a secret). Hermes bytecode is found by its magic bytes and
       its string table read (both function-header sizes, main and static_h),
-      with raw strings as the fallback. *Not done: the `AsyncStorage` rule
-      (minified bundles keep no `AsyncStorage` name to match) and Hermes
-      checked on a real app (F-Droid builds ship plain JS).*
+      with raw strings as the fallback. Checked on Standard Notes (F-Droid,
+      Hermes v96): all 15,626 strings read. *Not done: the `AsyncStorage`
+      rule (minified bundles keep no `AsyncStorage` name to match).*
 - [ ] **Flutter**: extract strings from `libapp.so` and check for `badCertificateCallback`
       returning true and `shared_preferences` holding secrets.
 - [ ] **Xamarin/.NET MAUI**: strings from the `assemblies/*.dll` and `assemblies.blob`

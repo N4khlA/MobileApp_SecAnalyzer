@@ -18,7 +18,9 @@ semantic versioning.
   its string table is read (16- and 12-byte function headers, so both the
   main and static_h Hermes formats) and scanned like dex strings. A file
   whose layout doesn't decode falls back to raw strings. Either way the
-  coverage block says the code itself was not analysed.
+  coverage block says the code itself was not analysed. On Standard Notes
+  (F-Droid, Hermes v96) all 15,626 strings are read, where raw extraction
+  would have merged them into 753 runs, one of them 94,760 characters.
 
 ### Changed
 
