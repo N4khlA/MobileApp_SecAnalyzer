@@ -3,6 +3,7 @@ fixtures, and custom rules through the CLI."""
 
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -16,7 +17,7 @@ from masa.cli import main  # noqa: E402
 from masa.rules import (ALL_RULES, RuleFileError, fixture_failures,  # noqa: E402
                         load_rule_file, merge)
 from masa.samples import build_apk  # noqa: E402
-from masa.scanner import Scanner  # noqa: E402
+from masa.scanner import Scanner, anchors  # noqa: E402
 
 GOOD = """
 [[rule]]
@@ -86,6 +87,25 @@ class LoaderTest(unittest.TestCase):
 class BuiltinTest(unittest.TestCase):
     def test_every_pattern_rule_has_passing_fixtures(self):
         self.assertEqual(fixture_failures(ALL_RULES), [])
+
+    def test_anchors_never_hide_a_match(self):
+        self.assertEqual(anchors(r"(?i)api[_-]?key\s*=\s*(\w+)"), ("api",))
+        self.assertEqual(anchors(r"(?i)Cipher\.getInstance|des/"),
+                         ("cipher.getinstance", "des/"))
+        self.assertIsNone(anchors(r"[a-z]+\d"))  # nothing literal to require
+        self.assertIsNone(anchors(r"(?i)ſecret"))  # long s folds to ASCII
+        # every fixture a rule matches must contain one of its anchors
+        for rule in ALL_RULES:
+            a = anchors(rule.pattern) if rule.pattern else None
+            for text in (rule.tests or {}).get("vulnerable", []):
+                if a and text.isascii() and re.search(rule.pattern, text, re.M):
+                    self.assertTrue(any(x in text.lower() for x in a), rule.id)
+
+    def test_strings_keep_order_and_non_ascii(self):
+        rule = next(r for r in ALL_RULES if r.id == "NET-001")
+        strings = ["nothing", "http://exämple.com/a", "http://insecure-bank.com/b"]
+        hits = Scanner([rule]).scan_strings(strings, "classes.dex", [])
+        self.assertEqual([f.line for f in hits], [1, 2])
 
 
 class CliTest(unittest.TestCase):

@@ -1,6 +1,8 @@
 """Regex-based source/binary scanner over the rule set."""
 
 import re
+from re import _constants as _C
+from re import _parser as _P
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from .models import Finding, Rule, mask_secret
@@ -90,6 +92,52 @@ def inline_suppression(lines: List[str], line_no: int,
     return None
 
 
+def _need(items) -> Optional[Set[str]]:
+    """Lowercased literals one of which every match must contain, or None."""
+    best: Optional[Set[str]] = None
+    run: List[str] = []
+
+    def take(cand: Optional[Set[str]]) -> None:
+        nonlocal best
+        if cand and (best is None or min(map(len, cand)) > min(map(len, best))):
+            best = cand
+
+    def flush() -> None:
+        if run:
+            take({"".join(run).lower()})
+            run.clear()
+    for op, av in items:
+        if op is _C.LITERAL:
+            run.append(chr(av))
+            continue
+        flush()  # lookarounds, classes, anchors etc. just end the literal run
+        if op is _C.SUBPATTERN:
+            take(_need(av[-1]))
+        elif op is _C.ATOMIC_GROUP:
+            take(_need(av))
+        elif op is _C.BRANCH:
+            alts = [_need(b) for b in av[1]]
+            if all(alts):
+                take(set().union(*alts))
+        elif op in (_C.MAX_REPEAT, _C.MIN_REPEAT, _C.POSSESSIVE_REPEAT) and av[0]:
+            take(_need(av[2]))
+    flush()
+    return best
+
+
+def anchors(pattern: str) -> Optional[Tuple[str, ...]]:
+    """Cheap prefilter for a regex: any match contains one of these (in a
+    lowercased ASCII string). None means no safe anchor, always run it."""
+    try:
+        need = _need(_P.parse(pattern))
+    except Exception:  # private sre API: if it moves, just skip the prefilter
+        return None
+    # (?i) lets s/k/i match non-ASCII letters, so only ASCII anchors vs ASCII text
+    if not need or not all(a.isascii() for a in need):
+        return None
+    return tuple(sorted(need))
+
+
 class CompiledRule:
     def __init__(self, rule: Rule) -> None:
         self.rule = rule
@@ -98,6 +146,7 @@ class CompiledRule:
             if rule.pattern_not else None
         self.inside_re = re.compile(rule.pattern_inside, re.MULTILINE) \
             if rule.pattern_inside else None
+        self.anchors = anchors(rule.pattern) if rule.pattern else None
         self.targets = rule.targets
 
     def applies_to(self, kind: str) -> bool:
@@ -122,8 +171,12 @@ class Scanner:
         if kind != "doc" and _LICENSE_TEXT.search(content[:600]):
             kind = "doc"
         has_ignore = "masa-ignore" in content
+        low = content.lower() if content.isascii() else None
         for rid, cr in self.compiled.items():
             if not cr.re or not cr.applies_to(kind):
+                continue
+            if low is not None and cr.anchors and not any(
+                    a in low for a in cr.anchors):
                 continue
             spans = [x.span() for x in cr.inside_re.finditer(content)] \
                 if cr.inside_re else None
@@ -171,15 +224,29 @@ class Scanner:
         active = [cr for cr in self.compiled.values()
                   if cr.re and cr.applies_to(kind)
                   and not (crypto_lib and cr.rule.owasp == "M10")]
-        for i, s in enumerate(strings):
-            for cr in active:
+        # non-ASCII strings skip the prefilter (see anchors) and always run
+        low = [x.lower() if x.isascii() else "" for x in strings]
+        always = [i for i, x in enumerate(strings) if not x.isascii()]
+        hits = []
+        for rank, cr in enumerate(active):
+            if cr.anchors is None:
+                cand: Iterable[int] = range(len(strings))
+            else:
+                found = set(always)
+                for a in cr.anchors:
+                    found.update(i for i, x in enumerate(low) if a in x)
+                cand = sorted(found)
+            for i in cand:
+                s = strings[i]
                 m = cr.re.search(s)
                 if m and not (cr.not_re and cr.not_re.search(s)) and not (
                         cr.inside_re and not cr.inside_re.search(s)):
-                    findings.append(Finding(
+                    hits.append((i, rank, Finding(
                         cr.rule, file=filename, line=offset_base + i,
                         snippet=s, match=mask_secret(m.group(0)),
-                        evidence_type="binary"))
+                        evidence_type="binary")))
+        hits.sort(key=lambda h: h[:2])  # same order as string-by-string
+        findings.extend(h[2] for h in hits)
         return findings
 
     def scan_all(self, files: List[Tuple[str, str]], findings: Optional[List[Finding]] = None) -> List[Finding]:

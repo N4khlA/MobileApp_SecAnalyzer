@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Faster scans of large apps: each rule now gets literal anchors derived
+  from its regex (text any match must contain), and a string or file without
+  one is skipped without running the regex. Findings are unchanged; on four
+  F-Droid apps scans took 32–47% less time (Element 75 → 40 s, OsmAnd
+  94 → 64 s, Wikipedia 43 → 27 s), except Termux, where time goes to native
+  libraries rather than regexes. Non-ASCII text always gets the full regex,
+  since `(?i)` folds some non-ASCII letters to ASCII.
+
 ## [2.0.0] - 2026-11-29
 
 masa now reads code, not just strings, and its rules are data.
