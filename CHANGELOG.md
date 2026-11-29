@@ -24,6 +24,13 @@ semantic versioning.
 
 ### Changed
 
+- The literal-anchor prefilter now also covers non-ASCII text, which used
+  to always run every regex. Lowercasing plus mapping dotless i and long s
+  to `i`/`s` keeps every match `(?i)` could make (checked against every
+  code point in the tests). Standard Notes, whose web assets include
+  multi-megabyte non-ASCII one-line JS files, scans in 63 s instead of
+  194 s with identical findings: one rule (IPC-001) had been backtracking
+  through a 2.7 MB line at every `var`.
 - On minified lines (over 240 characters) a finding's snippet is the 240
   characters around the match rather than the start of the line, and
   `pattern-not` checks that window instead of the whole line. Snippets

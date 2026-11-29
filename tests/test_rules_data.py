@@ -17,7 +17,7 @@ from masa.cli import main  # noqa: E402
 from masa.rules import (ALL_RULES, RuleFileError, fixture_failures,  # noqa: E402
                         load_rule_file, merge)
 from masa.samples import build_apk  # noqa: E402
-from masa.scanner import Scanner, anchors  # noqa: E402
+from masa.scanner import Scanner, _fold, anchors  # noqa: E402
 
 GOOD = """
 [[rule]]
@@ -106,6 +106,23 @@ class BuiltinTest(unittest.TestCase):
         strings = ["nothing", "http://exämple.com/a", "http://insecure-bank.com/b"]
         hits = Scanner([rule]).scan_strings(strings, "classes.dex", [])
         self.assertEqual([f.line for f in hits], [1, 2])
+
+    def test_fold_keeps_every_case_insensitive_match(self):
+        # an ASCII anchor must survive _fold wherever (?i) would match it
+        text = "".join(chr(u) for u in range(0x80, 0x110000)
+                       if not 0xD800 <= u <= 0xDFFF)
+        for a in "abcdefghijklmnopqrstuvwxyz":
+            for m in re.finditer(a, text, re.I):
+                self.assertIn(a, _fold(m.group()), hex(ord(m.group())))
+
+    def test_non_ascii_text_is_prefiltered_and_still_matched(self):
+        rule = next(r for r in ALL_RULES if r.id == "SEC-009")
+        hits = Scanner([rule]).scan_text(
+            '// é\nString ſecret = "x"; String passworD = "hunter22";',
+            "A.java", [])
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(Scanner([rule]).scan_text(
+            '// é\nString DB_PASSWORD = "SuperSecret1!";', "A.java", []))
 
 
 class CliTest(unittest.TestCase):

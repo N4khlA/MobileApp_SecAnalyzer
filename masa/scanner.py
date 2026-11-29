@@ -126,14 +126,25 @@ def _need(items) -> Optional[Set[str]]:
     return best
 
 
+# (?i) also matches dotless i to i and long s to s, which lower() keeps
+# apart (Kelvin K and dotted I already lower to k and i); checked against
+# every code point in tests
+_FOLD = {0x131: "i", 0x17F: "s"}
+
+
+def _fold(text: str) -> str:
+    low = text.lower()
+    return low if text.isascii() else low.translate(_FOLD)
+
+
 def anchors(pattern: str) -> Optional[Tuple[str, ...]]:
     """Cheap prefilter for a regex: any match contains one of these (in a
-    lowercased ASCII string). None means no safe anchor, always run it."""
+    string folded by _fold). None means no safe anchor, always run it."""
     try:
         need = _need(_P.parse(pattern))
     except Exception:  # private sre API: if it moves, just skip the prefilter
         return None
-    # (?i) lets s/k/i match non-ASCII letters, so only ASCII anchors vs ASCII text
+    # _fold is only proven for ASCII anchors
     if not need or not all(a.isascii() for a in need):
         return None
     return tuple(sorted(need))
@@ -189,11 +200,11 @@ class Scanner:
         if kind != "doc" and _LICENSE_TEXT.search(content[:600]):
             kind = "doc"
         has_ignore = "masa-ignore" in content
-        low = content.lower() if content.isascii() else None
+        low = _fold(content)
         for rid, cr in self.compiled.items():
             if not cr.re or not cr.applies_to(kind):
                 continue
-            if low is not None and cr.anchors and not any(
+            if cr.anchors and not any(
                     a in low for a in cr.anchors):
                 continue
             spans = [x.span() for x in cr.inside_re.finditer(content)] \
@@ -257,15 +268,13 @@ class Scanner:
         active = [cr for cr in self.compiled.values()
                   if cr.re and cr.applies_to(kind)
                   and not (crypto_lib and cr.rule.owasp == "M10")]
-        # non-ASCII strings skip the prefilter (see anchors) and always run
-        low = [x.lower() if x.isascii() else "" for x in strings]
-        always = [i for i, x in enumerate(strings) if not x.isascii()]
+        low = [_fold(x) for x in strings]
         hits = []
         for rank, cr in enumerate(active):
             if cr.anchors is None:
                 cand: Iterable[int] = range(len(strings))
             else:
-                found = set(always)
+                found: Set[int] = set()
                 for a in cr.anchors:
                     found.update(i for i, x in enumerate(low) if a in x)
                 cand = sorted(found)
