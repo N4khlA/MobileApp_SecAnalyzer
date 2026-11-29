@@ -1,7 +1,7 @@
 # Mobile App Security Analyzer (`masa`)
 
 [![ci](https://github.com/N4khlA/MobileApp_SecAnalyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/N4khlA/MobileApp_SecAnalyzer/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![OWASP Mobile Top 10](https://img.shields.io/badge/OWASP-Mobile%20Top%2010%20(2023)-red.svg)](https://owasp.org/www-project-mobile-top-10/)
 
@@ -13,11 +13,12 @@ It automatically evaluates application binaries and source code against the **OW
 
 ## Key Features
 
-- **Zero External Dependencies**: Runs strictly on Python 3 standard library (`zipfile`, `xml.etree`, `plistlib`, `re`, `struct`).
+- **Zero External Dependencies**: Runs strictly on the Python 3.11+ standard library (`zipfile`, `xml.etree`, `plistlib`, `tomllib`, `re`, `struct`).
+- **Rules as Data**: every pattern rule is a TOML entry with CWE/MASVS ids, `pattern-not`/`pattern-inside` refinements and vulnerable/safe fixtures (`masa/data/rules/`). Add your own with `--rules my-rules/` and check them with `masa rules --test` ([docs/RULES.md](docs/RULES.md)).
 - **Android & iOS Support**:
   - **Android**: Parses binary AXML (`AndroidManifest.xml`), DEX string tables and bytecode, resource files, and ELF `.so` native libraries.
-- **Bytecode Analysis (no decompiler)**: decodes Dalvik instructions and follows literals, fields and call results through registers and up to three calls, so masa reports what actually reaches an API: a literal AES key, an all-zero IV, a password field passed to `Log.d`, `setJavaScriptEnabled(true)`. Each finding names the method and the value trace.
-- **Intent Taint Tracking**: in exported components, data from the incoming Intent (extras, deep-link URI) is followed into `startActivity` (intent redirection), `rawQuery`/`execSQL` (SQL injection), `new File` (path traversal) and `WebView.loadUrl`, e.g. `MainActivity.onNewIntent: S(onNewIntent intent) -> new File(parameter 1)`.
+- **Bytecode Analysis (no decompiler)**: decodes Dalvik instructions into basic blocks (branches, switches, try/catch) and follows literals, fields and call results along real paths and up to three calls, so masa reports what actually reaches an API: a literal AES key, an all-zero IV, a password field passed to `Log.d`, `setJavaScriptEnabled(true)`. Each finding names the method and the value trace.
+- **Intent and Provider Taint Tracking**: in exported components, data from the incoming Intent (extras, deep-link URI) or a content provider's `selection`/`projection`/`sortOrder` is followed into `startActivity` (intent redirection), `rawQuery`/`execSQL` (SQL injection), `new File` (path traversal) and `WebView.loadUrl`, e.g. `MainActivity.onNewIntent: S(onNewIntent intent) -> new File(parameter 1)`.
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
@@ -86,6 +87,13 @@ masa rules
 # Filter rules by category (secrets, crypto, storage, network, ipc, auth,
 # config, privacy, native, etc.)
 masa rules --category crypto
+
+# Run every rule's vulnerable/safe fixtures (or those of your own rule files)
+masa rules --test
+masa rules --test my-rules/
+
+# Scan with extra rules of your own (format: docs/RULES.md)
+masa analyze app.apk --rules my-rules/
 ```
 
 ---
@@ -140,7 +148,7 @@ String k = md5(url);
 
 `masa-ignore` with no ids silences every rule on that line. For findings
 without a line (manifest, binary and behaviour checks) or for whole folders,
-use `.masa.toml` (Python 3.11+) or `.masa.json` in the directory you run
+use `.masa.toml` or `.masa.json` in the directory you run
 masa from, or pass `--config PATH`:
 
 ```toml
@@ -219,7 +227,7 @@ finding is labelled against written criteria
 
 | | |
 |---|---|
-| Precision (findings that are true) | **83%** (945/1,143) |
+| Precision (findings that are true) | **83%** (952/1,150) |
 | Recall (known weaknesses found) | **100%** (14/14) |
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
@@ -272,8 +280,8 @@ masa/
 ├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
 ├── scanner.py        # High-performance regex text/string scanner
-├── rules.py          # Detection rule definitions (OWASP 2023 & 2016)
-├── taxonomy.py       # CWE and MASVS v2 ids per rule
+├── rules.py          # Loads and validates the TOML rules, runs their fixtures
+├── data/rules/       # The rules: one TOML file per category (docs/RULES.md)
 ├── policy.py         # Config-file suppressions and baseline matching
 ├── models.py         # Core data models (Rule, Finding, PositiveCheck)
 ├── report.py         # Compliance scoring and JSON/MD/HTML/SARIF generators

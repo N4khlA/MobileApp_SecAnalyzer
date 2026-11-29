@@ -1,0 +1,53 @@
+# masa rules: auth. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "ATH-001"
+title = "WebView Password Saving Enabled"
+severity = "high"
+owasp = "M3"
+cwe = "CWE-312"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)setSavePassword\s*\(\s*true\b'
+description = "WebView password saving stores credentials in the shared WebView data store without protection."
+remediation = "Disable password saving; rely on the OS credential manager."
+
+[rule.test]
+vulnerable = ['web.getSettings().setSavePassword(true);']
+safe = ['web.getSettings().setSavePassword(false);']
+
+[[rule]]
+id = "ATH-002"
+title = "Insecure Client-Side Authorization Check"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-602"
+masvs = "MASVS-AUTH-1"
+pattern = '(?i)(?:isAdmin\s*\(\s*\)\s*\{[^}]{0,60}return\s+true|isPremiumUser|hasAccess\b.{0,80}return\s+(?:true|1)\b)'
+description = "Authorization decisions are made purely client-side and can be bypassed by modifying the app or its storage."
+remediation = "Enforce authorization server-side on every request."
+
+[rule.test]
+vulnerable = ['private boolean isAdmin() { return true; }']
+safe = ['boolean admin = server.checkRole(token, "admin");']
+
+[[rule]]
+id = "ATH-003"
+title = "Biometric Auth Not Bound to a Key"
+severity = "high"
+owasp = "M3"
+cwe = "CWE-287"
+masvs = "MASVS-AUTH-2"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "Biometric authentication is used as a yes/no check (LAContext.evaluatePolicy / BiometricPrompt without a CryptoObject). A hook such as Frida flips the result and skips the check entirely."
+remediation = "Gate a Keychain/Keystore key on biometrics (SecAccessControl with .biometryCurrentSet, or BiometricPrompt with a CryptoObject) and use that key to unlock the secret."
+
+[[rule]]
+id = "ATH-004"
+title = "Custom URL Scheme Registered (iOS)"
+severity = "low"
+owasp = "M3"
+cwe = "CWE-939"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The app registers custom URL schemes. Any other app can claim the same scheme, so links carrying tokens or actions can be intercepted or forged."
+remediation = "Prefer Universal Links for anything sensitive, and validate every parameter received through a URL scheme."

@@ -94,6 +94,10 @@ class CompiledRule:
     def __init__(self, rule: Rule) -> None:
         self.rule = rule
         self.re = re.compile(rule.pattern, re.MULTILINE) if rule.pattern else None
+        self.not_re = re.compile(rule.pattern_not, re.MULTILINE) \
+            if rule.pattern_not else None
+        self.inside_re = re.compile(rule.pattern_inside, re.MULTILINE) \
+            if rule.pattern_inside else None
         self.targets = rule.targets
 
     def applies_to(self, kind: str) -> bool:
@@ -121,9 +125,16 @@ class Scanner:
         for rid, cr in self.compiled.items():
             if not cr.re or not cr.applies_to(kind):
                 continue
+            spans = [x.span() for x in cr.inside_re.finditer(content)] \
+                if cr.inside_re else None
             for m in cr.re.finditer(content):
+                if spans is not None and not any(
+                        a <= m.start() and m.end() <= b for a, b in spans):
+                    continue
                 line_no = content.count("\n", 0, m.start()) + 1
                 line = lines[line_no - 1] if line_no <= len(lines) else ""
+                if cr.not_re and cr.not_re.search(line):
+                    continue
                 match = m.group(0)
                 snippet = line.strip()[:240] if line else ""
                 if rid in _URL_RULES and line.lstrip().startswith(
@@ -163,7 +174,8 @@ class Scanner:
         for i, s in enumerate(strings):
             for cr in active:
                 m = cr.re.search(s)
-                if m:
+                if m and not (cr.not_re and cr.not_re.search(s)) and not (
+                        cr.inside_re and not cr.inside_re.search(s)):
                     findings.append(Finding(
                         cr.rule, file=filename, line=offset_base + i,
                         snippet=s, match=mask_secret(m.group(0)),

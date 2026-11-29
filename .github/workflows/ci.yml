@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -53,7 +53,7 @@ jobs:
           python -m venv /tmp/masa-venv
           /tmp/masa-venv/bin/pip install dist/*.whl
           /tmp/masa-venv/bin/masa --version
-          /tmp/masa-venv/bin/masa rules > /dev/null
+          /tmp/masa-venv/bin/masa rules --test
 
   action:
     runs-on: ubuntu-22.04

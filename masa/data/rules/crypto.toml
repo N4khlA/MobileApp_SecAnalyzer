@@ -1,0 +1,181 @@
+# masa rules: crypto. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "CRY-001"
+title = "Deprecated DES / 3DES Cipher"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''[\"']DES(?:ede)?(?:/[A-Za-z0-9]+/[A-Za-z0-9]+)?[\"']|^DES(?:ede)?(?:/[A-Za-z0-9]+/[A-Za-z0-9]+)?$|kCCAlgorithm3?DES\b'''
+description = "DES and 3DES are legacy ciphers with a 56/112-bit effective key size, broken by modern brute-force and meet-in-the-middle attacks."
+remediation = "Use AES-256 with a GCM/ChaCha20 authenticated mode."
+
+[rule.test]
+vulnerable = ['Cipher.getInstance("DES/ECB/PKCS5Padding");']
+safe = ['Cipher.getInstance("AES/GCM/NoPadding");']
+
+[[rule]]
+id = "CRY-002"
+title = "MD5 Hash Function"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-328"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)(?:MessageDigest\.getInstance\s*\(\s*['\"]MD5|CC_MD5|(?<!Hashing\.)md5\s*\()'''
+description = "MD5 is cryptographically broken (collision attacks) and must not be used for password hashing, signatures or integrity checks."
+remediation = "Use SHA-256/384 or an HMAC for integrity; Argon2/scrypt/PBKDF2 for password hashing."
+
+[rule.test]
+vulnerable = ['MessageDigest.getInstance("MD5");']
+safe = ['MessageDigest.getInstance("SHA-256");']
+
+[[rule]]
+id = "CRY-003"
+title = "SHA-1 Hash Function"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-328"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)(?:MessageDigest\.getInstance\s*\(\s*['\"]SHA-?1|CC_SHA1|(?<!Hashing\.)sha1\s*\()'''
+description = "SHA-1 is deprecated; collision attacks (SHAttered) are practical."
+remediation = "Migrate to SHA-256 or stronger."
+
+[rule.test]
+vulnerable = ['MessageDigest.getInstance("SHA-1");']
+safe = ['MessageDigest.getInstance("SHA-256");']
+
+[[rule]]
+id = "CRY-004"
+title = "RC4 Stream Cipher"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)[\"'](?:RC4|ARCFOUR)[\"']|^(?:RC4|ARCFOUR)$|kCCAlgorithmRC4\b'''
+description = "RC4 is broken (bias attacks) and prohibited by TLS standards."
+remediation = "Use AES-GCM or ChaCha20-Poly1305."
+
+[rule.test]
+vulnerable = ['Cipher.getInstance("RC4");']
+safe = ['String note = "RC4 is disabled here";']
+
+[[rule]]
+id = "CRY-005"
+title = "ECB Encryption Mode"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+pattern = '(?i)\b(?:AES|DES|DESede|Blowfish)/ECB\b'
+description = "ECB mode encrypts identical plaintext blocks to identical ciphertext, leaking data patterns (classic penguin problem)."
+remediation = "Use GCM/CBC with a random IV (prefer authenticated GCM)."
+
+[rule.test]
+vulnerable = ['Cipher.getInstance("AES/ECB/PKCS5Padding");']
+safe = ['Cipher.getInstance("AES/GCM/NoPadding");']
+
+[[rule]]
+id = "CRY-006"
+title = "Hardcoded Initialization Vector"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-1204"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)\b(?:iv|init[_-]?vector|initialization[_-]?vector)\b\s*[:=]\s*['\"][0-9A-Za-z+/=]{8,}['\"]'''
+description = "A static IV makes CBC/CTR modes deterministic and enables plaintext recovery attacks."
+remediation = "Generate a fresh random IV per encryption operation (AES-GCM includes an implicit nonce)."
+
+[rule.test]
+vulnerable = ['String iv = "1234567890123456";']
+safe = ['byte[] iv = new byte[16]; random.nextBytes(iv);']
+
+[[rule]]
+id = "CRY-007"
+title = "Hardcoded Salt"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-760"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)\bsalt\s*[:=]\s*['\"][^'\"]{2,}['\"]'''
+description = "A static salt defeats the purpose of per-user salting in key derivation; identical passwords yield identical keys."
+remediation = "Generate a unique random salt per user and store it alongside the hash."
+
+[rule.test]
+vulnerable = ['String salt = "s3cr3tSalt";']
+safe = ['byte[] salt = new byte[16]; random.nextBytes(salt);']
+
+[[rule]]
+id = "CRY-008"
+title = "Raw Password Used as Crypto Key"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-916"
+masvs = "MASVS-CRYPTO-2"
+pattern = '''(?i)(?:SecretKeySpec|SecretKeyFactory)[^;\n]{0,40}\.[^;\n]{0,40}getBytes\s*\(|new\s+SecretKeySpec\s*\(\s*['\"][^'\"]{4,}['\"]'''
+description = "Using a password (or a hardcoded literal) directly as an AES key yields a low-entropy, brute-forceable key."
+remediation = "Derive keys with PBKDF2/scrypt/Argon2 using a random salt and high iteration counts."
+
+[rule.test]
+vulnerable = ['new SecretKeySpec(password.getBytes("UTF-8"), "AES");']
+safe = ['SecretKey key = (SecretKey) keyStore.getKey("alias", null);']
+
+[[rule]]
+id = "CRY-009"
+title = "Custom XOR Cryptography"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+pattern = '(?i)(?:xor\w*(?:encrypt|encode|decode)|data\[i\]\s*\^|chars?\[i\]\s*\^|custom\s+(?:encrypt|encryption|cryptography|encryptor))'
+description = "Custom XOR 'encryption' is trivially reversible with known plaintext and offers no real confidentiality. Homegrown cryptography is almost always broken."
+remediation = "Use a vetted cryptographic library with authenticated encryption."
+
+[rule.test]
+vulnerable = ['private String xorEncrypt(byte[] data, byte[] key) {']
+safe = ['Cipher c = Cipher.getInstance("AES/GCM/NoPadding");']
+
+[[rule]]
+id = "CRY-010"
+title = "Seeded Random for Security Use"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-335"
+masvs = "MASVS-CRYPTO-1"
+pattern = '(?i)\bRandom\s*\(\s*\d+\s*\)'
+description = "A deterministically seeded PRNG produces predictable output; if used for keys, nonces or tokens it is guessable."
+remediation = "Use SecureRandom / SecRandomCopyBytes with OS entropy."
+
+[rule.test]
+vulnerable = ['Random r = new Random(1337);']
+safe = ['SecureRandom r = new SecureRandom();']
+
+[[rule]]
+id = "CRY-011"
+title = "RSA Without OAEP Padding"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-780"
+masvs = "MASVS-CRYPTO-1"
+pattern = '(?i)RSA/(?:ECB|None)/(?:PKCS1Padding|NoPadding)'
+description = "RSA with PKCS#1 v1.5 or no padding is vulnerable to Bleichenbacher and plaintext-recovery attacks."
+remediation = "Use RSA-OAEP (or better, move to ECDH/AES-GCM)."
+
+[rule.test]
+vulnerable = ['Cipher.getInstance("RSA/ECB/PKCS1Padding");']
+safe = ['Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");']
+
+[[rule]]
+id = "CRY-012"
+title = "Legacy Crypto Providers"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+pattern = '''(?i)(?:Cipher\.getInstance\s*\(\s*['\"](?:RSA|DES|DESede|RC4|Blowfish)|com\.sun\.crypto|CryptoPP|OpenSSL\s+crypto)'''
+description = "Legacy ciphers or provider imports are present. Deprecated providers often ship weak defaults."
+remediation = "Use the platform Keystore/Keychain-backed algorithms (AES-GCM, ChaCha20) and pin the algorithm parameters explicitly."
+
+[rule.test]
+vulnerable = ['Cipher.getInstance("DESede");']
+safe = ['Cipher.getInstance("AES/GCM/NoPadding");']

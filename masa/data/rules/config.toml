@@ -1,0 +1,108 @@
+# masa rules: config. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "CFG-004"
+title = "Debuggable Application"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-489"
+masvs = "MASVS-RESILIENCE-4"
+pattern = '''(?i)android:debuggable\s*=\s*[\"']true[\"']|setFlags\s*\(\s*FLAG_DEBUGGABLE'''
+description = "A debuggable build allows debugger attachment, which enables runtime memory inspection and method tampering."
+remediation = "Ship release builds with debuggable=false."
+
+[rule.test]
+file = "AndroidManifest.xml"
+vulnerable = ['<application android:debuggable="true">']
+safe = ['<application android:debuggable="false">']
+
+[[rule]]
+id = "CFG-001"
+title = "Exported Component Without Permission"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-926"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "An application component (activity/service/receiver/provider) is exported to other apps without a permission requirement, letting any app on the device invoke it or feed it data."
+remediation = "Remove android:exported or require a signature-level permission."
+
+[[rule]]
+id = "CFG-002"
+title = "Backup Enabled (allowBackup=true)"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-530"
+masvs = "MASVS-STORAGE-2"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "android:allowBackup=\"true\" lets adb/cloud backup extract app data including unencrypted preferences and databases."
+remediation = "Set allowBackup=false or provide explicit backup rules that exclude sensitive data."
+
+[[rule]]
+id = "CFG-003"
+title = "Backup Enabled Without Backup Rules"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-530"
+masvs = "MASVS-STORAGE-2"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "Backup is implicitly enabled (allowBackup defaults to true) and no full-backup-content rules exist, so sensitive data may be included in backups."
+remediation = "Set allowBackup=false or add res/xml backup rules excluding sensitive files."
+
+[[rule]]
+id = "CFG-005"
+title = "Staging/Test Endpoint in Production Build"
+severity = "low"
+owasp = "M8"
+cwe = "CWE-1051"
+pattern = '''(?i)\bhttps?://(?![^\s'\"<>]*\*)(?=[a-z0-9.-]*(?<![a-z0-9])(?:staging|stage|stg|sandbox|test|testing|dev|qa|uat|preprod|internal)\d*[.-][a-z0-9])[a-z0-9.-]+|\bhttps?://(?![^\s'\"<>]*\*)[a-z0-9.-]+\.(?:test|internal|local)(?![a-z0-9.-])'''
+description = "A staging/test endpoint is reachable from the shipped app; it may leak production credentials or accept test data."
+remediation = "Remove staging endpoints from release builds."
+
+[rule.test]
+vulnerable = ['String staging = "https://api.vulnbank.staging.internal/v1/ping";']
+safe = ['String prod = "https://api.vulnbank.com/v1/ping";']
+
+[[rule]]
+id = "CFG-006"
+title = "Content Provider Partially Protected"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-926"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "An exported content provider sets only readPermission or only writePermission, so the other direction is open to every app."
+remediation = "Set both android:readPermission and android:writePermission (signature level), or a single android:permission."
+
+[[rule]]
+id = "CFG-007"
+title = "Component Guarded by Weak Custom Permission"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-732"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "An exported component is protected by a custom permission whose protectionLevel is normal or dangerous. Any app can request a normal permission, so the guard does not keep other apps out."
+remediation = "Use android:protectionLevel=\"signature\" (or signature|knownSigner for partner apps)."
+
+[[rule]]
+id = "CFG-008"
+title = "Deprecated signatureOrSystem Protection Level"
+severity = "low"
+owasp = "M8"
+cwe = "CWE-477"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "A custom permission uses signatureOrSystem, deprecated since API 23. Pre-installed system apps also get it."
+remediation = "Use protectionLevel=\"signature\" (add |privileged only for platform apps)."
+
+[[rule]]
+id = "CFG-009"
+title = "Overly Broad URI Permission Grant"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-668"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "A <grant-uri-permission> covers the whole provider (path=\"/\", pathPrefix=\"/\" or pathPattern=\".*\"), so one granted URI can expose every row or file it serves."
+remediation = "Scope grants to a dedicated sub-path such as pathPrefix=\"/shared/\"."

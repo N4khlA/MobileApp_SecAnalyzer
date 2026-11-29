@@ -19,7 +19,7 @@ from .report import (
     write_markdown,
     write_sarif,
 )
-from .rules import ALL_RULES, rules_for_category
+from .rules import ALL_RULES, fixture_failures, load_rules, merge
 
 # Exit codes, matching Semgrep and Bandit. argparse already exits 2 on bad usage.
 EXIT_OK = 0
@@ -73,11 +73,13 @@ def _load_policy(args: argparse.Namespace):
 
 def cmd_analyze(args: argparse.Namespace) -> Dict[str, Any]:
     config, baseline = _load_policy(args)
+    rules = merge(ALL_RULES, load_rules(getattr(args, "rules", None) or ()))
     platform = detect_platform(args.input)
     if platform == "android":
-        result = analyze_apk(args.input, use_decompiler=not args.no_decompile)
+        result = analyze_apk(args.input, use_decompiler=not args.no_decompile,
+                             rules=rules)
     else:
-        result = analyze_ipa(args.input)
+        result = analyze_ipa(args.input, rules=rules)
     meta: Dict[str, Any] = {"path": os.path.abspath(args.input)}
     try:
         meta["sha256"] = _sha256(args.input)
@@ -87,7 +89,7 @@ def cmd_analyze(args: argparse.Namespace) -> Dict[str, Any]:
         policy.apply_ignores(result.findings, config["ignore"])
         result.notes.append("config: %s (%d ignore rule(s))" %
                             (config["path"], len(config["ignore"])))
-    rules_ref = [r.to_dict() for r in ALL_RULES]
+    rules_ref = [r.to_dict() for r in rules]
     report = build_report(result, meta, rules_ref, baseline=baseline,
                           baseline_path=getattr(args, "baseline", None))
     print(console_summary(report))
@@ -129,9 +131,18 @@ def gate(report: Dict[str, Any], fail_on: str = "none",
 
 
 def cmd_rules(args: argparse.Namespace) -> int:
-    rules = ALL_RULES
+    rules = load_rules(args.paths) if args.paths else ALL_RULES
     if args.category:
-        rules = rules_for_category(args.category)
+        rules = [r for r in rules if r.category == args.category]
+    if args.test:
+        failures = fixture_failures(rules)
+        for line in failures:
+            print("FAIL %s" % line)
+        n = sum(len(r.tests.get(k, [])) for r in rules
+                for k in ("vulnerable", "safe"))
+        print("%d rules, %d fixtures, %d failure(s)" % (
+            len(rules), n, len(failures)))
+        return EXIT_GATE if failures else EXIT_OK
     for r in rules:
         print("%-9s %-8s %-4s %-9s %-19s %s" % (
             r.id, r.severity, r.owasp, r.cwe or "-", r.masvs or "-", r.title))
@@ -192,9 +203,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     pa.add_argument("--config", metavar="PATH",
                     help="suppression config (default: .masa.toml or "
                          ".masa.json in the current directory)")
+    pa.add_argument("--rules", metavar="PATH", action="append",
+                    help="extra rule file or directory of *.toml rules "
+                         "(repeatable; format in docs/RULES.md)")
     pa.set_defaults(func=cmd_analyze)
 
-    pr = sub.add_parser("rules", help="list detection rules")
+    pr = sub.add_parser("rules", help="list (or --test) detection rules")
+    pr.add_argument("paths", nargs="*", metavar="PATH",
+                    help="rule files or directories instead of the built-in "
+                         "rules")
+    pr.add_argument("--test", action="store_true",
+                    help="run each rule's vulnerable/safe fixtures; exit 1 "
+                         "on a failure")
     pr.add_argument("--category", help="filter by category "
                                        "(secrets/crypto/storage/network/ipc/"
                                        "auth/config/privacy/native/...)")

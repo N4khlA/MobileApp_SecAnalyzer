@@ -84,7 +84,7 @@ def _nested(d, *keys):
     return cur
 
 
-def analyze_ipa(input_path, out_dir=None):
+def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
     """Analyze an IPA file or iOS .app directory."""
     result = AnalysisResult()
     result.platform = "ios"
@@ -113,7 +113,7 @@ def analyze_ipa(input_path, out_dir=None):
             info.get("CFBundleName")
 
         findings = []
-        scanner_ = scanner.Scanner(ALL_RULES)
+        scanner_ = scanner.Scanner(rules)
 
         # ---- Info.plist / config checks ----
         _plist_checks(result, findings, info, plist_path)

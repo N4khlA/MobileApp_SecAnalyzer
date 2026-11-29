@@ -18,7 +18,6 @@ from masa.models import Finding  # noqa: E402
 from masa.report import build_sarif  # noqa: E402
 from masa.rules import ALL_RULES, BY_ID  # noqa: E402
 from masa.scanner import Scanner, file_kind, inline_suppression  # noqa: E402
-from masa.taxonomy import TAXA  # noqa: E402
 
 MANIFEST = ('<?xml version="1.0"?>\n'
             '<manifest xmlns:android="http://schemas.android.com/apk/res/'
@@ -49,7 +48,9 @@ def run(argv):
 
 class TestTaxonomy(unittest.TestCase):
     def test_every_rule_is_mapped(self):
-        self.assertEqual(set(TAXA), {r.id for r in ALL_RULES})
+        # an id is left out where none fits, but never both
+        self.assertEqual([r.id for r in ALL_RULES
+                          if not (r.cwe or r.masvs)], [])
 
     def test_ids_are_well_formed(self):
         for rule in ALL_RULES:
@@ -67,7 +68,7 @@ class TestTaxonomy(unittest.TestCase):
         d = _t.mkdtemp(prefix="masa_taxa_")
         self.addCleanup(shutil.rmtree, d, True)
         for f in analyze_apk(build_apk(d), use_decompiler=False).findings:
-            cwe, masvs = TAXA[f.rule.id]
+            cwe, masvs = BY_ID[f.rule.id].cwe, BY_ID[f.rule.id].masvs
             with self.subTest(f.rule.id):
                 self.assertEqual((f.to_dict()["cwe"], f.to_dict()["masvs"]), (cwe, masvs))
 

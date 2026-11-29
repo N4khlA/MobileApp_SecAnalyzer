@@ -1,0 +1,31 @@
+# masa rules: logging. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "LOG-001"
+title = "Sensitive Data Written to Logs"
+severity = "medium"
+owasp = "M6"
+cwe = "CWE-532"
+masvs = "MASVS-STORAGE-2"
+pattern = '(?i)\b(?:Log\.[dvwei]|NSLog|os_log|print\(|console\.log|Crashlytics\.log|Fabric\.log)[^\n]{0,120}\b(?:password|passwd|pwd|token|pin|ssn|credit|card|secret|api[_-]?key|otp|authorization)\b'
+description = "Credentials or PII are written to logs, which are readable by other apps on Android (logcat) and exposed in device logs and crash reports."
+remediation = "Never log sensitive values; redact secrets in debug logs and strip them from release builds."
+
+[rule.test]
+vulnerable = ['Log.d("Login", "token: " + token);']
+safe = ['Log.d("Login", "attempt for user " + userId);']
+
+[[rule]]
+id = "LOG-002"
+title = "Verbose Debug Logging Left Enabled"
+severity = "low"
+owasp = "M6"
+cwe = "CWE-532"
+masvs = "MASVS-STORAGE-2"
+pattern = '(?i)\bLog\.(?:v|d)\([^)]{0,60}\)|print\s*\(.*debug'
+description = "Verbose debug logging bloats logs and increases the chance of accidental sensitive data exposure."
+remediation = "Gate debug logging behind BuildConfig.DEBUG."
+
+[rule.test]
+vulnerable = ['Log.d("Sync", "started");']
+safe = ['Log.i("Sync", "started");']

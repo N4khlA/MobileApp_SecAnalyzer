@@ -1,0 +1,140 @@
+# masa rules: storage. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "STO-001"
+title = "Sensitive Data in SharedPreferences (Android)"
+severity = "high"
+owasp = "M9"
+cwe = "CWE-312"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)(?:SharedPreferences|getSharedPreferences|getPreferences)\b[^;\n]{0,200}\b(?:password|passwd|pwd|token|pin|ssn|credit|card|api[_-]?key|secret|otp)\b|(?:password|token|pin|secret)\b[^;\n]{0,80}putString\s*\([^;]*\b(?:password|token|pin|secret)\b'
+description = "Sensitive values are written to SharedPreferences, which are stored as world-readable XML files on disk (and extracted by any backup or rooted device)."
+remediation = "Store secrets in the Android Keystore (EncryptedSharedPreferences or Keystore-encrypted blobs)."
+
+[rule.test]
+vulnerable = ['getSharedPreferences("p", MODE_PRIVATE).edit().putString("token", t).apply();']
+safe = ['getSharedPreferences("p", MODE_PRIVATE).edit().putBoolean("dark_mode", true).apply();']
+
+[[rule]]
+id = "STO-002"
+title = "World-Readable/World-Writable File Mode"
+severity = "high"
+owasp = "M9"
+cwe = "CWE-732"
+masvs = "MASVS-STORAGE-1"
+pattern = 'MODE_WORLD_(?:READABLE|WRITABLE)'
+description = "World-readable/writable file modes expose data to every app on the device."
+remediation = "Use MODE_PRIVATE; on modern Android, enforce scoped storage."
+
+[rule.test]
+vulnerable = ['openFileOutput("session.dat", MODE_WORLD_READABLE);']
+safe = ['openFileOutput("session.dat", MODE_PRIVATE);']
+
+[[rule]]
+id = "STO-003"
+title = "External Storage Used for App Data"
+severity = "medium"
+owasp = "M9"
+cwe = "CWE-922"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)(?:getExternalFilesDir|getExternalStorageDirectory|Environment\.getExternalStorage|getExternalStoragePublicDirectory)'
+description = "Files on external/shared storage are readable by other apps and users; storing credentials or user data there is risky."
+remediation = "Keep sensitive data in internal storage or the Keystore."
+
+[rule.test]
+vulnerable = ['File dir = Environment.getExternalStorageDirectory();']
+safe = ['File dir = getFilesDir();']
+
+[[rule]]
+id = "STO-004"
+title = "Plaintext SQLite Database"
+severity = "medium"
+owasp = "M9"
+cwe = "CWE-311"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)(?:SQLiteDatabase\.(?:openOrCreateDatabase|openDatabase)|openOrCreateDatabase|createDatabase\s*\()'
+description = "SQLite databases are stored unencrypted on disk; any sensitive rows are recoverable from the device or backups."
+remediation = "Use SQLCipher or encrypt sensitive columns; keep keys in the Keystore."
+
+[rule.test]
+vulnerable = ['SQLiteDatabase db = openOrCreateDatabase("bank.db", MODE_PRIVATE, null);']
+safe = ['SupportFactory factory = new SupportFactory(passphrase);']
+
+[[rule]]
+id = "STO-005"
+title = "File Output Without Explicit Private Mode"
+severity = "low"
+owasp = "M9"
+cwe = "CWE-276"
+masvs = "MASVS-STORAGE-1"
+pattern = 'openFileOutput\s*\([^)]*\)'
+description = "openFileOutput defaults to MODE_PRIVATE, but explicit mode arguments should be audited; the default changed across API levels and files are visible in backups."
+remediation = "Pass MODE_PRIVATE explicitly and exclude files from backups."
+
+[rule.test]
+vulnerable = ['FileOutputStream out = openFileOutput("cache.bin", 0);']
+safe = ['FileOutputStream out = new FileOutputStream(file);']
+
+[[rule]]
+id = "STO-006"
+title = "Sensitive Data in NSUserDefaults (iOS)"
+severity = "high"
+owasp = "M9"
+cwe = "CWE-312"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)(?:UserDefaults\.standard|NSUserDefaults|UserDefaults\(\)|setObject:forKey:|standardUserDefaults)[^;\n]{0,200}\b(?:password|passwd|pwd|token|pin|ssn|credit|card|secret|otp)\b'
+description = "NSUserDefaults stores data as plaintext property lists in the app sandbox, readable on jailbroken devices and recoverable from unencrypted backups."
+remediation = "Store secrets in the iOS Keychain (kSecClassGenericPassword); use NSUserDefaults only for non-sensitive preferences."
+
+[rule.test]
+file = "Fixture.swift"
+vulnerable = ['UserDefaults.standard.set(password, forKey: "password")']
+safe = ['UserDefaults.standard.set(true, forKey: "onboarded")']
+
+[[rule]]
+id = "STO-007"
+title = "Sensitive Data Written to Files (iOS)"
+severity = "high"
+owasp = "M9"
+cwe = "CWE-312"
+masvs = "MASVS-STORAGE-1"
+pattern = '(?i)\b(?:write\(to:|writeToFile|writeString|writeData|data\(using:\))\.?[^;\n]{0,120}\b(?:password|passwd|pwd|token|pin|ssn|credit|secret)\b'
+description = "Sensitive values are written to plaintext files in the app container."
+remediation = "Use the Keychain and Data Protection class A (file-level encryption)."
+
+[rule.test]
+file = "Fixture.swift"
+vulnerable = ['try data.write(to: dir.appendingPathComponent("token"))']
+safe = ['try data.write(to: dir.appendingPathComponent("cache"))']
+
+[[rule]]
+id = "STO-008"
+title = "Keychain Item Always Accessible (iOS)"
+severity = "high"
+owasp = "M9"
+cwe = "CWE-922"
+masvs = "MASVS-STORAGE-1"
+pattern = '\bkSecAttrAccessibleAlways(?:ThisDeviceOnly)?\b|accessibility:\s*\.always\b'
+description = "The Keychain item is readable even while the device is locked (kSecAttrAccessibleAlways is deprecated), so it is exposed to anyone holding the device or a backup."
+remediation = "Use kSecAttrAccessibleWhenUnlockedThisDeviceOnly (or AfterFirstUnlockThisDeviceOnly for background access)."
+
+[rule.test]
+file = "Fixture.swift"
+vulnerable = ['kSecAttrAccessible as String: kSecAttrAccessibleAlways']
+safe = ['kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly']
+
+[[rule]]
+id = "STO-009"
+title = "File Data Protection Disabled (iOS)"
+severity = "medium"
+owasp = "M9"
+cwe = "CWE-311"
+masvs = "MASVS-STORAGE-1"
+pattern = '\bNSFileProtectionNone\b|\.noFileProtection\b|FileProtectionType\.none\b|protectionKey:\s*\.none\b'
+description = "Files are written without Data Protection, so their contents are readable while the device is locked and from device images."
+remediation = "Use .completeFileProtection (NSFileProtectionComplete) for sensitive files."
+
+[rule.test]
+file = "Fixture.swift"
+vulnerable = ['try data.write(to: url, options: .noFileProtection)']
+safe = ['try data.write(to: url, options: .completeFileProtection)']

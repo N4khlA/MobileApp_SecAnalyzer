@@ -1,0 +1,53 @@
+# masa rules: binary. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "BIN-002"
+title = "No Code Obfuscation/Minification Evidence"
+severity = "low"
+owasp = "M7"
+masvs = "MASVS-RESILIENCE-3"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "No obfuscation/minification evidence found. Unobfuscated class names and strings make reverse engineering and secret hunting trivial."
+remediation = "Enable R8/ProGuard with obfuscation for release builds."
+
+[[rule]]
+id = "BIN-003"
+title = "No Root/Jailbreak Detection Evidence"
+severity = "low"
+owasp = "M7"
+masvs = "MASVS-RESILIENCE-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "No root/jailbreak or tamper detection evidence found, leaving the app unprotected against instrumented environments."
+remediation = "Add root/emulator/tamper detection with a server-side risk signal."
+
+[[rule]]
+id = "BIN-004"
+title = "Mach-O Binary Not Encrypted"
+severity = "medium"
+owasp = "M7"
+masvs = "MASVS-RESILIENCE-3"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The Mach-O main binary has no encryption info / cryptid=0. Unencrypted binaries are trivially disassembled and patched; App Store builds normally enable encryption."
+remediation = "Distribute through the App Store (which encrypts binaries) and add integrity checks."
+
+[[rule]]
+id = "BIN-005"
+title = "APK Signed Only With v1 Scheme (Janus)"
+severity = "high"
+owasp = "M7"
+cwe = "CWE-347"
+masvs = "MASVS-RESILIENCE-2"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The APK carries only a JAR (v1) signature. v1 does not protect the whole file, and on Android 5.0-8.0 it allows the Janus attack (CVE-2017-13156): code prepended to a signed APK still passes verification."
+remediation = "Sign with APK Signature Scheme v2 or v3 (default in apksigner and the Android Gradle Plugin)."
+
+[[rule]]
+id = "BIN-006"
+title = "APK Is Not Signed"
+severity = "info"
+owasp = "M7"
+cwe = "CWE-347"
+masvs = "MASVS-RESILIENCE-2"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "No v1 signature files and no APK Signing Block were found. Android refuses to install unsigned APKs; this is usually a build intermediate."
+remediation = "Analyse the signed release artifact."

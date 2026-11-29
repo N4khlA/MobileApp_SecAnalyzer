@@ -1,0 +1,53 @@
+# masa rules: supplychain. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "SCP-001"
+title = "Outdated Target SDK Version"
+severity = "medium"
+owasp = "M2"
+cwe = "CWE-1104"
+masvs = "MASVS-CODE-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The targetSdkVersion is below the current security baseline; legacy platform behaviors (scoped storage, permission autogrant, cleartext policy) are inherited."
+remediation = "Raise targetSdkVersion to the latest stable API level and re-test."
+
+[[rule]]
+id = "SCP-002"
+title = "Legacy Apache HTTP Client"
+severity = "medium"
+owasp = "M2"
+cwe = "CWE-1104"
+masvs = "MASVS-CODE-3"
+pattern = 'org[./]apache[./]http[./](?:client|impl|conn)\b|android[./]net[./]http[./]AndroidHttpClient|\bAndroidHttpClient\b'
+description = "The deprecated Apache HTTP client ignores modern TLS defaults and is unmaintained."
+remediation = "Migrate to OkHttp/HttpURLConnection/URLSession with modern TLS."
+
+[rule.test]
+vulnerable = ['HttpClient c = new org.apache.http.impl.client.DefaultHttpClient();']
+safe = ['OkHttpClient client = new OkHttpClient();']
+
+[[rule]]
+id = "SCP-003"
+title = "Dynamic Code Loading"
+severity = "medium"
+owasp = "M2"
+cwe = "CWE-94"
+masvs = "MASVS-CODE-4"
+pattern = '''\b(?:InMemory)?DexClassLoader\b|(?i:loadLibrary\s*\(\s*['\"][^'\"]+\.so['\"]|dlopen\s*\()'''
+description = "Code is loaded dynamically; if the source is remotely configurable or checksums are missing, an attacker can inject code."
+remediation = "Verify integrity of loaded code and avoid remote code loading."
+
+[rule.test]
+vulnerable = ['DexClassLoader loader = new DexClassLoader(path, dir, null, parent);']
+safe = ['ClassLoader loader = getClassLoader();']
+
+[[rule]]
+id = "SCP-004"
+title = "Outdated Minimum OS Version"
+severity = "medium"
+owasp = "M2"
+cwe = "CWE-1104"
+masvs = "MASVS-CODE-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The app supports very old OS versions (MinimumOSVersion below the security baseline), inheriting legacy platform security weaknesses."
+remediation = "Raise MinimumOSVersion and require recent platform security patches."

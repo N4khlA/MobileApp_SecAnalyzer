@@ -1,0 +1,68 @@
+# masa rules: privacy. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "PRI-001"
+title = "Device Identifiers Collected (IMEI/MAC/IDFA)"
+severity = "medium"
+owasp = "M6"
+cwe = "CWE-359"
+masvs = "MASVS-PRIVACY-2"
+pattern = '(?<![\w$])(?:getDeviceId|getImei|getSubscriberId|getSimSerialNumber|getMacAddress|identifierForVendor|advertisingIdentifier|ASIdentifierManager)(?![\w$])'
+description = "Hardware identifiers are collected; they cannot be reset by users and are considered PII under GDPR/CCPA."
+remediation = "Use scoped identifiers (Advertising ID with consent, or app-scoped UUIDs)."
+
+[rule.test]
+vulnerable = ['String imei = tm.getDeviceId();']
+safe = ['String id = UUID.randomUUID().toString();']
+
+[[rule]]
+id = "PRI-002"
+title = "Analytics/Tracking SDK Present"
+severity = "info"
+owasp = "M6"
+cwe = "CWE-359"
+masvs = "MASVS-PRIVACY-3"
+pattern = 'FirebaseAnalytics|gms[./]analytics[./]GoogleAnalytics(?![\w$])|AppsFlyer|com[./]adjust[./]sdk|ADJConfig|Mixpanel|FacebookSdk|FlurryAgent|AppMetrica'
+description = "A tracking SDK is bundled. Confirm user consent is requested before collection and that PII is not shared."
+remediation = "Implement consent management and data minimization."
+
+[rule.test]
+vulnerable = ['FirebaseAnalytics.getInstance(this).logEvent("open", null);']
+safe = ['Analytics.disable();']
+
+[[rule]]
+id = "PRI-003"
+title = "Tracking Without App Tracking Transparency"
+severity = "medium"
+owasp = "M6"
+cwe = "CWE-359"
+masvs = "MASVS-PRIVACY-3"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "Advertising/device identifiers are used but the app does not declare NSUserTrackingUsageDescription (iOS 14+ ATT prompt) or equivalent consent flow."
+remediation = "Add NSUserTrackingUsageDescription and request ATT consent before accessing the Advertising ID."
+
+[[rule]]
+id = "PRI-004"
+title = "Sensitive Data Copied to Clipboard"
+severity = "medium"
+owasp = "M6"
+cwe = "CWE-200"
+masvs = "MASVS-PLATFORM-3"
+pattern = '(?i)(?:ClipData\.newPlainText|setPrimaryClip|UIPasteboard\.general\.(?:string|setString|items|setValue))[^\n]{0,120}\b(?:password|passwd|token|otp|pin|secret|iban|card|cvv|seed|mnemonic|private[_-]?key)\b'
+description = "Sensitive data is placed on the system clipboard, where other apps (and on iOS, Universal Clipboard on other devices) can read it."
+remediation = "Avoid copying secrets; if needed, mark the clip sensitive (ClipDescription.EXTRA_IS_SENSITIVE / UIPasteboard localOnly + expirationDate)."
+
+[rule.test]
+vulnerable = ['cm.setPrimaryClip(ClipData.newPlainText("otp", otp));']
+safe = ['cm.setPrimaryClip(ClipData.newPlainText("label", shareUrl));']
+
+[[rule]]
+id = "PRI-005"
+title = "No Screenshot Protection (FLAG_SECURE)"
+severity = "low"
+owasp = "M6"
+cwe = "CWE-200"
+masvs = "MASVS-PLATFORM-3"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "No FLAG_SECURE usage was found. Screens showing account data can be captured by screenshots, screen recording and the recent-apps thumbnail."
+remediation = "Set WindowManager.LayoutParams.FLAG_SECURE on screens that show sensitive data."

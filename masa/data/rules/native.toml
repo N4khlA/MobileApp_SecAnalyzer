@@ -1,0 +1,115 @@
+# masa rules: native. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "NAT-001"
+title = "Unsafe String Function in Native Code"
+severity = "high"
+owasp = "M7"
+cwe = "CWE-120"
+masvs = "MASVS-CODE-4"
+pattern = '(?i)\b(?:strcpy|strcat|sprintf|gets|strncpy|strncat|vsprintf)\s*\('
+description = "Unbounded string functions overflow buffers when input is untrusted, enabling memory corruption."
+remediation = "Use strlcpy/snprintf/bounds-checked APIs or Rust/Swift managed types."
+
+[rule.test]
+file = "fixture.c"
+vulnerable = ['strcpy(buf, input);']
+safe = ['strlcpy(buf, input, sizeof buf);']
+
+[[rule]]
+id = "NAT-002"
+title = "Weak Cryptographic Primitive in Native Code"
+severity = "high"
+owasp = "M10"
+cwe = "CWE-327"
+masvs = "MASVS-CRYPTO-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "A native library imports a weak primitive (MD5, SHA-1, DES, RC4) from a crypto library, so its code calls it."
+remediation = "Replace with SHA-256/AES-256-GCM/ChaCha20 implementations."
+
+[[rule]]
+id = "NAT-003"
+title = "Command Execution in Native Code"
+severity = "medium"
+owasp = "M7"
+cwe = "CWE-78"
+masvs = "MASVS-CODE-4"
+pattern = '(?i)\b(?:system|popen|execl|execlp|execv|execvp|posix_spawn)\s*\('
+description = "Shell/process execution from native code can lead to command injection when arguments are tainted."
+remediation = "Avoid shell calls; use argument-array exec with strict validation."
+
+[rule.test]
+file = "fixture.c"
+vulnerable = ['system(cmd);']
+safe = ['execute_safely(argv);']
+
+[[rule]]
+id = "NAT-004"
+title = "Weak Random in Native Code"
+severity = "medium"
+owasp = "M10"
+cwe = "CWE-338"
+masvs = "MASVS-CRYPTO-1"
+pattern = '(?i)\brand\s*\(\s*\)\s*|srand\s*\('
+description = "rand()/srand() produce predictable sequences unsuitable for cryptography or security tokens."
+remediation = "Use getrandom()/arc4random()/SecRandomCopyBytes."
+
+[rule.test]
+file = "fixture.c"
+vulnerable = ['int r = rand();']
+safe = ['arc4random_buf(buf, sizeof buf);']
+
+[[rule]]
+id = "NAT-006"
+title = "Non-PIE Native Library"
+severity = "medium"
+owasp = "M7"
+cwe = "CWE-693"
+masvs = "MASVS-CODE-4"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The native library is a non-PIE executable: ASLR does not apply, making exploitation of memory bugs significantly easier."
+remediation = "Build as a PIE/shared library (default on modern NDKs)."
+
+[[rule]]
+id = "NAT-007"
+title = "No RELRO in Native Library"
+severity = "medium"
+owasp = "M7"
+cwe = "CWE-693"
+masvs = "MASVS-CODE-4"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "GNU_RELRO (and typically BIND_NOW) are missing: GOT entries are writable, enabling GOT-overwrite attacks."
+remediation = "Link with -Wl,-z,relro,-z,now."
+
+[[rule]]
+id = "NAT-008"
+title = "Executable Stack in Native Library"
+severity = "medium"
+owasp = "M7"
+cwe = "CWE-693"
+masvs = "MASVS-CODE-4"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The stack is marked executable (PT_GNU_STACK with PF_X), facilitating shellcode execution."
+remediation = "Link with -Wl,-z,noexecstack."
+
+[[rule]]
+id = "NAT-009"
+title = "No Stack Canary in Native Binary"
+severity = "medium"
+owasp = "M7"
+cwe = "CWE-693"
+masvs = "MASVS-CODE-4"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The binary does not import __stack_chk_fail, so it was built without stack protection and stack buffer overflows are not detected at runtime."
+remediation = "Build with -fstack-protector-strong (default in recent NDKs and Xcode)."
+
+[[rule]]
+id = "NAT-010"
+title = "Objective-C Without ARC (iOS)"
+severity = "low"
+owasp = "M7"
+cwe = "CWE-693"
+masvs = "MASVS-CODE-4"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The binary uses the Objective-C runtime but does not import objc_release, which indicates manual reference counting and a higher risk of use-after-free bugs."
+remediation = "Compile Objective-C with -fobjc-arc."

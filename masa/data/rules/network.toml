@@ -1,0 +1,237 @@
+# masa rules: network. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "NET-001"
+title = "Cleartext HTTP URL"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+pattern = '''(?<![Ss]ee )(?<!Check )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|[a-z0-9.-]+/ns/|jabber\.org/(?:protocol|features)|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+targets = ["code", "config"]
+description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
+remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
+
+[rule.test]
+vulnerable = ['String url = "http://api.insecure-bank.com/v1/balance";']
+safe = ['String url = "https://api.example.org/v1";']
+
+[[rule]]
+id = "NET-002"
+title = "Cleartext Traffic Enabled in Manifest"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "android:usesCleartextTraffic=\"true\" allows HTTP to every endpoint, bypassing the platform cleartext policy."
+remediation = "Set usesCleartextTraffic=false and allow cleartext only for specific domains via networkSecurityConfig."
+
+[[rule]]
+id = "NET-003"
+title = "Cleartext Permitted in Network Security Config"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "network_security_config.xml permits cleartext traffic (base config or domain config)."
+remediation = "Remove cleartextTrafficPermitted=true entries; migrate domains to HTTPS."
+
+[[rule]]
+id = "NET-011"
+title = "ATS Allows Arbitrary Loads (iOS)"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "NSAppTransportSecurity.NSAllowsArbitraryLoads=true disables ATS for all connections, permitting cleartext HTTP."
+remediation = "Remove the flag and use per-domain ATS exceptions with HTTPS only."
+
+[[rule]]
+id = "NET-016"
+title = "ATS Insecure HTTP Exception (iOS)"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "An ATS exception domain allows insecure HTTP loads (NSExceptionAllowsInsecureHTTPLoads)."
+remediation = "Serve the domain over HTTPS and remove the exception."
+
+[[rule]]
+id = "NET-004"
+title = "Certificate Validation Disabled (Trust-All)"
+severity = "critical"
+owasp = "M5"
+cwe = "CWE-295"
+masvs = "MASVS-NETWORK-1"
+pattern = '(?i)(?:checkServerTrusted\s*\(\s*[^)]*\)\s*\{\s*\}|TrustManager\[\]\s*\{|trustAllCerts|TrustAllCerts|trustAllCertificates|allowAllCertificates|setAllowsAnyHTTPSCertificate|kCFStreamSSLAllowsAnyRoot|SecPolicySetTrust)|(?:onReceivedSslError[^}]*proceed\s*\(\s*\))'
+description = "The app accepts any TLS certificate, making man-in-the-middle attack trivial (public Wi-Fi, DNS spoofing)."
+remediation = "Validate certificates against the system trust store and pin public keys."
+
+[rule.test]
+vulnerable = ['TrustManager[] trustAllCerts = new TrustManager[] { new X509TrustManager() {']
+safe = ['TrustManagerFactory tmf = TrustManagerFactory.getInstance("X509");']
+
+[[rule]]
+id = "NET-005"
+title = "Hostname Verification Bypassed"
+severity = "critical"
+owasp = "M5"
+cwe = "CWE-297"
+masvs = "MASVS-NETWORK-1"
+pattern = '(?i)(?:setHostnameVerifier|HostnameVerifier)[^;\n]{0,80}\{|\bverify\s*\(\s*[^)]*\)\s*\{\s*return\s+true\b'
+description = "Hostname verification is disabled, so a valid certificate for any domain (e.g. attacker.com) is accepted."
+remediation = "Keep hostname verification on and pin certificates."
+
+[rule.test]
+vulnerable = ['conn.setHostnameVerifier(new HostnameVerifier() {']
+safe = ['conn.setHostnameVerifier(HttpsURLConnection.getDefaultHostnameVerifier());']
+
+[[rule]]
+id = "NET-006"
+title = "Certificate Pinning Disabled in Code"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-295"
+masvs = "MASVS-NETWORK-2"
+pattern = '(?i)(?:disableCertPinning|pinningEnabled\s*=\s*false|sslPinning\s*=\s*false|unpinning|NSURLSession\s*\(configuration:\s*\.ephemeral\)[^;]*http)'
+description = "Certificate pinning is explicitly switched off, removing protection against MITM via compromised CAs."
+remediation = "Enable pinning and pin the public key, not the certificate."
+
+[rule.test]
+vulnerable = ['boolean sslPinning = false;']
+safe = ['boolean sslPinning = true;']
+
+[[rule]]
+id = "NET-007"
+title = "WebView Loading Cleartext HTTP"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+pattern = '''(?i)loadUrl\s*\(\s*['\"]http://'''
+description = "The WebView loads content over cleartext HTTP."
+remediation = "Serve content over HTTPS and forbid http:// in the WebView client."
+
+[rule.test]
+vulnerable = ['web.loadUrl("http://m.insecure-bank.com/home");']
+safe = ['web.loadUrl("https://m.example.com/home");']
+
+[[rule]]
+id = "NET-008"
+title = "Hardcoded IP Address Endpoint"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-1051"
+masvs = "MASVS-NETWORK-1"
+pattern = '''\bhttps?://(?!127\.|0\.0\.0\.0)\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?:[/'\"]|\b)'''
+description = "Backend endpoints are raw IP addresses - typical of test environments shipped by accident; also bypasses DNS-based controls."
+remediation = "Use stable DNS hostnames (or a configuration mechanism) for production endpoints."
+
+[rule.test]
+vulnerable = ['String u = "http://192.168.1.20:8080/api";']
+safe = ['String u = "http://127.0.0.1:8080/";']
+
+[[rule]]
+id = "NET-009"
+title = "Token / API Key in URL"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-598"
+masvs = "MASVS-NETWORK-1"
+pattern = '''(?i)\bhttps?://[^\s'\"<>]*(?:access_token|api[_-]?key|auth[_-]?token|session[_-]?id|token)=[^&\s'\"]+'''
+description = "Credentials are transmitted as URL query parameters; they leak into logs, proxies and browser history."
+remediation = "Send credentials in the Authorization header over TLS."
+
+[rule.test]
+vulnerable = ['String u = "https://api.example.com/v1/me?access_token=abc123";']
+safe = ['String u = "https://api.example.com/v1/me";']
+
+[[rule]]
+id = "NET-010"
+title = "Hardcoded API Endpoint"
+severity = "low"
+owasp = "M5"
+cwe = "CWE-1051"
+masvs = "MASVS-NETWORK-1"
+pattern = '''(?i)\bhttps?://(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
+description = "A backend endpoint is hardcoded. Hardcoded endpoints complicate environment management and may point to staging servers."
+remediation = "Centralize endpoint configuration (e.g. build config, remote config) and version the API."
+
+[rule.test]
+vulnerable = ['String u = "https://api.vulnbank.com/v1/accounts";']
+safe = ['String docs = "https://developer.android.com/reference";']
+
+[[rule]]
+id = "NET-012"
+title = "WebView File Access Enabled"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-668"
+masvs = "MASVS-PLATFORM-2"
+pattern = '(?i)(?:setAllowFileAccess|setAllowContentAccess)\s*\(\s*true\b'
+description = "WebView file access lets web content read files from the app sandbox."
+remediation = "Disable file access (default since API 30); scope content to trusted origins."
+
+[rule.test]
+vulnerable = ['web.getSettings().setAllowFileAccess(true);']
+safe = ['web.getSettings().setAllowFileAccess(false);']
+
+[[rule]]
+id = "NET-013"
+title = "Universal File URL Access in WebView"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-668"
+masvs = "MASVS-PLATFORM-2"
+pattern = '(?i)setAllowUniversalAccessFromFileURLs\s*\(\s*true\b'
+description = "file:// URLs can access any other origin's resources, enabling file theft via malicious web content."
+remediation = "Never enable universal file access; serve content over https://."
+
+[rule.test]
+vulnerable = ['web.getSettings().setAllowUniversalAccessFromFileURLs(true);']
+safe = ['web.getSettings().setAllowUniversalAccessFromFileURLs(false);']
+
+[[rule]]
+id = "NET-014"
+title = "WebView JavaScript Interface Exposed"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-749"
+masvs = "MASVS-PLATFORM-2"
+pattern = '(?i)addJavascriptInterface\s*\('
+description = "A JavaScript bridge exposes Java/ObjC methods to web content; with file access or untrusted content this enables RCE/data exfiltration."
+remediation = "Remove the interface or expose it only to fully trusted content over HTTPS with strict origin checks."
+
+[rule.test]
+vulnerable = ['web.addJavascriptInterface(new JsBridge(), "androidBridge");']
+safe = ['web.removeJavascriptInterface("androidBridge");']
+
+[[rule]]
+id = "NET-017"
+title = "User-Installed CAs Trusted (Android)"
+severity = "high"
+owasp = "M5"
+cwe = "CWE-295"
+masvs = "MASVS-NETWORK-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "network_security_config.xml trusts user-added certificate authorities outside <debug-overrides>, so any CA the user (or malware, or an MDM profile) installs can intercept TLS."
+remediation = "Trust only system CAs in release builds; keep <certificates src=\"user\"/> inside <debug-overrides>."
+
+[[rule]]
+id = "NET-018"
+title = "WebView JavaScript Enabled"
+severity = "low"
+owasp = "M5"
+cwe = "CWE-79"
+masvs = "MASVS-PLATFORM-2"
+pattern = '(?i)setJavaScriptEnabled\s*\(\s*true\b|javaScriptEnabled\s*=\s*true\b'
+description = "JavaScript is enabled in a WebView. On its own this is common, but it turns any content injection (cleartext, XSS, open redirects) into script execution inside the app."
+remediation = "Enable JavaScript only for WebViews that load trusted HTTPS content, and keep file access and JS bridges off."
+
+[rule.test]
+vulnerable = ['web.getSettings().setJavaScriptEnabled(true);']
+safe = ['web.getSettings().setJavaScriptEnabled(false);']

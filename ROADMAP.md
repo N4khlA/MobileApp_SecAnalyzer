@@ -1,15 +1,17 @@
 # masa roadmap
 
-Where masa is today (v1.4.1, on PyPI as `masa-scan`): 101 rules plus
-programmatic manifest, plist and binary checks, each tagged with CWE and MASVS
-ids. It is zero-dependency, reports in SARIF, JSON, Markdown and HTML, has a
-coverage-honest "incomplete scan" signal, supports suppressions and baselines,
-ships as a GitHub Action and passes 153 tests. On a labelled benchmark of
-32 real apps its findings are 81% precise, with 57% recall of known weaknesses.
+Where masa is today (v2.0.0, on PyPI as `masa-scan`): 101 rules, the
+pattern ones as TOML data with fixtures, plus manifest, plist, binary and
+Dalvik bytecode checks (value tracking and Intent/provider taint, no
+decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
+reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
+"incomplete scan" signal, supports suppressions, baselines and custom rules,
+and ships as a GitHub Action. On a labelled benchmark of 32 real apps its
+findings are 83% precise, with 100% recall of the 14 known weaknesses.
 
-What holds it back: rules are hardcoded in Python, string-only scanning cannot
-see code context (the recall ceiling), and apps built with Flutter, React Native or Xamarin go
-almost unanalysed.
+What holds it back: apps built with Flutter, React Native or Xamarin go
+almost unanalysed, iOS code is still read as strings only, and the recall
+number rests on two deliberately vulnerable apps.
 
 The direction is to become **the lightweight, CI-native MobSF alternative**: one
 `pip install`, no server, honest about what it did not scan, with numbers
@@ -63,18 +65,25 @@ The goal of v1.4 is a precision/recall table that no one can argue with.
       entries do. *Nine rules fixed (66% -> 88% overall); NET-001 demoted
       to medium at 33%.*
 
-## v2.0: past regex (≈1–2 months)
+## v2.0: past regex (released 2026-11-29)
 
 The goal of v2.0 is to understand code, not just strings.
 
-- [ ] **Rules as data**: move them to YAML (`rules/*.yml`) with `pattern`,
-      `pattern-not` and `pattern-inside` fields, and fixtures next to each rule.
-      Outsiders can then contribute rules without touching Python.
-- [~] **Bytecode value tracking, no decompiler** (`masa/dexcode.py`): Dalvik
-      instructions decoded natively, literals/fields/call results followed
-      through registers and up to three calls. Six code checks (LOG-001,
-      STO-001, STO-004, NET-018, CRY-006, CRY-008) took recall from 8/14
-      to 14/14. *Next: a control-flow graph instead of the linear pass.*
+- [x] **Rules as data**: TOML, not YAML, because `tomllib` is in the
+      standard library and YAML is not (masa stays dependency-free;
+      Python 3.10 reached end of life in October 2026, so 3.11+ is
+      required). One file per category in `masa/data/rules/`, with
+      `pattern`, `pattern-not`, `pattern-inside`, CWE/MASVS ids and
+      vulnerable/safe fixtures for every pattern rule (134 fixtures).
+      `masa analyze --rules DIR` adds outside rules; `masa rules --test`
+      runs fixtures; the format is in `docs/RULES.md`.
+- [x] **Bytecode value tracking, no decompiler** (`masa/dexcode.py`): Dalvik
+      instructions decoded natively into basic blocks (branches, switches,
+      try/catch handlers), values joined per path at merge points;
+      literals/fields/call results followed through registers and up to
+      three calls. Six code checks (LOG-001, STO-001, STO-004, NET-018,
+      CRY-006, CRY-008) took recall from 8/14 to 14/14. *Known limit: one
+      pass, so a loop's back edge is ignored.*
 - [x] **Taint from incoming Intents**, on the bytecode directly (no smali):
       sources are `getIntent()` and the Intent parameter of `onReceive`,
       `onNewIntent`, `onStartCommand`, `onBind`, `onHandleIntent`, and
@@ -82,16 +91,17 @@ The goal of v2.0 is to understand code, not just strings.
       sinks are `startActivity` & co. with a nested Intent (IPC-001),
       `rawQuery`/`execSQL` (INP-001), `new File(...)` (INP-002) and
       `loadUrl` (new INP-004). Followed through up to three calls; a
-      method named like a sanitizer clears the taint. *3 paths on the
-      corpus (2 real, 1 behind `sanitizeInput`, now quiet).*
-- [~] **Reachability**: Intent sources only count inside exported,
-      permission-less activities, services and receivers (and their inner
-      classes). *Still missing: a call graph, so a vulnerable helper reached
-      only from internal code is judged by its caller's export, not by
-      whether any exported path reaches it; content-provider `query()`
-      arguments are not sources yet.*
-- [ ] Stay zero-dependency in the core, and put the heavier analysis behind
-      `pip install masa[deep]` if needed.
+      method named like a sanitizer clears the taint. Exported content
+      providers count too: `selection`, `projection` and `sortOrder`
+      reaching `SQLiteDatabase`/`SQLiteQueryBuilder` (INP-001).
+- [x] **Reachability**: sources only exist in exported components without
+      a permission (providers: without read/write permission), and a taint
+      finding is a data path from such a source to the sink, so it is
+      reachable by construction. No separate call graph was needed: the
+      summaries already walk callers up to three levels. *Not covered:
+      dynamically registered receivers (IPC-006 flags those instead).*
+- [x] Stay zero-dependency: everything above runs on the standard library,
+      so no `masa[deep]` extra was needed.
 
 ## v2.x: cross-platform frameworks (pick by demand)
 

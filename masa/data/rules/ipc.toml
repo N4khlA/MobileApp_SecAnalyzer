@@ -1,0 +1,94 @@
+# masa rules: ipc. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "IPC-001"
+title = "Intent Redirection (Unvalidated Nested Intent)"
+severity = "high"
+owasp = "M3"
+cwe = "CWE-610"
+masvs = "MASVS-PLATFORM-1"
+pattern = '\bIntent\s+(\w+)\s*=\s*[^;\n]*getParcelableExtra\s*\([^;\n]*;(?:(?!sanitiz)[\s\S]){0,600}?\b(?:startActivit(?:y|yForResult|ies)|startService|startForegroundService|sendBroadcast|bindService)\s*\(\s*\1\b|\b(?:val|var)\s+(\w+)\b[^\n]*getParcelableExtra\b[^\n]*\bIntent\b(?:(?!sanitiz)[\s\S]){0,600}?\b(?:startActivit(?:y|yForResult|ies)|startService|startForegroundService|sendBroadcast|bindService)\s*\(\s*\2\b'
+description = "An Intent taken from another Intent's extras is launched without validation. A malicious app can make this app open its private, non-exported components or grant URI permissions on its behalf."
+remediation = "Sanitize with androidx IntentSanitizer, or resolve the target and check package and class against an allowlist; strip FLAG_GRANT_*_URI_PERMISSION."
+
+[rule.test]
+vulnerable = ['''Intent next = getIntent().getParcelableExtra("next");
+startActivity(next);''']
+safe = ['''Intent next = getIntent().getParcelableExtra("next");
+Intent safe = sanitizer.sanitizeByThrowing(next);
+startActivity(next);''']
+
+[[rule]]
+id = "IPC-002"
+title = "Mutable Implicit PendingIntent"
+severity = "high"
+owasp = "M3"
+cwe = "CWE-927"
+masvs = "MASVS-PLATFORM-1"
+pattern = 'PendingIntent\.get(?:Activity|Activities|Service|Broadcast|ForegroundService)\s*\([^;\n]*\bIntent\s*\(\s*(?:\"|Intent\.ACTION_|[A-Z][A-Z0-9_]{2,}\s*[,)])[^;\n]*\bFLAG_MUTABLE\b'
+description = "A mutable PendingIntent wraps an implicit Intent. The app that receives it can fill in the target and act with this app's identity and permissions."
+remediation = "Use FLAG_IMMUTABLE, or set an explicit component on the base Intent when mutability is required."
+
+[rule.test]
+vulnerable = ['PendingIntent.getActivity(ctx, 0, new Intent("com.x.OPEN"), PendingIntent.FLAG_MUTABLE);']
+safe = ['PendingIntent.getActivity(ctx, 0, new Intent(ctx, Main.class), PendingIntent.FLAG_MUTABLE);']
+
+[[rule]]
+id = "IPC-003"
+title = "Sticky Broadcast Sent"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-927"
+masvs = "MASVS-PLATFORM-1"
+pattern = '\bsendSticky(?:Ordered)?Broadcast(?:AsUser)?\b'
+description = "Sticky broadcasts are deprecated and readable by any app, with no permission check on who receives or replaces them."
+remediation = "Use explicit broadcasts with a signature permission, or an in-app observer (Flow, LiveData)."
+
+[rule.test]
+vulnerable = ['sendStickyBroadcast(intent);']
+safe = ['sendBroadcast(intent, "com.x.permission.RECEIVE");']
+
+[[rule]]
+id = "IPC-004"
+title = "Caller Permission Check Falls Back to Self"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-940"
+masvs = "MASVS-PLATFORM-1"
+pattern = '\b(?:enforce|check)CallingOrSelf(?:Uri)?Permission\s*\('
+description = "checkCallingOrSelfPermission/enforceCallingOrSelfPermission succeed when called outside a Binder transaction, because they fall back to this app's own permissions (confused deputy)."
+remediation = "Use checkCallingPermission/enforceCallingPermission inside the IPC method."
+
+[rule.test]
+vulnerable = ['enforceCallingOrSelfPermission("com.x.WRITE", "no");']
+safe = ['enforceCallingPermission("com.x.WRITE", "no");']
+
+[[rule]]
+id = "IPC-005"
+title = "Caller Identity Taken From Intent Extras"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-940"
+masvs = "MASVS-PLATFORM-1"
+pattern = '''(?i)getStringExtra\s*\(\s*[\"'](?:calling[_-]?package|caller|caller[_-]?package|sender|sender[_-]?package|source[_-]?package|package[_-]?name|package)[\"']|\bgetCreator(?:Package|Uid)\s*\('''
+description = "The caller's identity is read from data the caller controls (an Intent extra) or from PendingIntent.getCreatorPackage(), both of which can be forged or replayed."
+remediation = "Authenticate with Binder.getCallingUid() and PackageManager.hasSigningCertificate()."
+
+[rule.test]
+vulnerable = ['String caller = intent.getStringExtra("calling_package");']
+safe = ['int uid = Binder.getCallingUid();']
+
+[[rule]]
+id = "IPC-006"
+title = "Dynamic Receiver Without Export Flag"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-925"
+masvs = "MASVS-PLATFORM-1"
+pattern = '\bregisterReceiver\s*\((?![^;\n]*RECEIVER_(?:NOT_)?EXPORTED)[^;\n]*\)'
+description = "A runtime BroadcastReceiver is registered without RECEIVER_NOT_EXPORTED, so other apps can send it broadcasts (and on Android 14+ the call throws for non-system actions)."
+remediation = "Pass ContextCompat.RECEIVER_NOT_EXPORTED (or RECEIVER_EXPORTED with a signature permission when external senders are needed)."
+
+[rule.test]
+vulnerable = ['registerReceiver(receiver, new IntentFilter("com.x.SYNC"));']
+safe = ['ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);']

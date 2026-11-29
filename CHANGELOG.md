@@ -4,12 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.0.0] - 2026-11-29
+
+masa now reads code, not just strings, and its rules are data.
 
 ### Added
 
-- **Bytecode analysis** (`masa/dexcode.py`, the first v2.0 piece, still no
-  dependencies): masa decodes each method's Dalvik instructions and follows
+- **Rules as data**: the 101 rules moved from Python to TOML
+  (`masa/data/rules/<category>.toml`, format in `docs/RULES.md`), with
+  CWE/MASVS ids, optional `pattern-not` (drop a match whose line also
+  matches) and `pattern-inside` (keep only matches inside a span), and
+  vulnerable/safe fixtures for every pattern rule (134 in all). The loader
+  refuses unknown keys, bad regexes, bad severities/OWASP ids and clashing
+  ids, naming the rule.
+- `masa analyze --rules PATH` (repeatable) adds your own rule files or
+  directories; `masa rules --test [PATH]` runs the fixtures and exits 1 on
+  a failure (CI runs it on the installed wheel).
+- **Bytecode analysis** (`masa/dexcode.py`, no dependencies): masa decodes each method's Dalvik instructions and follows
   literals, fields (including values set in constructors and `<clinit>`),
   StringBuilder chains and call results through registers, and up to three
   calls deep through parameters. New code checks: password fields in
@@ -20,7 +31,12 @@ semantic versioning.
   `evidence_type: "bytecode"`, the method, and the value trace, e.g.
   `aes256encrypt(field CryptoClass.key = "This is the super secret key
   123".getBytes()) -> new SecretKeySpec(parameter 2)`. Only methods that
-  call a checked API are decoded: 22 s over the 32 benchmark apps.
+  call a checked API are decoded.
+- **Control flow**: methods are split into basic blocks (gotos, branches,
+  packed/sparse switches, try/catch handlers from the dex try tables);
+  each block starts from the join of its predecessors, and a register that
+  differs by path holds every alternative. A value set in a block that
+  jumps away no longer leaks into code it cannot reach.
 - **Taint from incoming Intents**: in exported, permission-less
   activities, services and receivers, data from `getIntent()` or the
   Intent handed to `onReceive`/`onNewIntent`/`onStartCommand`/`onBind`/
@@ -31,9 +47,28 @@ semantic versioning.
   `validate*`, `escape*`, `canonical*`) ends the taint. On the corpus: two
   real paths in Fossify Notes (a VIEW Intent's `real_file_path_2` extra
   opened as a `File`), labelled tp.
-- Benchmark: recall 57% -> **100%** (14/14); precision 81% -> 83%
-  (945/1,143). All 69 new findings on the other apps labelled (68 tp, 1 fp).
-- `masa.samples.DexAsm`, a small Dalvik assembler for test fixtures.
+- **Content-provider taint**: in exported providers without a permission,
+  the `selection`, `projection` and `sortOrder` arguments of `query`,
+  `update` and `delete` are followed into the SQL text parameters of
+  `SQLiteDatabase` and `SQLiteQueryBuilder` (INP-001; bound
+  `selectionArgs` and `ContentValues` never count). Finds InsecureBankv2's
+  insecure provider (3 paths).
+- Benchmark: recall 57% -> **100%** (14/14); precision 81% -> 83%. Every
+  new bytecode finding is labelled (75 tp, 1 fp).
+- `masa.samples.DexAsm`, a small Dalvik assembler (with labels, branches
+  and try/catch) for test fixtures.
+
+### Changed
+
+- **Python 3.11+** is required (3.10 reached end of life in October 2026);
+  the rules are read with the standard library's `tomllib`.
+- Scan time over the 32 benchmark apps is about 340 s, roughly 10% more
+  than 1.4.1, for the bytecode pass.
+
+### Removed
+
+- `masa/taxonomy.py`: CWE and MASVS ids now live in each rule's TOML entry
+  (`Rule.cwe`, `Rule.masvs` are unchanged).
 
 - `bench/COMPARISON.md`: masa vs MobSF 4.6.9 on the 32 benchmark apps
   (`bench/mobsf.py` drives MobSF's REST API). Recall 8/14 vs 4/14, precision

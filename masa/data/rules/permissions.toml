@@ -1,0 +1,45 @@
+# masa rules: permissions. Format and fields: docs/RULES.md.
+
+[[rule]]
+id = "PERM-001"
+title = "Dangerous Permission Declared"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-250"
+masvs = "MASVS-PRIVACY-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The app declares a dangerous-protection-level permission; confirm it is genuinely required by the app's functionality."
+remediation = "Remove unused permissions; scope functionality to avoid dangerous grants."
+
+[[rule]]
+id = "PERM-002"
+title = "Dangerous Permission Declared But Unused"
+severity = "low"
+owasp = "M8"
+cwe = "CWE-250"
+masvs = "MASVS-PRIVACY-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "A dangerous permission is declared but no matching usage was found in code - often copy-paste from templates, a sign of unvetted code or credential harvesting."
+remediation = "Remove the permission or implement the functionality that requires it."
+
+[[rule]]
+id = "PERM-003"
+title = "Dangerous Permission Combination"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-250"
+masvs = "MASVS-PRIVACY-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The combination of declared permissions enables invasive surveillance or fraud behavior (e.g. camera+mic+location, SMS+call-log+phone-state)."
+remediation = "Re-evaluate the app's legitimate need for the combination; remove unused parts."
+
+[[rule]]
+id = "PERM-004"
+title = "High-Risk Privilege Escalation Permission"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-250"
+masvs = "MASVS-PRIVACY-1"
+# no pattern: checked in code (manifest, binary or bytecode)
+description = "The app requests a permission that grants access to accessibility, overlay, install or device-administration capabilities - powerful primitives frequently abused by malware."
+remediation = "Avoid these permissions entirely; if truly needed, justify and restrict their use."

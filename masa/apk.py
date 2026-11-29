@@ -469,18 +469,24 @@ def _drop_manifest_view_duplicates(findings):
 
 
 def _exported_classes(manifest):
-    """Dex descriptors of the activities, services and receivers any app
-    can send an Intent to (exported, no permission)."""
-    out = set()
+    """Dex descriptor -> kind for the components any app can reach:
+    exported activities, services and receivers without a permission, and
+    exported providers without a permission or read/write permission."""
+    out = {}
     for c in manifest.components:
-        if c["exported"] and not c["permission"] and \
-                c["type"] in ("activity", "service", "receiver"):
-            name = c["name"]
-            if name.startswith("."):
-                name = manifest.package + name
-            elif "." not in name:
-                name = "%s.%s" % (manifest.package, name)
-            out.add("L%s;" % name.replace(".", "/"))
+        kind = c["type"]
+        if not c["exported"] or c["permission"] or kind not in (
+                "activity", "service", "receiver", "provider"):
+            continue
+        if kind == "provider" and (c["read_permission"] or
+                                   c["write_permission"]):
+            continue
+        name = c["name"]
+        if name.startswith("."):
+            name = manifest.package + name
+        elif "." not in name:
+            name = "%s.%s" % (manifest.package, name)
+        out["L%s;" % name.replace(".", "/")] = kind
     return out
 
 
@@ -499,7 +505,8 @@ def _skip_large(result, name, size):
                          % (human_size(size), human_size(MAX_TEXT_SIZE)))
 
 
-def analyze_apk(input_path, out_dir=None, use_decompiler=True):
+def analyze_apk(input_path, out_dir=None, use_decompiler=True,
+                rules=ALL_RULES):
     """Analyze an APK file or Android project directory."""
     result = AnalysisResult()
     work = tempfile.mkdtemp(prefix="masa_apk_")
@@ -527,7 +534,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True):
         }
 
         # ---- text files for scanning ----
-        scanner_ = scanner.Scanner(ALL_RULES)
+        scanner_ = scanner.Scanner(rules)
         findings = []
         text_files = []
         dex_blobs = []

@@ -102,6 +102,12 @@ class Rule:
         # file kinds (see scanner.file_kind) a pattern rule runs on;
         # None means every kind
         self.targets: Optional[FrozenSet[str]] = None
+        # refinements: a match is dropped when its line (or string) also
+        # matches pattern_not, or when it lies outside every pattern_inside
+        # match of the file
+        self.pattern_not: Optional[str] = None
+        self.pattern_inside: Optional[str] = None
+        self.tests: Dict[str, Any] = {}     # [rule.test] fixtures
 
     def to_dict(self) -> Dict[str, Any]:
         return {
