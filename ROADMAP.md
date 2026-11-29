@@ -70,6 +70,12 @@ The goal of v2.0 is to understand code, not just strings.
 - [ ] **Rules as data**: move them to YAML (`rules/*.yml`) with `pattern`,
       `pattern-not` and `pattern-inside` fields, and fixtures next to each rule.
       Outsiders can then contribute rules without touching Python.
+- [~] **Bytecode value tracking, no decompiler** (`masa/dexcode.py`): Dalvik
+      instructions decoded natively, literals/fields/call results followed
+      through registers and up to three calls. Six code checks (LOG-001,
+      STO-001, STO-004, NET-018, CRY-006, CRY-008) took recall from 8/14
+      to 14/14. *Next: attacker-controlled sources (below), and a
+      control-flow graph instead of the linear pass.*
 - [ ] **Light intra-procedural taint** on decompiled Java/Kotlin and smali, with
       sources (`getIntent().getExtras()`, `getStringExtra`, deep-link `Uri`) and
       sinks (`startActivity`, `rawQuery`, `loadUrl`, `File(...)`). Start with

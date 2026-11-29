@@ -15,7 +15,8 @@ It automatically evaluates application binaries and source code against the **OW
 
 - **Zero External Dependencies**: Runs strictly on Python 3 standard library (`zipfile`, `xml.etree`, `plistlib`, `re`, `struct`).
 - **Android & iOS Support**:
-  - **Android**: Parses binary AXML (`AndroidManifest.xml`), DEX string tables, resource files, and ELF `.so` native libraries.
+  - **Android**: Parses binary AXML (`AndroidManifest.xml`), DEX string tables and bytecode, resource files, and ELF `.so` native libraries.
+- **Bytecode Analysis (no decompiler)**: decodes Dalvik instructions and follows literals, fields and call results through registers and up to three calls, so masa reports what actually reaches an API: a literal AES key, an all-zero IV, a password field passed to `Log.d`, `setJavaScriptEnabled(true)`. Each finding names the method and the value trace.
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
@@ -217,15 +218,18 @@ finding is labelled against written criteria
 
 | | |
 |---|---|
-| Precision (findings that are true) | **81%** (867/1,064) |
-| Recall (known weaknesses found) | **57%** (8/14) |
+| Precision (findings that are true) | **83%** (945/1,143) |
+| Recall (known weaknesses found) | **100%** (14/14) |
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
 comparison with MobSF on the same apps is in
 [bench/COMPARISON.md](bench/COMPARISON.md) (recall 57% vs 29%, precision
-82% vs 70% on the clean apps, 10x faster). The misses
-are code-level weaknesses (credentials in logs, a hardcoded IV) that dex
-strings alone cannot show. To reproduce, run `python bench/run.py`; it
+82% vs 70% on the clean apps, 10x faster, measured with masa 1.4.1 before
+bytecode analysis). The six code-level weaknesses that 1.4.1 missed
+(credentials in logs and SharedPreferences, plaintext SQLite, WebView
+JavaScript, a hardcoded IV and key) are now found from the bytecode. Recall
+is measured on only 14 weaknesses in two apps, so 100% says those are
+covered, not that nothing is missed. To reproduce, run `python bench/run.py`; it
 downloads the pinned apps (about 120 MB) and rescores them.
 
 CI runs `python bench/run.py --check` on every change to `masa/` or
@@ -264,6 +268,7 @@ masa/
 ├── axml.py           # Dependency-free Binary AXML parser & builder
 ├── plist.py          # Dependency-free Binary Plist (bplist00) parser & builder
 ├── dex.py            # Android classes.dex string table extractor
+├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
 ├── scanner.py        # High-performance regex text/string scanner
 ├── rules.py          # Detection rule definitions (OWASP 2023 & 2016)

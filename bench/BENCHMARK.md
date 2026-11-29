@@ -4,46 +4,46 @@ masa 1.4.1, scanned without a decompiler (dex and binary strings, resources, man
 
 | | |
 |---|---|
-| Recall (expected weaknesses found) | 57% (8/14) |
-| Precision (labelled findings) | 81% (867/1064) |
+| Recall (expected weaknesses found) | 100% (14/14) |
+| Precision (labelled findings) | 83% (945/1143) |
 | Findings not labelled yet | 41 |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 72 | complete | 7.1 |
+| InsecureBankv2 | vulnerable | 83 | complete | 3.4 |
 | UnCrackable-Android-L1 | vulnerable | 5 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 4 | complete | 1.4 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 2.6 |
-| UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
-| de.danoeh.antennapod | clean | 34 | complete | 15.9 |
-| org.schabi.newpipe | clean | 60 | complete | 21.0 |
-| org.tasks | clean | 71 | complete | 38.3 |
-| eu.faircode.email | clean | 69 | complete | 39.0 |
-| com.fsck.k9 | clean | 37 | complete | 12.3 |
-| org.fossify.notes | clean | 16 | complete | 6.3 |
-| com.github.libretube | clean | 59 | complete | 12.8 |
-| com.beemdevelopment.aegis | clean | 7 | complete | 6.4 |
-| com.kunzisoft.keepass.libre | clean | 20 | complete | 26.3 |
-| org.connectbot | clean | 16 | complete | 10.7 |
-| eu.siacs.conversations | clean | 73 | complete | 18.0 |
-| eu.faircode.netguard | clean | 15 | complete | 2.2 |
-| at.bitfire.davdroid | clean | 42 | complete | 24.4 |
-| org.fdroid.fdroid | clean | 49 | complete | 26.0 |
-| org.kde.kdeconnect_tp | clean | 53 | complete | 10.7 |
-| me.zhanghai.android.files | clean | 29 | complete | 12.9 |
-| com.amaze.filemanager | clean | 37 | complete | 13.6 |
-| io.github.muntashirakon.AppManager | clean | 68 | complete | 42.6 |
-| org.quantumbadger.redreader | clean | 27 | complete | 8.5 |
-| com.aurora.store | clean | 23 | complete | 8.4 |
-| de.dennisguse.opentracks | clean | 40 | complete | 20.8 |
-| org.joinmastodon.android | clean | 13 | complete | 2.9 |
-| org.fossify.messages | clean | 23 | complete | 4.1 |
-| dev.imranr.obtainium.fdroid | clean | 77 | complete | 22.2 |
-| org.jellyfin.mobile | clean | 10 | complete | 7.4 |
-| com.github.gotify | clean | 24 | complete | 17.7 |
-| org.isoron.uhabits | clean | 20 | complete | 10.7 |
+| UnCrackable-Android-L2 | hardened | 4 | complete | 0.5 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.1 |
+| UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
+| de.danoeh.antennapod | clean | 36 | complete | 6.7 |
+| org.schabi.newpipe | clean | 63 | complete | 9.5 |
+| org.tasks | clean | 73 | complete | 20.0 |
+| eu.faircode.email | clean | 77 | complete | 21.3 |
+| com.fsck.k9 | clean | 38 | complete | 8.2 |
+| org.fossify.notes | clean | 18 | complete | 2.6 |
+| com.github.libretube | clean | 62 | complete | 5.3 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 4.0 |
+| com.kunzisoft.keepass.libre | clean | 23 | complete | 15.3 |
+| org.connectbot | clean | 17 | complete | 6.1 |
+| eu.siacs.conversations | clean | 74 | complete | 8.1 |
+| eu.faircode.netguard | clean | 16 | complete | 1.3 |
+| at.bitfire.davdroid | clean | 43 | complete | 13.7 |
+| org.fdroid.fdroid | clean | 50 | complete | 13.5 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 6.6 |
+| me.zhanghai.android.files | clean | 30 | complete | 6.0 |
+| com.amaze.filemanager | clean | 47 | complete | 8.0 |
+| io.github.muntashirakon.AppManager | clean | 76 | complete | 24.5 |
+| org.quantumbadger.redreader | clean | 31 | complete | 4.9 |
+| com.aurora.store | clean | 25 | complete | 5.1 |
+| de.dennisguse.opentracks | clean | 42 | complete | 11.3 |
+| org.joinmastodon.android | clean | 16 | complete | 1.6 |
+| org.fossify.messages | clean | 25 | complete | 2.6 |
+| dev.imranr.obtainium.fdroid | clean | 78 | complete | 11.8 |
+| org.jellyfin.mobile | clean | 12 | complete | 4.6 |
+| com.github.gotify | clean | 25 | complete | 8.3 |
+| org.isoron.uhabits | clean | 21 | complete | 6.1 |
 
 ## Rules
 
@@ -65,17 +65,17 @@ masa 1.4.1, scanned without a decompiler (dex and binary strings, resources, man
 | CRY-003 | SHA-1 Hash Function | - | 100% (1/1) | 0 |
 | CRY-004 | RC4 Stream Cipher | - | 100% (24/24) | 0 |
 | CRY-005 | ECB Encryption Mode | 100% (1/1) | 81% (17/21) | 0 |
-| CRY-006 | Hardcoded Initialization Vector | 0% (0/1) | - | 0 |
-| CRY-008 | Raw Password Used as Crypto Key | 0% (0/1) | - | 0 |
+| CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 100% (16/16) | 0 |
+| CRY-008 | Raw Password Used as Crypto Key | 100% (1/1) | 100% (2/2) | 0 |
 | CRY-011 | RSA Without OAEP Padding | - | 73% (22/30) | 0 |
-| LOG-001 | Sensitive Data Written to Logs | 0% (0/1) | - | 0 |
+| LOG-001 | Sensitive Data Written to Logs | 100% (1/1) | 100% (1/1) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 5 |
 | NET-001 | Cleartext HTTP URL | 100% (1/1) | 17% (26/149) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (7/7) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | - | 100% (2/2) | 0 |
 | NET-010 | Hardcoded API Endpoint | - | 80% (195/243) | 0 |
-| NET-018 | WebView JavaScript Enabled | 0% (0/1) | - | 0 |
+| NET-018 | WebView JavaScript Enabled | 100% (1/1) | 100% (13/13) | 0 |
 | PERM-001 | Dangerous Permission Declared | - | 100% (68/68) | 0 |
 | PERM-002 | Dangerous Permission Declared But Unused | - | - | 2 |
 | PERM-003 | Dangerous Permission Combination | - | 83% (10/12) | 0 |
@@ -88,6 +88,6 @@ masa 1.4.1, scanned without a decompiler (dex and binary strings, resources, man
 | SCP-003 | Dynamic Code Loading | - | 100% (1/1) | 0 |
 | SCP-004 | Outdated Minimum OS Version | - | 100% (1/1) | 0 |
 | SEC-002 | Hardcoded Google API Key | - | 100% (1/1) | 0 |
-| STO-001 | Sensitive Data in SharedPreferences (Android) | 0% (0/1) | - | 0 |
+| STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (1/1) | 95% (18/19) | 0 |
 | STO-003 | External Storage Used for App Data | 100% (1/1) | 97% (90/93) | 4 |
-| STO-004 | Plaintext SQLite Database | 0% (0/1) | 100% (5/5) | 0 |
+| STO-004 | Plaintext SQLite Database | 100% (1/1) | 100% (33/33) | 0 |

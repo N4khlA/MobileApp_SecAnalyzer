@@ -1,0 +1,590 @@
+"""Dalvik bytecode reader and per-method value tracking (no decompiler).
+
+The string-table scan in masa.dex can see that "AES" or "setJavaScriptEnabled"
+exists somewhere in an app. This module decodes each method's instructions and
+follows literals, fields and call results through registers, so a check can
+ask what actually reaches a call: a literal key, an all-zero IV, a password
+field passed to Log.d. Only methods that call one of the checked APIs are
+decoded, which keeps a large dex to a few seconds.
+"""
+
+import re
+import struct
+import sys
+from array import array
+
+from .dex import MAGIC, _uleb128
+from .models import Finding
+
+# instruction size in 16-bit units, by opcode (first digit of its format)
+_UNITS = [1] * 256
+for _lo, _hi, _n in ((0x02, 0x02, 2), (0x03, 0x03, 3), (0x05, 0x05, 2),
+                     (0x06, 0x06, 3), (0x08, 0x08, 2), (0x09, 0x09, 3),
+                     (0x13, 0x13, 2), (0x14, 0x14, 3), (0x15, 0x16, 2),
+                     (0x17, 0x17, 3), (0x18, 0x18, 5), (0x19, 0x1a, 2),
+                     (0x1b, 0x1b, 3), (0x1c, 0x1c, 2), (0x1f, 0x20, 2),
+                     (0x22, 0x23, 2), (0x24, 0x26, 3), (0x29, 0x29, 2),
+                     (0x2a, 0x2c, 3), (0x2d, 0x3d, 2), (0x44, 0x6d, 2),
+                     (0x6e, 0x72, 3), (0x74, 0x78, 3), (0x90, 0xaf, 2),
+                     (0xd0, 0xe2, 2), (0xfa, 0xfb, 4), (0xfc, 0xfd, 3),
+                     (0xfe, 0xff, 2)):
+    for _op in range(_lo, _hi + 1):
+        _UNITS[_op] = _n
+
+# opcodes that only write a primitive into vA (A = 4 bits) or vAA (8 bits)
+_WRITES_A4 = set(range(0x7b, 0x90)) | set(range(0xb0, 0xd8)) | {0x20, 0x21}
+_WRITES_AA = (set(range(0x2d, 0x32)) | set(range(0x44, 0x4b)) |
+              set(range(0x90, 0xb0)) | set(range(0xd8, 0xe3)) |
+              {0x0d, 0x1c, 0xfe, 0xff, 0x16, 0x17, 0x18, 0x19})
+_STATIC_INVOKES = {0x71, 0x77}
+
+
+class Arr:
+    """A new-array; const until code we cannot follow may have written it."""
+
+    def __init__(self, data=None):
+        self.data = data          # fill-array-data bytes, None = all zeros
+        self.const = True
+
+
+class Builder:
+    """A StringBuilder/StringBuffer: the parts appended so far."""
+
+    def __init__(self):
+        self.parts = []
+
+
+class Str(str):
+    pass
+
+
+class Const(int):
+    pass
+
+
+class Field(tuple):           # (class descriptor, name, static)
+    pass
+
+
+class Ret(tuple):             # (class descriptor, method name, recv, args)
+    pass
+
+
+class Concat(tuple):          # parts of a built string
+    pass
+
+
+class Param(int):             # the method's own parameter number k
+    pass
+
+
+_BUILDERS = {"Ljava/lang/StringBuilder;", "Ljava/lang/StringBuffer;"}
+_SECRET = re.compile(r"(?i)pass(?:word|wd|phrase|code)|pwd|secret|"
+                     r"token(?!iz)|api_?key|credential")
+# logs: credentials only; session, push and media tokens are routinely logged
+_LOG_SECRET = re.compile(r"(?i)pass(?:word|wd|phrase)|pwd|secret|api_?key|"
+                         r"private_?key")
+_LOG = {"d", "v", "i", "w", "e", "wtf"}
+_DB = "Landroid/database/sqlite/SQLiteDatabase;"
+_DB_OPEN = {"getWritableDatabase", "getReadableDatabase",
+            "openOrCreateDatabase", "openDatabase", "create"}
+_IV = {"Ljavax/crypto/spec/IvParameterSpec;",
+       "Ljavax/crypto/spec/GCMParameterSpec;"}
+_KEY = "Ljavax/crypto/spec/SecretKeySpec;"
+_SINK_NAMES = (_LOG | _DB_OPEN | {"putString", "setJavaScriptEnabled",
+                                  "<init>"})
+
+
+def _short(desc):
+    """'Lcom/x/DoLogin;' -> 'DoLogin'."""
+    return desc.rstrip(";").rsplit("/", 1)[-1]
+
+
+def describe(v, depth=0):
+    """Human-readable rendering of a tracked value, for evidence snippets."""
+    if depth > 4:
+        return "…"
+    if isinstance(v, Str):
+        return '"%s"' % (v if len(v) <= 40 else v[:37] + "...")
+    if isinstance(v, Param):
+        return "parameter %d" % (int(v) + 1)
+    if isinstance(v, Const):
+        return str(int(v))
+    if isinstance(v, Field):
+        return "field %s.%s" % (_short(v[0]), v[1])
+    if isinstance(v, Arr):
+        if not v.const:
+            return "byte[]"
+        return "constant byte[]" if v.data and any(v.data) else \
+            "all-zero byte[]"
+    if isinstance(v, (Concat, Builder)):
+        v = v.parts if isinstance(v, Builder) else v
+        return " + ".join(describe(p, depth + 1) for p in v) or '""'
+    if isinstance(v, Ret):
+        recv = describe(v[2], depth + 1) + "." if v[2] is not None else \
+            _short(v[0]) + "."
+        return "%s%s(%s)" % (recv, v[1], ", ".join(
+            describe(a, depth + 1) for a in v[3]))
+    return "?"
+
+
+def _secret_name(v, pat=_SECRET, depth=0):
+    """The field/getter/key name that makes v a credential, or None.
+    Literal text never counts: "password: " + inputType is not a leak."""
+    if depth > 6 or v is None:
+        return None
+    if isinstance(v, Field):
+        return describe(v) if pat.search(v[1]) else None
+    if isinstance(v, Ret):
+        if v[1].startswith(("get", "opt")):
+            if pat.search(v[1]):
+                return describe(v)
+            for a in v[3]:    # prefs.getString("password", ...)
+                if isinstance(a, Str) and pat.search(a) and len(a) < 40:
+                    return describe(v)
+        return _secret_name(v[2], pat, depth + 1)
+    if isinstance(v, (Concat, Builder)):
+        for p in (v.parts if isinstance(v, Builder) else v):
+            hit = _secret_name(p, pat, depth + 1)
+            if hit:
+                return hit
+    return None
+
+
+class Dex:
+    """Lazy view of one classes*.dex file."""
+
+    def __init__(self, data):
+        if not data.startswith(MAGIC) or len(data) < 112:
+            raise ValueError("not a dex file")
+        self.data = data
+        h = struct.unpack_from("<12I", data, 56)
+        (self.n_str, self.str_off, self.n_type, self.type_off,
+         self.n_proto, self.proto_off, self.n_field, self.field_off,
+         self.n_meth, self.meth_off, self.n_class, self.class_off) = h
+        self._str = {}
+        self._ctors = None        # class -> [(is <clinit>, code offset)]
+        self._fields = {}         # (class, static) -> {field name: value}
+        self._ctor_names = {}     # string index -> True for <clinit>
+
+    def string(self, i):
+        s = self._str.get(i)
+        if s is None:
+            off = struct.unpack_from("<I", self.data, self.str_off + 4 * i)[0]
+            _n, pos = _uleb128(self.data, off)
+            end = self.data.index(b"\x00", pos)
+            s = self.data[pos:end].replace(b"\xc0\x80", b"\x00").decode(
+                "utf-8", "replace")
+            self._str[i] = s
+        return s
+
+    def type(self, i):
+        return self.string(struct.unpack_from(
+            "<I", self.data, self.type_off + 4 * i)[0])
+
+    def method(self, i):
+        """(class descriptor, name, shorty, return descriptor)."""
+        cls, proto, name = struct.unpack_from("<HHI", self.data,
+                                              self.meth_off + 8 * i)
+        shorty, ret, _params = struct.unpack_from(
+            "<III", self.data, self.proto_off + 12 * proto)
+        return self.type(cls), self.string(name), self.string(shorty), \
+            self.type(ret)
+
+    def field(self, i):
+        cls, _typ, name = struct.unpack_from("<HHI", self.data,
+                                             self.field_off + 8 * i)
+        return self.type(cls), self.string(name)
+
+    def methods(self):
+        """Yield (class descriptor, method index, access flags, code offset)
+        for every method with code."""
+        d = self.data
+        for c in range(self.n_class):
+            cls_idx, _acc, _sup, _ifc, _src, _ann, data_off, _sv = \
+                struct.unpack_from("<8I", d, self.class_off + 32 * c)
+            if not data_off:
+                continue
+            cls = self.type(cls_idx)
+            pos = data_off
+            sizes = []
+            for _ in range(4):
+                n, pos = _uleb128(d, pos)
+                sizes.append(n)
+            for _ in range(sizes[0] + sizes[1]):      # fields
+                _x, pos = _uleb128(d, pos)
+                _x, pos = _uleb128(d, pos)
+            for count in sizes[2:]:                   # direct, then virtual
+                idx = 0
+                for _ in range(count):
+                    diff, pos = _uleb128(d, pos)
+                    acc, pos = _uleb128(d, pos)
+                    code, pos = _uleb128(d, pos)
+                    idx += diff
+                    if code:
+                        yield cls, idx, acc, code
+
+    def insns(self, code_off):
+        n_regs, n_ins, _outs, _tries, _dbg, n = struct.unpack_from(
+            "<4HII", self.data, code_off)
+        a = array("H", self.data[code_off + 16:code_off + 16 + 2 * n])
+        if sys.byteorder == "big":
+            a.byteswap()
+        return n_regs, n_ins, a
+
+    def sink_methods(self):
+        """Indices of the method refs the checks look at."""
+        names = set()
+        for i in range(self.n_str):
+            s = self.string(i)
+            if s in _SINK_NAMES:
+                names.add(i)
+            if s in ("<clinit>", "<init>"):
+                self._ctor_names[i] = s == "<clinit>"
+        out = set()
+        for m in range(self.n_meth):
+            name_idx = struct.unpack_from("<I", self.data,
+                                          self.meth_off + 8 * m + 4)[0]
+            if name_idx in names and _sink(self.method(m)):
+                out.add(m)
+        return out
+
+    def field_value(self, cls, name, static):
+        """Value the class's <clinit> (static) or constructors (instance)
+        store in a field, None if unknown.
+
+        shortcut: assumes nothing rewrites the field after construction; an
+        array later filled by SecureRandom would still look fixed."""
+        key = (cls, static)
+        if key not in self._fields:
+            if self._ctors is None:
+                self._ctors = {}
+                for c, m, acc, code in self.methods():
+                    name_idx = struct.unpack_from(
+                        "<I", self.data, self.meth_off + 8 * m + 4)[0]
+                    if name_idx in self._ctor_names:
+                        self._ctors.setdefault(c, []).append(
+                            (self._ctor_names[name_idx], m, acc, code))
+            puts = self._fields[key] = {}
+            for is_clinit, m, acc, code in self._ctors.get(cls, ()):
+                if is_clinit == static:
+                    try:
+                        run(self, code, self.method(m)[2], bool(acc & 0x8),
+                            None, puts)
+                    except (IndexError, struct.error, ValueError):
+                        pass
+        return self._fields[key].get(name)
+
+
+def _sink(ref):
+    cls, name, shorty, ret = ref
+    if name == "<init>":
+        return cls in _IV or cls == _KEY
+    if name in _LOG:
+        return cls == "Landroid/util/Log;"
+    if name in _DB_OPEN:
+        return ret == _DB
+    if name == "putString":
+        return cls == "Landroid/content/SharedPreferences$Editor;"
+    return name == "setJavaScriptEnabled" and shorty == "VZ"
+
+
+def _params(shorty, regs_vals, static):
+    """Map invoke argument registers to one value per parameter (wide
+    long/double parameters take two registers)."""
+    out = []
+    i = 0 if static else 1
+    for t in shorty[1:]:
+        out.append(regs_vals[i] if i < len(regs_vals) else None)
+        i += 2 if t in "JD" else 1
+    return out
+
+
+def _call(cls, name, recv, args):
+    """Result of a call we model, else an opaque Ret."""
+    if cls in _BUILDERS and isinstance(recv, Builder):
+        if name == "append" and args or name == "<init>" and args and \
+                not isinstance(args[0], Const):   # (int capacity)
+            recv.parts.append(args[0])
+        if name == "toString":
+            return Concat(recv.parts)
+        return recv
+    if cls == "Ljava/lang/String;":
+        if name == "valueOf" and args:
+            return args[0]
+        if name == "concat" and args:
+            return Concat((recv, args[0]))
+        if name in ("toString", "trim", "intern"):
+            return recv
+    if cls == "Ljava/lang/Object;" and name == "toString" and \
+            isinstance(recv, Builder):
+        return Concat(recv.parts)
+    return Ret((cls, name, recv, tuple(args)))
+
+
+def run(dex, code_off, shorty, static, on_call, puts=None):
+    """One linear pass over a method. on_call(m, ref, recv, args) sees every
+    call before its arguments are treated as escaped; puts, when given,
+    collects the values stored into fields (for constructors).
+
+    shortcut: linear in code order with no control-flow graph, so at a join
+    the registers hold whatever the textually previous block wrote; a value
+    set on only one branch still counts. Fine for 'is this argument a
+    literal', wrong for path-sensitive questions."""
+    n_regs, n_ins, ins = dex.insns(code_off)
+    regs = {}
+    r = n_regs - n_ins + (0 if static else 1)
+    for k, t in enumerate(shorty[1:]):
+        regs[r] = Param(k)
+        r += 2 if t in "JD" else 1
+    last = None
+    pc = 0
+    n = len(ins)
+    while pc < n:
+        w = ins[pc]
+        op = w & 0xff
+        if op == 0 and w:                          # inline payload tables
+            if w == 0x100:
+                pc += ins[pc + 1] * 2 + 4
+            elif w == 0x200:
+                pc += ins[pc + 1] * 4 + 2
+            elif w == 0x300:
+                width = ins[pc + 1]
+                size = ins[pc + 2] | ins[pc + 3] << 16
+                pc += (size * width + 1) // 2 + 4
+            else:
+                pc += 1
+            continue
+        a4, b4, aa = (w >> 8) & 0xf, w >> 12, w >> 8
+        if op in (0x01, 0x04, 0x07):
+            regs[a4] = regs.get(b4)
+        elif op in (0x02, 0x05, 0x08):
+            regs[aa] = regs.get(ins[pc + 1])
+        elif op in (0x03, 0x06, 0x09):
+            regs[ins[pc + 1]] = regs.get(ins[pc + 2])
+        elif 0x0a <= op <= 0x0c:
+            regs[aa] = last
+        elif op == 0x12:
+            regs[a4] = Const(b4 - 16 if b4 & 8 else b4)
+        elif op in (0x13, 0x15):
+            v = ins[pc + 1]
+            regs[aa] = Const(v << 16 if op == 0x15 else v - (v >> 15 << 16))
+        elif op == 0x14:
+            v = ins[pc + 1] | ins[pc + 2] << 16
+            regs[aa] = Const(v - (v >> 31 << 32))
+        elif op == 0x1a:
+            regs[aa] = Str(dex.string(ins[pc + 1]))
+        elif op == 0x1b:
+            regs[aa] = Str(dex.string(ins[pc + 1] | ins[pc + 2] << 16))
+        elif op == 0x22:
+            regs[aa] = Builder() if dex.type(ins[pc + 1]) in _BUILDERS \
+                else None
+        elif op == 0x23:
+            regs[a4] = Arr()
+        elif op == 0x26:
+            arr = regs.get(aa)
+            if isinstance(arr, Arr):
+                off = ins[pc + 1] | ins[pc + 2] << 16
+                p = pc + off - (off >> 31 << 32)
+                width = ins[p + 1]
+                size = ins[p + 2] | ins[p + 3] << 16
+                arr.data = ins[p + 4:p + 4 + (size * width + 1) // 2] \
+                    .tobytes()[:size * width]
+        elif 0x4b <= op <= 0x51:                   # aput: array in vBB
+            arr = regs.get(ins[pc + 1] & 0xff)
+            if isinstance(arr, Arr) and not isinstance(regs.get(aa), Const):
+                arr.const = False
+        elif 0x59 <= op <= 0x5f:
+            if puts is not None:
+                puts[dex.field(ins[pc + 1])[1]] = regs.get(a4)
+        elif 0x52 <= op <= 0x58:
+            cls, name = dex.field(ins[pc + 1])
+            regs[a4] = Field((cls, name, False))
+        elif 0x60 <= op <= 0x66:
+            cls, name = dex.field(ins[pc + 1])
+            regs[aa] = Field((cls, name, True))
+        elif 0x67 <= op <= 0x6d:
+            if puts is not None:
+                puts[dex.field(ins[pc + 1])[1]] = regs.get(aa)
+        elif 0x6e <= op <= 0x78 and op != 0x73:
+            m = ins[pc + 1]
+            if op >= 0x74:                         # /range
+                first = ins[pc + 2]
+                regs_list = range(first, first + aa)
+            else:
+                u = ins[pc + 2]
+                regs_list = (u & 0xf, (u >> 4) & 0xf, (u >> 8) & 0xf,
+                             u >> 12, a4)[:b4]
+            vals = [regs.get(r) for r in regs_list]
+            ref = dex.method(m)
+            st = op in _STATIC_INVOKES
+            args = _params(ref[2], vals, st)
+            recv = None if st or not vals else vals[0]
+            if on_call is not None:
+                on_call(m, ref, recv, args)
+            for v in vals:                         # callee may write arrays
+                if isinstance(v, Arr):
+                    v.const = False
+            last = _call(ref[0], ref[1], recv, args)
+        elif op in (0x24, 0x25, 0xfa, 0xfb, 0xfc, 0xfd):
+            last = None
+        elif op in _WRITES_A4:
+            regs[a4] = None
+        elif op in _WRITES_AA:
+            regs[aa] = None
+        pc += _UNITS[op]
+
+
+def _hardcoded(dex, v, depth=0):
+    """Describe v if its bytes are fixed in the app, else None."""
+    if depth > 3 or v is None:
+        return None
+    if isinstance(v, Arr):
+        return describe(v) if v.const else None
+    if isinstance(v, Str):
+        return describe(v)
+    if isinstance(v, Field):
+        inner = dex.field_value(v[0], v[1], v[2])
+        if isinstance(inner, Arr) and inner.data is None:
+            return None   # a `new byte[16]` field is a buffer filled later
+        hit = _hardcoded(dex, inner, depth + 1)
+        return "%s = %s" % (describe(v), hit) if hit else None
+    if isinstance(v, Ret):
+        cls, name, recv, args = v
+        inner = _hardcoded(dex, recv, depth + 1)
+        if name in ("getBytes", "toCharArray") and inner:
+            return "%s.%s()" % (inner, name)
+        if name == "decode" and "Base64" in cls and args and \
+                isinstance(args[0], Str):
+            return describe(v)
+    return None
+
+
+class _Checks:
+    """Turns calls into findings for one dex file.
+
+    A hardcoded-bytes check whose argument is the caller's own parameter
+    becomes a summary for that method ("parameter k reaches an IV"), and
+    the next round checks what the callers pass in. Three rounds follow a
+    value through up to three calls."""
+
+    def __init__(self, dex, filename, rules, sinks):
+        self.dex = dex
+        self.filename = filename
+        self.rules = rules
+        self.sinks = sinks
+        self.summaries = {}       # method index -> [(rule, param, text)]
+        self.new = {}
+        self.findings = []
+        self._seen = set()
+        self.where = ""
+        self.method = None
+
+    def add(self, rid, text, key=None):
+        key = (rid, key) if key else (rid, self.where, text)
+        if key in self._seen or rid not in self.rules:
+            return
+        self._seen.add(key)
+        self.findings.append(Finding(
+            self.rules[rid], file=self.filename,
+            snippet="%s: %s" % (self.where, text), match=text,
+            evidence_type="bytecode", extra={"method": self.where}))
+
+    def fixed(self, rid, arg, text):
+        """Report arg if hardcoded; if it is a parameter, summarise."""
+        if rid == "CRY-008" and _zeros(arg):
+            return False      # an HKDF salt or a key-size probe, not a key
+        hit = _hardcoded(self.dex, arg)
+        if hit:
+            self.add(rid, text % hit)
+            return True
+        if isinstance(arg, Param):
+            self.new.setdefault(self.method, []).append(
+                (rid, int(arg), text))
+        return False
+
+    def __call__(self, m, ref, recv, args):
+        for rid, k, text in self.summaries.get(m, ()):
+            if k < len(args):
+                self.fixed(rid, args[k], "%s(%%s) -> %s" % (
+                    ref[1], text.replace("%s", describe(Param(k)))))
+        if m not in self.sinks:
+            return
+        cls, name, _shorty, _ret = ref
+        if name in _LOG:
+            leak = _secret_name(args[1], _LOG_SECRET) if len(args) > 1 \
+                else None
+            if leak:
+                self.add("LOG-001", "Log.%s(%s)" % (name, leak))
+        elif name == "putString":
+            key = args[0] if args else None
+            leak = (describe(key) if isinstance(key, Str) and
+                    _SECRET.search(key) else None) or \
+                (_secret_name(args[1]) if len(args) > 1 else None)
+            if leak:
+                self.add("STO-001", "putString(%s)" % leak)
+        elif name in _DB_OPEN:
+            # one per dex: the claim is app-wide, and ORMs and SDKs open
+            # databases from dozens of methods
+            self.add("STO-004", "%s.%s()" % (_short(cls), name), key="dex")
+        elif name == "setJavaScriptEnabled":
+            if args and isinstance(args[0], Const) and args[0]:
+                self.add("NET-018", "setJavaScriptEnabled(true)")
+        elif cls in _IV:
+            for a in args:
+                if not isinstance(a, (Const, Param)) or isinstance(a, Param) \
+                        and _shorty_param(ref[2], int(a)) == "L":
+                    if self.fixed("CRY-006", a, "new %s(%%s)" % _short(cls)):
+                        break
+        elif cls == _KEY and args:
+            self.fixed("CRY-008", args[0], "new SecretKeySpec(%s)")
+
+
+def _zeros(v):
+    return isinstance(v, Arr) and v.const and not (v.data and any(v.data))
+
+
+def _shorty_param(shorty, k):
+    return shorty[1 + k] if k + 1 < len(shorty) else ""
+
+
+def _probe(indices):
+    """Regex over raw code bytes for invokes of these method indices:
+    invoke instructions hold the index as a little-endian u16."""
+    return re.compile(b"|".join(re.escape(struct.pack("<H", m))
+                                for m in sorted(indices) if m < 0x10000))
+
+
+def analyze(data, filename, rules):
+    """Findings from the bytecode of one dex file. rules maps rule id to
+    the Rule objects findings should carry. Raises ValueError on a file
+    that is not a dex."""
+    dex = Dex(data)
+    sinks = dex.sink_methods()
+    if not sinks:
+        return []
+    checks = _Checks(dex, filename, rules, sinks)
+    targets = sinks
+    for _round in range(4):
+        probe = _probe(targets)
+        for cls, m, acc, code in dex.methods():
+            n = struct.unpack_from("<I", data, code + 12)[0]
+            if not probe.search(data, code + 16, code + 16 + 2 * n):
+                continue
+            ref = dex.method(m)
+            checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
+            checks.method = m
+            try:
+                run(dex, code, ref[2], bool(acc & 0x8), checks)
+            except (IndexError, struct.error, ValueError):
+                continue          # truncated or odd method: skip just it
+        new = {m: v for m, v in checks.new.items()
+               if m not in checks.summaries}
+        if not new:
+            break
+        # later rounds only re-check callers of the new summaries
+        checks.summaries.update(new)
+        checks.new = {}
+        checks.sinks = set()
+        targets = set(new)
+    return checks.findings

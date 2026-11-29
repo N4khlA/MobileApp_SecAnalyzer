@@ -113,16 +113,16 @@
   },
   "CRY-006": {
     "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "hit": 1,
+    "miss": 0,
+    "tp": 16,
     "unlabelled": 0
   },
   "CRY-008": {
     "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "hit": 1,
+    "miss": 0,
+    "tp": 2,
     "unlabelled": 0
   },
   "CRY-011": {
@@ -134,9 +134,9 @@
   },
   "LOG-001": {
     "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "hit": 1,
+    "miss": 0,
+    "tp": 1,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -183,9 +183,9 @@
   },
   "NET-018": {
     "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "hit": 1,
+    "miss": 0,
+    "tp": 13,
     "unlabelled": 0
   },
   "PERM-001": {
@@ -273,10 +273,10 @@
     "unlabelled": 0
   },
   "STO-001": {
-    "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "fp": 1,
+    "hit": 1,
+    "miss": 0,
+    "tp": 18,
     "unlabelled": 0
   },
   "STO-003": {
@@ -288,9 +288,9 @@
   },
   "STO-004": {
     "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 5,
+    "hit": 1,
+    "miss": 0,
+    "tp": 33,
     "unlabelled": 0
   }
 }

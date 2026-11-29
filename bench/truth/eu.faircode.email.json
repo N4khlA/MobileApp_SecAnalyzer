@@ -90,7 +90,15 @@
     "dd4c16cc0ab2": "tp",
     "ccb5d0e472c9": "tp",
     "70c236b41235": "tp",
-    "639e4c2816fb": "tp"
+    "639e4c2816fb": "tp",
+    "db7669d69f5f": "tp",
+    "8ea3e8a9699d": "tp",
+    "923ccd8a0e1d": "tp",
+    "1901eae36c3d": "tp",
+    "c8173798d745": "tp",
+    "11cac31a60a7": "tp",
+    "f6d27a275eed": "tp",
+    "c7d61b8207a5": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

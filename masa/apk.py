@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import archive, axml, decompile, dex, native, scanner
+from . import archive, axml, decompile, dex, dexcode, native, scanner
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
@@ -550,6 +550,11 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True):
                     name, "not a valid dex file; scanned raw strings instead")
             else:
                 dex_ok += 1
+                try:
+                    findings.extend(dexcode.analyze(blob, name, BY_ID))
+                except (ValueError, IndexError, struct.error) as exc:
+                    result.coverage.degrade(
+                        name, "bytecode not analysed (%s); strings only" % exc)
             scanner_.scan_strings(strings, name, findings)
 
         # ---- native libraries ----

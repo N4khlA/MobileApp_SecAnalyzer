@@ -216,6 +216,167 @@ def make_dex(strings):
     return bytes(h) + ids + bytes(body)
 
 
+class DexAsm:
+    """Tiny Dalvik assembler for test fixtures: methods are lists of
+    (mnemonic, operands...) tuples; refs are interned on first use.
+
+        fld = ("Lcom/x/A;", "key", "Ljava/lang/String;")
+        mth = ("Ljava/lang/String;", "getBytes", "L", "[B")  # class, name,
+                                                             # shorty, return
+        asm.method("Lcom/x/A;", "run", "V", regs=4, static=True, code=[
+            ("const-string", 0, "k"), ("invoke", "virtual", mth, [0]),
+            ("move-result", 1), ("return-void",)])
+    """
+
+    _INVOKE = {"virtual": 0x6e, "super": 0x6f, "direct": 0x70,
+               "static": 0x71, "interface": 0x72}
+
+    def __init__(self):
+        self.strings, self.types, self.protos = {}, {}, {}
+        self.fields, self.methods_ = {}, {}
+        self.classes = {}         # class -> [(method index, flags, insns)]
+
+    @staticmethod
+    def _intern(pool, key):
+        return pool.setdefault(key, len(pool))
+
+    def string(self, s):
+        return self._intern(self.strings, s)
+
+    def type(self, desc):
+        self.string(desc)
+        return self._intern(self.types, desc)
+
+    def field(self, ref):
+        cls, name, typ = ref
+        return self._intern(self.fields, (self.type(cls), self.type(typ),
+                                          self.string(name)))
+
+    def mref(self, ref):
+        cls, name, shorty, ret = ref
+        proto = self._intern(self.protos, (self.string(shorty),
+                                           self.type(ret)))
+        return self._intern(self.methods_, (self.type(cls), proto,
+                                            self.string(name)))
+
+    def method(self, cls, name, shorty, regs, code, static=False, ins=None):
+        """ins defaults to the parameter registers implied by shorty."""
+        if ins is None:
+            ins = sum(2 if t in "JD" else 1 for t in shorty[1:]) + \
+                (0 if static else 1)
+        m = self.mref((cls, name, shorty, "V" if shorty[0] == "V" else
+                       "Ljava/lang/Object;"))
+        flags = (0x8 if static else 0) | (0x10000 if "init>" in name else 0)
+        self.classes.setdefault(cls, []).append(
+            (m, flags, regs, ins, self._assemble(code)))
+
+    def _assemble(self, code):
+        out, payloads = [], []
+        for ins in code:
+            op, args = ins[0], ins[1:]
+            if op == "const4":
+                out.append(0x12 | args[0] << 8 | (args[1] & 0xf) << 12)
+            elif op == "const-string":
+                out += [0x1a | args[0] << 8, self.string(args[1])]
+            elif op == "new-instance":
+                out += [0x22 | args[0] << 8, self.type(args[1])]
+            elif op == "new-array":     # dst, size reg, type
+                out += [0x23 | args[0] << 8 | args[1] << 12,
+                        self.type(args[2])]
+            elif op == "fill":          # reg, bytes
+                payloads.append((len(out), args[1]))
+                out += [0x26 | args[0] << 8, 0, 0]
+            elif op == "iget":          # dst, obj, field
+                out += [0x54 | args[0] << 8 | args[1] << 12,
+                        self.field(args[2])]
+            elif op == "iput":          # src, obj, field
+                out += [0x5b | args[0] << 8 | args[1] << 12,
+                        self.field(args[2])]
+            elif op == "sget":
+                out += [0x62 | args[0] << 8, self.field(args[1])]
+            elif op == "sput":
+                out += [0x69 | args[0] << 8, self.field(args[1])]
+            elif op == "invoke":        # kind, method ref, [regs]
+                regs = list(args[2]) + [0] * (5 - len(args[2]))
+                out += [self._INVOKE[args[0]] | regs[4] << 8 |
+                        len(args[2]) << 12, self.mref(args[1]),
+                        regs[0] | regs[1] << 4 | regs[2] << 8 | regs[3] << 12]
+            elif op == "move-result":
+                out.append(0x0c | args[0] << 8)
+            elif op == "return-void":
+                out.append(0x0e)
+            else:
+                raise ValueError(op)
+        for at, data in payloads:       # fill-array-data tables, 4-aligned
+            if len(out) % 2:
+                out.append(0)
+            off = len(out) - at
+            out[at + 1], out[at + 2] = off & 0xffff, off >> 16
+            body = bytes(data) + b"\x00" * (len(data) % 2)
+            out += [0x300, 1, len(data) & 0xffff, len(data) >> 16]
+            out += list(struct.unpack("<%dH" % (len(body) // 2), body))
+        return out
+
+    def build(self):
+        """The dex bytes (no checksum or signature: masa does not check)."""
+        for cls in self.classes:
+            self.type(cls)
+        counts = [len(self.strings), len(self.types), len(self.protos),
+                  len(self.fields), len(self.methods_), len(self.classes)]
+        sizes = [4, 4, 12, 8, 8, 32]
+        offs, pos = [], 0x70
+        for n, size in zip(counts, sizes):
+            offs.append(pos)
+            pos += n * size
+        data = bytearray()
+        base = pos
+
+        def put(blob, align=1):
+            while (base + len(data)) % align:
+                data.append(0)
+            at = base + len(data)
+            data.extend(blob)
+            return at
+
+        str_offs = {}
+        for s, i in self.strings.items():
+            str_offs[i] = put(_uleb(len(s)) + s.encode("utf-8") + b"\x00")
+        class_data = {}
+        for cls, methods in self.classes.items():
+            blob = bytearray(_uleb(0) + _uleb(0) + _uleb(len(methods)) +
+                             _uleb(0))
+            prev = 0
+            for m, flags, regs, ins, insns in sorted(methods):
+                code = put(struct.pack("<4HII", regs, ins, 0, 0, 0,
+                                       len(insns)) +
+                           struct.pack("<%dH" % len(insns), *insns), 4)
+                blob += _uleb(m - prev) + _uleb(flags) + _uleb(code)
+                prev = m
+            class_data[cls] = put(bytes(blob))
+        h = bytearray(0x70)
+        h[0:8] = b"dex\n035\x00"
+        struct.pack_into("<I", h, 32, base + len(data))
+        struct.pack_into("<I", h, 36, 0x70)
+        struct.pack_into("<I", h, 40, 0x12345678)
+        struct.pack_into("<12I", h, 56, *[v for pair in zip(counts, offs)
+                                          for v in pair])
+        tables = bytearray()
+        for i in sorted(str_offs):
+            tables += struct.pack("<I", str_offs[i])
+        for desc in sorted(self.types, key=self.types.get):
+            tables += struct.pack("<I", self.strings[desc])
+        for (shorty, ret) in sorted(self.protos, key=self.protos.get):
+            tables += struct.pack("<III", shorty, ret, 0)
+        for (c, t, n) in sorted(self.fields, key=self.fields.get):
+            tables += struct.pack("<HHI", c, t, n)
+        for (c, p, n) in sorted(self.methods_, key=self.methods_.get):
+            tables += struct.pack("<HHI", c, p, n)
+        for cls in self.classes:
+            tables += struct.pack("<8I", self.types[cls], 1, 0xffffffff, 0,
+                                  0xffffffff, 0, class_data[cls], 0)
+        return bytes(h) + bytes(tables) + bytes(data)
+
+
 DEX_STRINGS = [
     "com.vulnbank.demo", "MainActivity", "Lcom/vulnbank/demo/MainActivity;",
     "API_KEY", "AIzaSyDfB5VulnerableKeyDemo1234567890ABCDEF",

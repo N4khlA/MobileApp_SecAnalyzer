@@ -14,6 +14,10 @@ which decompiles every app with jadx. Raw MobSF reports come from
 | Install size | 84 KB wheel, no dependencies | 0.7 GB compressed Docker image |
 | Issues reported on the 27 clean apps | 1,012 findings (710 medium or higher) | 743 high/warning items |
 
+After this comparison, bytecode analysis (masa 2.0 work, `dexcode.py`)
+took masa's recall to 14/14 on the same apps; the MobSF numbers were not
+rerun.
+
 The issue counts use different units: masa reports each piece of evidence,
 MobSF one item per rule per app (with the files listed inside).
 

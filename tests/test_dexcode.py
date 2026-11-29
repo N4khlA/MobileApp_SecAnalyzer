@@ -1,0 +1,175 @@
+"""Bytecode checks (masa.dexcode) on dex files assembled by samples.DexAsm.
+
+Each check gets a vulnerable method that must fire and a safe twin that must
+not, written the way javac/D8 emit them."""
+
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from masa import dexcode  # noqa: E402
+from masa.rules import BY_ID  # noqa: E402
+from masa.samples import DexAsm  # noqa: E402
+
+A = "Lcom/demo/A;"
+STR = "Ljava/lang/String;"
+SB = "Ljava/lang/StringBuilder;"
+GET_BYTES = (STR, "getBytes", "L", "[B")
+KEY_INIT = ("Ljavax/crypto/spec/SecretKeySpec;", "<init>", "VLL", "V")
+IV_INIT = ("Ljavax/crypto/spec/IvParameterSpec;", "<init>", "VL", "V")
+NEXT_BYTES = ("Ljava/security/SecureRandom;", "nextBytes", "VL", "V")
+LOG_D = ("Landroid/util/Log;", "d", "ILL", "I")
+SB_INIT = (SB, "<init>", "V", "V")
+SB_APPEND = (SB, "append", "LL", SB)
+SB_STR = (SB, "toString", "L", STR)
+JS = ("Landroid/webkit/WebSettings;", "setJavaScriptEnabled", "VZ", "V")
+PUT = ("Landroid/content/SharedPreferences$Editor;", "putString", "LLL",
+       "Landroid/content/SharedPreferences$Editor;")
+DB = ("Lcom/demo/Helper;", "getWritableDatabase", "L",
+      "Landroid/database/sqlite/SQLiteDatabase;")
+KEY_FIELD = (A, "key", STR)
+IV_FIELD = (A, "IV", "[B")
+PW_FIELD = (A, "password", STR)
+TYPE_FIELD = (A, "inputType", STR)
+
+
+def scan(asm):
+    return [(f.rule.id, f.match) for f in
+            dexcode.analyze(asm.build(), "classes.dex", BY_ID)]
+
+
+def rules(asm):
+    return sorted(r for r, _m in scan(asm))
+
+
+class CryptoTest(unittest.TestCase):
+    def test_key_from_field_through_helper(self):
+        # class A { String key = "super secret"; byte[] enc(byte[] k) {
+        #   new SecretKeySpec(k, "AES"); } void run() { enc(key.getBytes()); } }
+        asm = DexAsm()
+        asm.method(A, "<init>", "V", 2, [
+            ("const-string", 0, "This is the super secret key 123"),
+            ("iput", 0, 1, KEY_FIELD), ("return-void",)])
+        asm.method(A, "enc", "VL", 4, [
+            ("new-instance", 0, "Ljavax/crypto/spec/SecretKeySpec;"),
+            ("const-string", 1, "AES"),
+            ("invoke", "direct", KEY_INIT, [0, 3, 1]), ("return-void",)])
+        asm.method(A, "run", "V", 3, [
+            ("iget", 0, 2, KEY_FIELD),
+            ("invoke", "virtual", GET_BYTES, [0]), ("move-result", 0),
+            ("invoke", "virtual", (A, "enc", "VL", "V"), [2, 0]),
+            ("return-void",)])
+        found = scan(asm)
+        self.assertEqual([r for r, _m in found], ["CRY-008"])
+        self.assertIn('"This is the super secret key 123"', found[0][1])
+        self.assertIn("enc(", found[0][1])
+
+    def test_key_from_parameter_alone_is_quiet(self):
+        asm = DexAsm()
+        asm.method(A, "enc", "VL", 4, [
+            ("new-instance", 0, "Ljavax/crypto/spec/SecretKeySpec;"),
+            ("const-string", 1, "AES"),
+            ("invoke", "direct", KEY_INIT, [0, 3, 1]), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+    def test_zero_iv_fires_random_iv_does_not(self):
+        asm = DexAsm()
+        asm.method(A, "zero", "V", 3, [
+            ("const4", 0, 16), ("new-array", 1, 0, "[B"),
+            ("new-instance", 2, "Ljavax/crypto/spec/IvParameterSpec;"),
+            ("invoke", "direct", IV_INIT, [2, 1]), ("return-void",)])
+        self.assertEqual(rules(asm), ["CRY-006"])
+        safe = DexAsm()
+        safe.method(A, "random", "V", 4, [
+            ("const4", 0, 16), ("new-array", 1, 0, "[B"),
+            ("new-instance", 3, "Ljava/security/SecureRandom;"),
+            ("invoke", "virtual", NEXT_BYTES, [3, 1]),
+            ("new-instance", 2, "Ljavax/crypto/spec/IvParameterSpec;"),
+            ("invoke", "direct", IV_INIT, [2, 1]), ("return-void",)])
+        self.assertEqual(rules(safe), [])
+
+    def test_static_iv_from_clinit(self):
+        # static final byte[] IV = {1, 2, ...}; new IvParameterSpec(IV)
+        asm = DexAsm()
+        asm.method(A, "<clinit>", "V", 2, [
+            ("const4", 0, 4), ("new-array", 1, 0, "[B"),
+            ("fill", 1, b"\x01\x02\x03\x04"), ("sput", 1, IV_FIELD),
+            ("return-void",)], static=True)
+        asm.method(A, "use", "V", 2, [
+            ("sget", 0, IV_FIELD),
+            ("new-instance", 1, "Ljavax/crypto/spec/IvParameterSpec;"),
+            ("invoke", "direct", IV_INIT, [1, 0]), ("return-void",)],
+            static=True)
+        found = scan(asm)
+        self.assertEqual([r for r, _m in found], ["CRY-006"])
+        self.assertIn("field A.IV = constant byte[]", found[0][1])
+
+
+class LogStorageTest(unittest.TestCase):
+    def _log(self, field):
+        # Log.d("tag", "login " + this.<field>)
+        asm = DexAsm()
+        asm.method(A, "login", "V", 4, [
+            ("new-instance", 0, SB), ("invoke", "direct", SB_INIT, [0]),
+            ("const-string", 1, "login password: "),
+            ("invoke", "virtual", SB_APPEND, [0, 1]),
+            ("iget", 1, 3, field),
+            ("invoke", "virtual", SB_APPEND, [0, 1]),
+            ("invoke", "virtual", SB_STR, [0]), ("move-result", 1),
+            ("const-string", 2, "tag"),
+            ("invoke", "static", LOG_D, [2, 1]), ("return-void",)])
+        return asm
+
+    def test_password_field_in_log(self):
+        found = scan(self._log(PW_FIELD))
+        self.assertEqual(found, [("LOG-001", "Log.d(field A.password)")])
+
+    def test_password_label_alone_is_not_a_leak(self):
+        self.assertEqual(rules(self._log(TYPE_FIELD)), [])
+
+    def test_secret_pref_key(self):
+        asm = DexAsm()
+        asm.method(A, "save", "VL", 4, [
+            ("const-string", 0, "user_password"),
+            ("const-string", 1, "x"),
+            ("invoke", "interface", PUT, [3, 0, 1]), ("return-void",)])
+        asm.method(A, "theme", "VL", 4, [
+            ("const-string", 0, "theme"), ("const-string", 1, "dark"),
+            ("invoke", "interface", PUT, [3, 0, 1]), ("return-void",)])
+        self.assertEqual(scan(asm),
+                         [("STO-001", 'putString("user_password")')])
+
+    def test_sqlite_once_per_dex(self):
+        asm = DexAsm()
+        for name in ("a", "b"):
+            asm.method(A, name, "VL", 2, [
+                ("invoke", "virtual", DB, [1]), ("return-void",)])
+        self.assertEqual(rules(asm), ["STO-004"])
+
+    def test_javascript_true_only(self):
+        asm = DexAsm()
+        asm.method(A, "on", "VL", 2, [
+            ("const4", 0, 1), ("invoke", "virtual", JS, [1, 0]),
+            ("return-void",)])
+        asm.method(A, "off", "VL", 2, [
+            ("const4", 0, 0), ("invoke", "virtual", JS, [1, 0]),
+            ("return-void",)])
+        self.assertEqual(rules(asm), ["NET-018"])
+
+
+class RobustnessTest(unittest.TestCase):
+    def test_not_a_dex(self):
+        with self.assertRaises(ValueError):
+            dexcode.analyze(b"PK\x03\x04" + b"\x00" * 200, "x.dex", BY_ID)
+
+    def test_no_sinks_no_work(self):
+        asm = DexAsm()
+        asm.method(A, "nop", "V", 1, [("return-void",)])
+        self.assertEqual(scan(asm), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

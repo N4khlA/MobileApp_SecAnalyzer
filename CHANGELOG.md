@@ -8,6 +8,23 @@ semantic versioning.
 
 ### Added
 
+- **Bytecode analysis** (`masa/dexcode.py`, the first v2.0 piece, still no
+  dependencies): masa decodes each method's Dalvik instructions and follows
+  literals, fields (including values set in constructors and `<clinit>`),
+  StringBuilder chains and call results through registers, and up to three
+  calls deep through parameters. New code checks: password fields in
+  `Log.*` (LOG-001), credential keys in `putString` (STO-001), framework
+  SQLite opened (STO-004, once per dex), `setJavaScriptEnabled(true)`
+  (NET-018), a fixed IV (CRY-006) and a fixed key (CRY-008) reaching
+  `IvParameterSpec`/`GCMParameterSpec`/`SecretKeySpec`. Findings carry
+  `evidence_type: "bytecode"`, the method, and the value trace, e.g.
+  `aes256encrypt(field CryptoClass.key = "This is the super secret key
+  123".getBytes()) -> new SecretKeySpec(parameter 2)`. Only methods that
+  call a checked API are decoded: 22 s over the 32 benchmark apps.
+- Benchmark: recall 57% -> **100%** (14/14); precision 81% -> 83%
+  (945/1,143). All 69 new findings on the other apps labelled (68 tp, 1 fp).
+- `masa.samples.DexAsm`, a small Dalvik assembler for test fixtures.
+
 - `bench/COMPARISON.md`: masa vs MobSF 4.6.9 on the 32 benchmark apps
   (`bench/mobsf.py` drives MobSF's REST API). Recall 8/14 vs 4/14, precision
   on the clean apps 82% vs 70% (sampled), 500 s vs 5,076 s.

@@ -51,6 +51,22 @@ Unlabelled: STO-003 for DAVx⁵ and Gotify (whether they store data externally
 is not visible), NAT-009 on Amaze's small `librootoperations.so`, PERM-002 for
 ConnectBot.
 
+Bytecode findings (2026-11-29, `evidence_type: "bytecode"`),
+same criterion, checked against a dump of each method's calls (69 labels:
+68 tp, 1 fp):
+
+| Rule | tp when | fp when |
+|---|---|---|
+| NET-018 | a literal `true` reaches `setJavaScriptEnabled` | — |
+| STO-004 | the app (or an SDK in it) opens framework SQLite | — |
+| STO-001 | the key or value is a password, token, API key, or password hash | App Manager's `PROCESS_TOKEN`, a per-process session tag |
+| CRY-006 | a literal or zero array reaches the IV, including spec-mandated zero IVs (PuTTY v2 keys, BouncyCastle key wrap, FairEmail Send's single-use key) | — |
+
+Generous edge: library code counts (BouncyCastle's zero IVs, a GMS token in
+prefs), and code R8 merged into library classes is labelled by what it does
+(Amaze's fixed GCM IV turns up in `org.slf4j.helpers.Util`). LOG-001 and
+CRY-008 fire on no clean app.
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

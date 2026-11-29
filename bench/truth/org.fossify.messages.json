@@ -22,7 +22,9 @@
     "f5b2a8dc5854": "tp",
     "bcb68fa509ac": "tp",
     "534b263834cb": "tp",
-    "e725db1fea94": "tp"
+    "e725db1fea94": "tp",
+    "243719572a5f": "tp",
+    "b4dc9b3bd8dc": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }
