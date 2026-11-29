@@ -76,6 +76,7 @@ TAXA: Dict[str, Tuple[Optional[str], Optional[str]]] = {
     "INP-001": ("CWE-89", "MASVS-CODE-4"),
     "INP-002": ("CWE-22", "MASVS-CODE-4"),
     "INP-003": ("CWE-749", "MASVS-PLATFORM-2"),
+    "INP-004": ("CWE-601", "MASVS-PLATFORM-2"),
     # privacy
     "PRI-001": ("CWE-359", "MASVS-PRIVACY-2"),
     "PRI-002": ("CWE-359", "MASVS-PRIVACY-3"),

@@ -78,6 +78,10 @@ class Param(int):             # the method's own parameter number k
     pass
 
 
+class Source(str):            # data an exported component was sent
+    pass
+
+
 _BUILDERS = {"Ljava/lang/StringBuilder;", "Ljava/lang/StringBuffer;"}
 _SECRET = re.compile(r"(?i)pass(?:word|wd|phrase|code)|pwd|secret|"
                      r"token(?!iz)|api_?key|credential")
@@ -91,8 +95,16 @@ _DB_OPEN = {"getWritableDatabase", "getReadableDatabase",
 _IV = {"Ljavax/crypto/spec/IvParameterSpec;",
        "Ljavax/crypto/spec/GCMParameterSpec;"}
 _KEY = "Ljavax/crypto/spec/SecretKeySpec;"
-_SINK_NAMES = (_LOG | _DB_OPEN | {"putString", "setJavaScriptEnabled",
-                                  "<init>"})
+_FILE = "Ljava/io/File;"
+_LAUNCH = {"startActivity", "startActivityForResult", "startService",
+           "startForegroundService", "sendBroadcast", "bindService"}
+_SQL = {"rawQuery", "execSQL"}
+_NESTED = {"getParcelableExtra", "getParcelable", "parseUri"}
+# entry points whose Intent parameter comes from the sender: name -> index
+_ENTRY = {"onReceive": 1, "onNewIntent": 0, "onStartCommand": 0,
+          "onBind": 0, "onRebind": 0, "onHandleIntent": 0}
+_SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL |
+               {"putString", "setJavaScriptEnabled", "<init>", "loadUrl"})
 
 
 def _short(desc):
@@ -104,6 +116,8 @@ def describe(v, depth=0):
     """Human-readable rendering of a tracked value, for evidence snippets."""
     if depth > 4:
         return "…"
+    if isinstance(v, Source):
+        return str(v)
     if isinstance(v, Str):
         return '"%s"' % (v if len(v) <= 40 else v[:37] + "...")
     if isinstance(v, Param):
@@ -126,6 +140,46 @@ def describe(v, depth=0):
         return "%s%s(%s)" % (recv, v[1], ", ".join(
             describe(a, depth + 1) for a in v[3]))
     return "?"
+
+
+def _find(v, pred, depth=0, stop=None):
+    """First sub-value of v (call receivers/arguments, string parts) for
+    which pred holds, else None; calls matching stop are not looked into."""
+    if depth > 8 or v is None:
+        return None
+    if pred(v):
+        return v
+    if isinstance(v, Ret):
+        if stop is not None and stop.search(v[1]):
+            return None
+        for sub in (v[2],) + v[3]:
+            hit = _find(sub, pred, depth + 1, stop)
+            if hit is not None:
+                return hit
+    elif isinstance(v, (Concat, Builder)):
+        for sub in (v.parts if isinstance(v, Builder) else v):
+            hit = _find(sub, pred, depth + 1, stop)
+            if hit is not None:
+                return hit
+    return None
+
+
+# shortcut: trusts any method named like a sanitizer; a sanitizeInput() that
+# misses "../" still clears the taint. Upgrade with per-sink sanitizer lists.
+_SANITIZER = re.compile(r"(?i)saniti[sz]|validat|escape|canonical|"
+                        r"normali[sz]e|isValid")
+
+
+def _is_source(v):
+    return isinstance(v, Source) or (
+        isinstance(v, Ret) and v[1] == "getIntent" and not v[3])
+
+
+def _params_in(v):
+    """Parameter numbers anywhere inside v."""
+    out = []
+    _find(v, lambda x: isinstance(x, Param) and out.append(int(x)) and False)
+    return out
 
 
 def _secret_name(v, pat=_SECRET, depth=0):
@@ -279,7 +333,13 @@ class Dex:
 def _sink(ref):
     cls, name, shorty, ret = ref
     if name == "<init>":
-        return cls in _IV or cls == _KEY
+        return cls in _IV or cls in (_KEY, _FILE)
+    if name in _LAUNCH:
+        return shorty.startswith(("VL", "ZL", "LL"))
+    if name in _SQL:
+        return cls.endswith("/SQLiteDatabase;")
+    if name == "loadUrl":
+        return shorty.startswith("VL")
     if name in _LOG:
         return cls == "Landroid/util/Log;"
     if name in _DB_OPEN:
@@ -322,10 +382,11 @@ def _call(cls, name, recv, args):
     return Ret((cls, name, recv, tuple(args)))
 
 
-def run(dex, code_off, shorty, static, on_call, puts=None):
+def run(dex, code_off, shorty, static, on_call, puts=None, seed=None):
     """One linear pass over a method. on_call(m, ref, recv, args) sees every
     call before its arguments are treated as escaped; puts, when given,
-    collects the values stored into fields (for constructors).
+    collects the values stored into fields (for constructors); seed maps
+    parameter numbers to starting values (the incoming Intent).
 
     shortcut: linear in code order with no control-flow graph, so at a join
     the registers hold whatever the textually previous block wrote; a value
@@ -335,7 +396,7 @@ def run(dex, code_off, shorty, static, on_call, puts=None):
     regs = {}
     r = n_regs - n_ins + (0 if static else 1)
     for k, t in enumerate(shorty[1:]):
-        regs[r] = Param(k)
+        regs[r] = (seed or {}).get(k, Param(k))
         r += 2 if t in "JD" else 1
     last = None
     pc = 0
@@ -463,22 +524,23 @@ def _hardcoded(dex, v, depth=0):
 class _Checks:
     """Turns calls into findings for one dex file.
 
-    A hardcoded-bytes check whose argument is the caller's own parameter
-    becomes a summary for that method ("parameter k reaches an IV"), and
-    the next round checks what the callers pass in. Three rounds follow a
-    value through up to three calls."""
+    A check whose argument is the caller's own parameter becomes a summary
+    for that method ("parameter k reaches an IV / a SQL string"), and the
+    next round checks what the callers pass in. Three rounds follow a value
+    through up to three calls."""
 
     def __init__(self, dex, filename, rules, sinks):
         self.dex = dex
         self.filename = filename
         self.rules = rules
         self.sinks = sinks
-        self.summaries = {}       # method index -> [(rule, param, text)]
+        self.summaries = {}  # method index -> [(rule, param, text, test, deep)]
         self.new = {}
         self.findings = []
         self._seen = set()
         self.where = ""
         self.method = None
+        self.entry_ok = True      # current class receives outside Intents
 
     def add(self, rid, text, key=None):
         key = (rid, key) if key else (rid, self.where, text)
@@ -490,24 +552,46 @@ class _Checks:
             snippet="%s: %s" % (self.where, text), match=text,
             evidence_type="bytecode", extra={"method": self.where}))
 
-    def fixed(self, rid, arg, text):
-        """Report arg if hardcoded; if it is a parameter, summarise."""
-        if rid == "CRY-008" and _zeros(arg):
-            return False      # an HKDF salt or a key-size probe, not a key
-        hit = _hardcoded(self.dex, arg)
+    def track(self, rid, arg, text, test, deep=False):
+        """Report arg if test(arg) describes it; if arg is (deep: contains)
+        a parameter, summarise so the callers get checked."""
+        hit = test(arg)
         if hit:
-            self.add(rid, text % hit)
+            self.add(rid, text.replace("%s", hit, 1))
             return True
-        if isinstance(arg, Param):
+        ks = _params_in(arg) if deep else \
+            [int(arg)] if isinstance(arg, Param) else []
+        for k in ks:
             self.new.setdefault(self.method, []).append(
-                (rid, int(arg), text))
+                (rid, k, text, test, deep))
         return False
 
+    # tests: a description of the offending value, or None
+    def hardcoded(self, v):
+        return _hardcoded(self.dex, v)
+
+    def key(self, v):
+        # an all-zero key is an HKDF salt or a key-size probe, not a key
+        return None if _zeros(v) else _hardcoded(self.dex, v)
+
+    def tainted(self, v):
+        if not self.entry_ok or \
+                _find(v, _is_source, stop=_SANITIZER) is None:
+            return None
+        return describe(v)
+
+    def nested_intent(self, v):
+        if _find(v, lambda x: isinstance(x, Ret) and x[1] in _NESTED) \
+                is None:
+            return None
+        return self.tainted(v)
+
     def __call__(self, m, ref, recv, args):
-        for rid, k, text in self.summaries.get(m, ()):
+        for rid, k, text, test, deep in self.summaries.get(m, ()):
             if k < len(args):
-                self.fixed(rid, args[k], "%s(%%s) -> %s" % (
-                    ref[1], text.replace("%s", describe(Param(k)))))
+                self.track(rid, args[k], "%s(%%s) -> %s" % (
+                    ref[1], text.replace("%s", describe(Param(k)), 1)),
+                    test, deep)
         if m not in self.sinks:
             return
         cls, name, _shorty, _ret = ref
@@ -530,14 +614,26 @@ class _Checks:
         elif name == "setJavaScriptEnabled":
             if args and isinstance(args[0], Const) and args[0]:
                 self.add("NET-018", "setJavaScriptEnabled(true)")
+        elif name in _LAUNCH and args:
+            self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
+        elif name in _SQL and args:
+            self.track("INP-001", args[0], name + "(%s)", self.tainted, True)
+        elif name == "loadUrl" and args:
+            self.track("INP-004", args[0], "loadUrl(%s)", self.tainted, True)
+        elif cls == _FILE:
+            for a in args:
+                if self.track("INP-002", a, "new File(%s)", self.tainted,
+                              True):
+                    break
         elif cls in _IV:
             for a in args:
                 if not isinstance(a, (Const, Param)) or isinstance(a, Param) \
                         and _shorty_param(ref[2], int(a)) == "L":
-                    if self.fixed("CRY-006", a, "new %s(%%s)" % _short(cls)):
+                    if self.track("CRY-006", a, "new %s(%%s)" % _short(cls),
+                                  self.hardcoded):
                         break
         elif cls == _KEY and args:
-            self.fixed("CRY-008", args[0], "new SecretKeySpec(%s)")
+            self.track("CRY-008", args[0], "new SecretKeySpec(%s)", self.key)
 
 
 def _zeros(v):
@@ -555,10 +651,20 @@ def _probe(indices):
                                 for m in sorted(indices) if m < 0x10000))
 
 
-def analyze(data, filename, rules):
+def _outer(cls):
+    """'Lcom/x/Main$1;' -> 'Lcom/x/Main;' (inner classes act for it)."""
+    return cls.split("$", 1)[0] + ";" if "$" in cls else cls
+
+
+def analyze(data, filename, rules, exported=None):
     """Findings from the bytecode of one dex file. rules maps rule id to
-    the Rule objects findings should carry. Raises ValueError on a file
-    that is not a dex."""
+    the Rule objects findings should carry; exported is the set of class
+    descriptors of exported components (None: treat every class as one).
+    Raises ValueError on a file that is not a dex.
+
+    Intent data only counts as attacker-controlled inside an exported
+    component (and its inner classes): the first, manifest-level step
+    towards reachability."""
     dex = Dex(data)
     sinks = dex.sink_methods()
     if not sinks:
@@ -574,8 +680,12 @@ def analyze(data, filename, rules):
             ref = dex.method(m)
             checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
             checks.method = m
+            checks.entry_ok = exported is None or _outer(cls) in exported
+            seed = None
+            if checks.entry_ok and ref[1] in _ENTRY:
+                seed = {_ENTRY[ref[1]]: Source("%s intent" % ref[1])}
             try:
-                run(dex, code, ref[2], bool(acc & 0x8), checks)
+                run(dex, code, ref[2], bool(acc & 0x8), checks, seed=seed)
             except (IndexError, struct.error, ValueError):
                 continue          # truncated or odd method: skip just it
         new = {m: v for m, v in checks.new.items()

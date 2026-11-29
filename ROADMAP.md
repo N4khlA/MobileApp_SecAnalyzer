@@ -1,6 +1,6 @@
 # masa roadmap
 
-Where masa is today (v1.4.1, on PyPI as `masa-scan`): 100 regex rules plus
+Where masa is today (v1.4.1, on PyPI as `masa-scan`): 101 rules plus
 programmatic manifest, plist and binary checks, each tagged with CWE and MASVS
 ids. It is zero-dependency, reports in SARIF, JSON, Markdown and HTML, has a
 coverage-honest "incomplete scan" signal, supports suppressions and baselines,
@@ -74,16 +74,22 @@ The goal of v2.0 is to understand code, not just strings.
       instructions decoded natively, literals/fields/call results followed
       through registers and up to three calls. Six code checks (LOG-001,
       STO-001, STO-004, NET-018, CRY-006, CRY-008) took recall from 8/14
-      to 14/14. *Next: attacker-controlled sources (below), and a
-      control-flow graph instead of the linear pass.*
-- [ ] **Light intra-procedural taint** on decompiled Java/Kotlin and smali, with
-      sources (`getIntent().getExtras()`, `getStringExtra`, deep-link `Uri`) and
-      sinks (`startActivity`, `rawQuery`, `loadUrl`, `File(...)`). Start with
-      smali, because the register-based form is easier to track than Java text.
-      This turns IPC-001 and the SQL injection and WebView rules from
-      "API used" into "attacker data reaches the API".
-- [ ] **Reachability**: drop findings in code that no exported component, receiver
-      or deep link can reach. This means building a small call graph from smali.
+      to 14/14. *Next: a control-flow graph instead of the linear pass.*
+- [x] **Taint from incoming Intents**, on the bytecode directly (no smali):
+      sources are `getIntent()` and the Intent parameter of `onReceive`,
+      `onNewIntent`, `onStartCommand`, `onBind`, `onHandleIntent`, and
+      everything read from them (extras, `getData()`, query parameters);
+      sinks are `startActivity` & co. with a nested Intent (IPC-001),
+      `rawQuery`/`execSQL` (INP-001), `new File(...)` (INP-002) and
+      `loadUrl` (new INP-004). Followed through up to three calls; a
+      method named like a sanitizer clears the taint. *3 paths on the
+      corpus (2 real, 1 behind `sanitizeInput`, now quiet).*
+- [~] **Reachability**: Intent sources only count inside exported,
+      permission-less activities, services and receivers (and their inner
+      classes). *Still missing: a call graph, so a vulnerable helper reached
+      only from internal code is judged by its caller's export, not by
+      whether any exported path reaches it; content-provider `query()`
+      arguments are not sources yet.*
 - [ ] Stay zero-dependency in the core, and put the heavier analysis behind
       `pip install masa[deep]` if needed.
 

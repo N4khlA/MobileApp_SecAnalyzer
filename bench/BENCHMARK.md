@@ -5,45 +5,45 @@ masa 1.4.1, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 100% (14/14) |
-| Precision (labelled findings) | 83% (945/1143) |
+| Precision (labelled findings) | 83% (947/1145) |
 | Findings not labelled yet | 41 |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 83 | complete | 3.4 |
+| InsecureBankv2 | vulnerable | 83 | complete | 3.5 |
 | UnCrackable-Android-L1 | vulnerable | 5 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 4 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.1 |
+| UnCrackable-Android-L2 | hardened | 4 | complete | 0.6 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.2 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| de.danoeh.antennapod | clean | 36 | complete | 6.7 |
-| org.schabi.newpipe | clean | 63 | complete | 9.5 |
-| org.tasks | clean | 73 | complete | 20.0 |
-| eu.faircode.email | clean | 77 | complete | 21.3 |
-| com.fsck.k9 | clean | 38 | complete | 8.2 |
-| org.fossify.notes | clean | 18 | complete | 2.6 |
-| com.github.libretube | clean | 62 | complete | 5.3 |
+| de.danoeh.antennapod | clean | 36 | complete | 7.4 |
+| org.schabi.newpipe | clean | 63 | complete | 10.5 |
+| org.tasks | clean | 73 | complete | 21.0 |
+| eu.faircode.email | clean | 77 | complete | 24.7 |
+| com.fsck.k9 | clean | 38 | complete | 8.8 |
+| org.fossify.notes | clean | 20 | complete | 3.4 |
+| com.github.libretube | clean | 62 | complete | 5.6 |
 | com.beemdevelopment.aegis | clean | 8 | complete | 4.0 |
-| com.kunzisoft.keepass.libre | clean | 23 | complete | 15.3 |
-| org.connectbot | clean | 17 | complete | 6.1 |
-| eu.siacs.conversations | clean | 74 | complete | 8.1 |
-| eu.faircode.netguard | clean | 16 | complete | 1.3 |
-| at.bitfire.davdroid | clean | 43 | complete | 13.7 |
-| org.fdroid.fdroid | clean | 50 | complete | 13.5 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 6.6 |
-| me.zhanghai.android.files | clean | 30 | complete | 6.0 |
-| com.amaze.filemanager | clean | 47 | complete | 8.0 |
-| io.github.muntashirakon.AppManager | clean | 76 | complete | 24.5 |
-| org.quantumbadger.redreader | clean | 31 | complete | 4.9 |
-| com.aurora.store | clean | 25 | complete | 5.1 |
-| de.dennisguse.opentracks | clean | 42 | complete | 11.3 |
-| org.joinmastodon.android | clean | 16 | complete | 1.6 |
-| org.fossify.messages | clean | 25 | complete | 2.6 |
-| dev.imranr.obtainium.fdroid | clean | 78 | complete | 11.8 |
-| org.jellyfin.mobile | clean | 12 | complete | 4.6 |
-| com.github.gotify | clean | 25 | complete | 8.3 |
-| org.isoron.uhabits | clean | 21 | complete | 6.1 |
+| com.kunzisoft.keepass.libre | clean | 23 | complete | 16.0 |
+| org.connectbot | clean | 17 | complete | 6.5 |
+| eu.siacs.conversations | clean | 74 | complete | 8.7 |
+| eu.faircode.netguard | clean | 16 | complete | 1.4 |
+| at.bitfire.davdroid | clean | 43 | complete | 14.0 |
+| org.fdroid.fdroid | clean | 50 | complete | 14.3 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 6.9 |
+| me.zhanghai.android.files | clean | 30 | complete | 6.2 |
+| com.amaze.filemanager | clean | 47 | complete | 8.8 |
+| io.github.muntashirakon.AppManager | clean | 76 | complete | 27.2 |
+| org.quantumbadger.redreader | clean | 31 | complete | 5.0 |
+| com.aurora.store | clean | 25 | complete | 6.0 |
+| de.dennisguse.opentracks | clean | 42 | complete | 12.3 |
+| org.joinmastodon.android | clean | 16 | complete | 1.8 |
+| org.fossify.messages | clean | 25 | complete | 3.2 |
+| dev.imranr.obtainium.fdroid | clean | 78 | complete | 12.1 |
+| org.jellyfin.mobile | clean | 12 | complete | 5.1 |
+| com.github.gotify | clean | 25 | complete | 9.1 |
+| org.isoron.uhabits | clean | 21 | complete | 6.3 |
 
 ## Rules
 
@@ -68,6 +68,7 @@ masa 1.4.1, scanned without a decompiler (dex and binary strings, resources, man
 | CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 100% (16/16) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (1/1) | 100% (2/2) | 0 |
 | CRY-011 | RSA Without OAEP Padding | - | 73% (22/30) | 0 |
+| INP-002 | Path Traversal via File Construction | - | 100% (2/2) | 0 |
 | LOG-001 | Sensitive Data Written to Logs | 100% (1/1) | 100% (1/1) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 5 |

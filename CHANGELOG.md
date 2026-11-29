@@ -21,6 +21,16 @@ semantic versioning.
   `aes256encrypt(field CryptoClass.key = "This is the super secret key
   123".getBytes()) -> new SecretKeySpec(parameter 2)`. Only methods that
   call a checked API are decoded: 22 s over the 32 benchmark apps.
+- **Taint from incoming Intents**: in exported, permission-less
+  activities, services and receivers, data from `getIntent()` or the
+  Intent handed to `onReceive`/`onNewIntent`/`onStartCommand`/`onBind`/
+  `onHandleIntent` is followed (through up to three calls) into
+  `startActivity` & co. as a nested Intent (IPC-001), `rawQuery`/`execSQL`
+  (INP-001), `new File(...)` (INP-002) and `WebView.loadUrl` (INP-004,
+  new rule, CWE-601). A method named like a sanitizer (`sanitize*`,
+  `validate*`, `escape*`, `canonical*`) ends the taint. On the corpus: two
+  real paths in Fossify Notes (a VIEW Intent's `real_file_path_2` extra
+  opened as a `File`), labelled tp.
 - Benchmark: recall 57% -> **100%** (14/14); precision 81% -> 83%
   (945/1,143). All 69 new findings on the other apps labelled (68 tp, 1 fp).
 - `masa.samples.DexAsm`, a small Dalvik assembler for test fixtures.

@@ -468,6 +468,22 @@ def _drop_manifest_view_duplicates(findings):
             if not (f.file == MANIFEST_VIEW and f.rule.id in structured)]
 
 
+def _exported_classes(manifest):
+    """Dex descriptors of the activities, services and receivers any app
+    can send an Intent to (exported, no permission)."""
+    out = set()
+    for c in manifest.components:
+        if c["exported"] and not c["permission"] and \
+                c["type"] in ("activity", "service", "receiver"):
+            name = c["name"]
+            if name.startswith("."):
+                name = manifest.package + name
+            elif "." not in name:
+                name = "%s.%s" % (manifest.package, name)
+            out.add("L%s;" % name.replace(".", "/"))
+    return out
+
+
 def _rule(id_, severity=None):
     """The shared rule, so findings carry its CWE/MASVS ids; a copy when a
     finding needs its own severity, so the shared rule never changes."""
@@ -542,6 +558,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True):
 
         # ---- dex string tables ----
         dex_ok = 0
+        exported_classes = _exported_classes(result.manifest)
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob)
             if not strings:
@@ -551,7 +568,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True):
             else:
                 dex_ok += 1
                 try:
-                    findings.extend(dexcode.analyze(blob, name, BY_ID))
+                    findings.extend(dexcode.analyze(blob, name, BY_ID,
+                                                    exported_classes))
                 except (ValueError, IndexError, struct.error) as exc:
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)

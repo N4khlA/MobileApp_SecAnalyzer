@@ -17,6 +17,7 @@ It automatically evaluates application binaries and source code against the **OW
 - **Android & iOS Support**:
   - **Android**: Parses binary AXML (`AndroidManifest.xml`), DEX string tables and bytecode, resource files, and ELF `.so` native libraries.
 - **Bytecode Analysis (no decompiler)**: decodes Dalvik instructions and follows literals, fields and call results through registers and up to three calls, so masa reports what actually reaches an API: a literal AES key, an all-zero IV, a password field passed to `Log.d`, `setJavaScriptEnabled(true)`. Each finding names the method and the value trace.
+- **Intent Taint Tracking**: in exported components, data from the incoming Intent (extras, deep-link URI) is followed into `startActivity` (intent redirection), `rawQuery`/`execSQL` (SQL injection), `new File` (path traversal) and `WebView.loadUrl`, e.g. `MainActivity.onNewIntent: S(onNewIntent intent) -> new File(parameter 1)`.
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.

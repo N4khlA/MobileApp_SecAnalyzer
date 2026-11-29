@@ -160,6 +160,107 @@ class LogStorageTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["NET-018"])
 
 
+INTENT = "Landroid/content/Intent;"
+GET_INTENT = (A, "getIntent", "L", INTENT)
+NESTED = (INTENT, "getParcelableExtra", "LL", "Landroid/os/Parcelable;")
+EXTRA = (INTENT, "getStringExtra", "LL", STR)
+GET_DATA = (INTENT, "getData", "L", "Landroid/net/Uri;")
+URI_STR = ("Landroid/net/Uri;", "toString", "L", STR)
+START = (A, "startActivity", "VL", "V")
+RAW = ("Landroid/database/sqlite/SQLiteDatabase;", "rawQuery", "LLL",
+       "Landroid/database/Cursor;")
+LOAD = ("Landroid/webkit/WebView;", "loadUrl", "VL", "V")
+FILE_INIT = ("Ljava/io/File;", "<init>", "VL", "V")
+
+
+def redirect(getter):
+    # startActivity((Intent) getIntent().getXxxExtra("next"))
+    asm = DexAsm()
+    asm.method(A, "onCreate", "V", 4, [
+        ("invoke", "virtual", GET_INTENT, [3]), ("move-result", 0),
+        ("const-string", 1, "next"),
+        ("invoke", "virtual", getter, [0, 1]), ("move-result", 2),
+        ("invoke", "virtual", START, [3, 2]), ("return-void",)])
+    return asm
+
+
+class TaintTest(unittest.TestCase):
+    def test_intent_redirection(self):
+        found = scan(redirect(NESTED))
+        self.assertEqual([r for r, _m in found], ["IPC-001"])
+        self.assertIn('getParcelableExtra("next")', found[0][1])
+
+    def test_string_extra_is_not_an_intent(self):
+        self.assertEqual(rules(redirect(EXTRA)), [])
+
+    def test_only_exported_components_count(self):
+        data = redirect(NESTED).build()
+        self.assertEqual(dexcode.analyze(data, "c.dex", BY_ID, set()), [])
+        self.assertEqual(len(dexcode.analyze(data, "c.dex", BY_ID, {A})), 1)
+
+    def test_sql_injection_through_helper(self):
+        # onReceive(ctx, i) { find(i.getStringExtra("id")); }
+        # find(String id) { db.rawQuery("SELECT * FROM t WHERE id=" + id) }
+        asm = DexAsm()
+        asm.method(A, "onReceive", "VLL", 5, [
+            ("const-string", 0, "id"),
+            ("invoke", "virtual", EXTRA, [4, 0]), ("move-result", 1),
+            ("invoke", "virtual", (A, "find", "VL", "V"), [2, 1]),
+            ("return-void",)])
+        asm.method(A, "find", "VL", 5, [
+            ("new-instance", 0, SB), ("invoke", "direct", SB_INIT, [0]),
+            ("const-string", 1, "SELECT * FROM t WHERE id="),
+            ("invoke", "virtual", SB_APPEND, [0, 1]),
+            ("invoke", "virtual", SB_APPEND, [0, 4]),
+            ("invoke", "virtual", SB_STR, [0]), ("move-result", 1),
+            ("sget", 2, (A, "db", "Landroid/database/sqlite/SQLiteDatabase;")),
+            ("invoke", "virtual", RAW, [2, 1, 0]), ("return-void",)])
+        found = scan(asm)
+        self.assertEqual([r for r, _m in found], ["INP-001"])
+        self.assertIn('onReceive intent.getStringExtra("id")', found[0][1])
+        self.assertIn("-> rawQuery(parameter 1)", found[0][1])
+
+    def test_constant_sql_is_quiet(self):
+        asm = DexAsm()
+        asm.method(A, "onCreate", "V", 4, [
+            ("const-string", 1, "SELECT 1"),
+            ("sget", 2, (A, "db", "Landroid/database/sqlite/SQLiteDatabase;")),
+            ("invoke", "virtual", RAW, [2, 1, 0]), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+    def test_deep_link_into_webview(self):
+        asm = DexAsm()
+        asm.method(A, "onCreate", "V", 4, [
+            ("invoke", "virtual", GET_INTENT, [3]), ("move-result", 0),
+            ("invoke", "virtual", GET_DATA, [0]), ("move-result", 0),
+            ("invoke", "virtual", URI_STR, [0]), ("move-result", 0),
+            ("sget", 1, (A, "web", "Landroid/webkit/WebView;")),
+            ("invoke", "virtual", LOAD, [1, 0]), ("return-void",)])
+        self.assertEqual(rules(asm), ["INP-004"])
+
+    def test_file_from_extra(self):
+        asm = DexAsm()
+        asm.method(A, "onNewIntent", "VL", 4, [
+            ("const-string", 0, "path"),
+            ("invoke", "virtual", EXTRA, [3, 0]), ("move-result", 1),
+            ("new-instance", 2, "Ljava/io/File;"),
+            ("invoke", "direct", FILE_INIT, [2, 1]), ("return-void",)])
+        self.assertEqual(rules(asm), ["INP-002"])
+
+
+class SanitizerTest(unittest.TestCase):
+    def test_sanitized_path_is_quiet(self):
+        clean = (A, "sanitizeInput", "LL", STR)
+        asm = DexAsm()
+        asm.method(A, "onNewIntent", "VL", 4, [
+            ("const-string", 0, "path"),
+            ("invoke", "virtual", EXTRA, [3, 0]), ("move-result", 1),
+            ("invoke", "static", clean, [1]), ("move-result", 1),
+            ("new-instance", 2, "Ljava/io/File;"),
+            ("invoke", "direct", FILE_INIT, [2, 1]), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+
 class RobustnessTest(unittest.TestCase):
     def test_not_a_dex(self):
         with self.assertRaises(ValueError):

@@ -62,6 +62,12 @@ same criterion, checked against a dump of each method's calls (69 labels:
 | STO-001 | the key or value is a password, token, API key, or password hash | App Manager's `PROCESS_TOKEN`, a per-process session tag |
 | CRY-006 | a literal or zero array reaches the IV, including spec-mandated zero IVs (PuTTY v2 keys, BouncyCastle key wrap, FairEmail Send's single-use key) | — |
 
+Taint findings (IPC-001, INP-001, INP-002, INP-004 with
+`evidence_type: "bytecode"`) are tp when the traced Intent value really
+reaches the sink in an exported component: Fossify Notes' `S()` opens
+`getStringExtra("real_file_path_2")` as a `File`. A path that goes through
+the app's own sanitizer (Amaze's `Utils.sanitizeInput`) is not reported.
+
 Generous edge: library code counts (BouncyCastle's zero IVs, a GMS token in
 prefs), and code R8 merged into library classes is labelled by what it does
 (Amaze's fixed GCM IV turns up in `org.slf4j.helpers.Util`). LOG-001 and

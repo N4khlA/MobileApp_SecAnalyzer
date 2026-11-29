@@ -472,6 +472,15 @@ INPUT = [
          "access is possible.",
          "Sanitize and canonicalize paths; resolve within a fixed base "
          "directory."),
+    Rule("INP-004", "WebView Loads a URL From an Incoming Intent", "medium",
+         "M4", "input",
+         None,  # programmatic: Intent data reaching loadUrl (dexcode.py)
+         "An exported component passes data from the Intent it received "
+         "(an extra, the deep-link URI) to WebView.loadUrl, so any app or "
+         "web page can make the WebView load attacker content, with the "
+         "app's JavaScript bridges and cookies.",
+         "Load only URLs whose scheme and host are on an allowlist; parse "
+         "with Uri and compare the host exactly."),
     Rule("INP-003", "Dangerous WebView File + JS Bridge Combination", "high",
          "M4", "input",
          r"(?i)(?:addJavascriptInterface)[\s\S]{0,600}?"
