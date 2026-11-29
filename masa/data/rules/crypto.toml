@@ -97,13 +97,14 @@ severity = "medium"
 owasp = "M10"
 cwe = "CWE-760"
 masvs = "MASVS-CRYPTO-1"
-pattern = '''(?i)\bsalt\s*[:=]\s*['\"][^'\"]{2,}['\"]'''
+pattern = '''(?i)\bsalt\s*[:=]\s*['\"](?!(?:\\u[0-9a-f]{4})+['\"])[^'\"]{2,}['\"]'''
 description = "A static salt defeats the purpose of per-user salting in key derivation; identical passwords yield identical keys."
 remediation = "Generate a unique random salt per user and store it alongside the hash."
 
 [rule.test]
 vulnerable = ['String salt = "s3cr3tSalt";']
-safe = ['byte[] salt = new byte[16]; random.nextBytes(salt);']
+safe = ['byte[] salt = new byte[16]; random.nextBytes(salt);',
+        'butter:"\ud83e\uddc8",salt:"\ud83e\uddc2"']
 
 [[rule]]
 id = "CRY-008"

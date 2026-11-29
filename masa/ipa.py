@@ -14,7 +14,7 @@ import shutil
 import struct
 import tempfile
 
-from . import archive, native, scanner
+from . import archive, jsbundle, native, scanner
 from . import plist as bplist
 from .apk import AnalysisResult, _dedupe, _rule, biometric_binding_finding
 from .coverage import TOO_LARGE, human_size, is_media
@@ -126,10 +126,13 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
             if len(data) > MAX_BINARY_SIZE:
                 _skip_large(result, name, len(data), MAX_BINARY_SIZE, "file")
                 continue
-            if scanner.is_text_ext(low):
-                if len(data) > MAX_TEXT_SIZE:
-                    _skip_large(result, name, len(data), MAX_TEXT_SIZE,
-                                "text scan")
+            limit = jsbundle.text_limit(low, MAX_TEXT_SIZE)
+            if jsbundle.is_hermes(data):
+                jsbundle.scan_hermes(name, data, scanner_, findings,
+                                     result.coverage)
+            elif scanner.is_text_ext(low):
+                if len(data) > limit:
+                    _skip_large(result, name, len(data), limit, "text scan")
                     continue
                 text_files.append((name, scanner.decode_text(data)))
             elif is_media(low) or low.endswith((".dylib", ".a")):
@@ -142,8 +145,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                     scanner_.scan_strings(info_struct.get("strings", []),
                                           name, findings)
                 elif b"\x00" not in data[:4096]:
-                    if len(data) > MAX_TEXT_SIZE:
-                        _skip_large(result, name, len(data), MAX_TEXT_SIZE,
+                    if len(data) > limit:
+                        _skip_large(result, name, len(data), limit,
                                     "text scan")
                         continue
                     text_files.append((name, scanner.decode_text(data)))

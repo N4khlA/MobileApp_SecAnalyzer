@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import archive, axml, decompile, dex, dexcode, native, scanner
+from . import archive, axml, decompile, dex, dexcode, jsbundle, native, scanner
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
@@ -502,7 +502,8 @@ def _rule(id_, severity=None):
 
 def _skip_large(result, name, size):
     result.coverage.skip(name, TOO_LARGE, "%s exceeds the %s text scan limit"
-                         % (human_size(size), human_size(MAX_TEXT_SIZE)))
+                         % (human_size(size), human_size(
+                             jsbundle.text_limit(name, MAX_TEXT_SIZE))))
 
 
 def analyze_apk(input_path, out_dir=None, use_decompiler=True,
@@ -539,14 +540,18 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         text_files = []
         dex_blobs = []
         so_blobs = []
+        hermes_blobs = []
         for name, data in files.items():
             low = name.lower()
+            limit = jsbundle.text_limit(low, MAX_TEXT_SIZE)
             if low.endswith(".dex"):
                 dex_blobs.append((name, data))
             elif low.endswith(".so"):
                 so_blobs.append((name, data))
+            elif jsbundle.is_hermes(data):
+                hermes_blobs.append((name, data))
             elif scanner.is_text_ext(low):
-                if len(data) > MAX_TEXT_SIZE:
+                if len(data) > limit:
                     _skip_large(result, name, len(data))
                     continue
                 text_files.append((name, scanner.decode_text(data)))
@@ -554,7 +559,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                                ".arsc", ".otf", ".ttf")):
                 continue
             elif b"\x00" not in data[:4096]:
-                if len(data) > MAX_TEXT_SIZE:
+                if len(data) > limit:
                     _skip_large(result, name, len(data))
                     continue
                 text_files.append((name, scanner.decode_text(data)))
@@ -581,6 +586,11 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)
             scanner_.scan_strings(strings, name, findings)
+
+        # ---- React Native Hermes bytecode ----
+        for name, blob in hermes_blobs:
+            jsbundle.scan_hermes(name, blob, scanner_, findings,
+                                 result.coverage)
 
         # ---- native libraries ----
         for name, blob in so_blobs:

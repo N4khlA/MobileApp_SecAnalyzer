@@ -9,8 +9,8 @@ reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 and ships as a GitHub Action. On a labelled benchmark of 32 real apps its
 findings are 83% precise, with 100% recall of the 14 known weaknesses.
 
-What holds it back: apps built with Flutter, React Native or Xamarin go
-almost unanalysed, iOS code is still read as strings only, and the recall
+What holds it back: apps built with Flutter or Xamarin go almost
+unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and the recall
 number rests on two deliberately vulnerable apps.
 
 The direction is to become **the lightweight, CI-native MobSF alternative**: one
@@ -108,9 +108,14 @@ The goal of v2.0 is to understand code, not just strings.
 Most store apps aren't plain Java or Swift any more. Each framework below is a
 self-contained module.
 
-- [ ] **React Native**: scan `assets/index.android.bundle` and `main.jsbundle`.
-      Detect Hermes bytecode by its magic bytes and run string extraction on it.
-      Add rules for `AsyncStorage` holding tokens and hardcoded `fetch` endpoints.
+- [x] **React Native**: `assets/index.android.bundle` and `main.jsbundle` are
+      scanned as JavaScript up to 64 MiB (snippets cut around the match on
+      minified lines; a key repeated on 5+ minified lines is a translation
+      table, not a secret). Hermes bytecode is found by its magic bytes and
+      its string table read (both function-header sizes, main and static_h),
+      with raw strings as the fallback. *Not done: the `AsyncStorage` rule
+      (minified bundles keep no `AsyncStorage` name to match) and Hermes
+      checked on a real app (F-Droid builds ship plain JS).*
 - [ ] **Flutter**: extract strings from `libapp.so` and check for `badCertificateCallback`
       returning true and `shared_preferences` holding secrets.
 - [ ] **Xamarin/.NET MAUI**: strings from the `assemblies/*.dll` and `assemblies.blob`

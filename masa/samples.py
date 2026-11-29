@@ -216,6 +216,37 @@ def make_dex(strings):
     return bytes(h) + ids + bytes(body)
 
 
+def make_hermes(strings, functions=2, version=96, func_header_size=16):
+    """Build a Hermes bytecode file whose string table holds `strings`
+    (non-ASCII ones stored as UTF-16, long ones via the overflow table)."""
+    storage, small, overflow = bytearray(), [], []
+    for s in strings:
+        utf16 = not s.isascii()
+        raw = s.encode("utf-16-le") if utf16 else s.encode("latin-1")
+        length = len(raw) // 2 if utf16 else len(raw)
+        start = len(storage)
+        storage += raw
+        if length >= 255:
+            small.append(utf16 | (len(overflow) << 1) | (255 << 24))
+            overflow.append((start, length))
+        else:
+            small.append(utf16 | (start << 1) | (length << 24))
+    body = bytearray(func_header_size * functions)  # zeroed headers
+    body += b"\x00" * (4 * 1)                # one string kind entry
+    body += b"\x00" * (4 * 0)                # no identifier hashes
+    body += b"".join(struct.pack("<I", e) for e in small)
+    body += b"".join(struct.pack("<2I", *e) for e in overflow)
+    body += storage
+    while len(body) % 4:
+        body.append(0)
+    h = bytearray(128)
+    h[0:8] = bytes.fromhex("c61fbc03c103191f")
+    struct.pack_into("<I", h, 8, version)
+    struct.pack_into("<8I", h, 32, 128 + len(body), 0, functions, 1, 0,
+                     len(small), len(overflow), len(storage))
+    return bytes(h) + bytes(body)
+
+
 class DexAsm:
     """Tiny Dalvik assembler for test fixtures: methods are lists of
     (mnemonic, operands...) tuples; refs are interned on first use.

@@ -32,7 +32,7 @@ file = "Fixture.java"           # optional: name the fixtures are scanned as
 | `id`, `title`, `severity`, `owasp`, `description`, `remediation` | Required. |
 | `category` | Defaults to the file name (`crypto.toml` -> `crypto`). Built-in categories pick default targets (crypto, storage and IPC rules only run on code). |
 | `pattern` | A Python regex, applied with `re.MULTILINE` to each text file and to each string extracted from dex and native binaries. Use TOML literal strings (`'...'` or `'''...'''`) so backslashes need no escaping. A rule without a pattern only names a check implemented in code. |
-| `pattern-not` | A match is dropped when its line (or, in binaries, its string) also matches. |
+| `pattern-not` | A match is dropped when its line (or, in binaries, its string) also matches. On a minified line (over 240 characters) the 240 characters around the match stand in for the line. |
 | `pattern-inside` | A match is kept only when it lies inside a match of this regex in the same file (in binaries: the string must match it). |
 | `targets` | File kinds: `source`, `native_source`, `dex`, `native`, `config`, `doc`, `other`, or the groups `code` (source and binaries), `native`, `sources`. |
 | `[rule.test]` | Fixtures: every `vulnerable` text must produce a finding, no `safe` text may. Scanned as `Fixture.java` (`fixture.c` for the `native` category) unless `file` says otherwise. |

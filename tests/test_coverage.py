@@ -17,14 +17,14 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
 from masa import apk as apk_mod  # noqa: E402
-from masa import archive, coverage  # noqa: E402
+from masa import archive, coverage, jsbundle  # noqa: E402
 from masa import ipa as ipa_mod  # noqa: E402
 from masa.apk import analyze_apk  # noqa: E402
 from masa.cli import EXIT_ERROR, EXIT_GATE, EXIT_OK, gate, main  # noqa: E402
 from masa.ipa import analyze_ipa  # noqa: E402
 from masa.report import build_report, build_sarif, console_summary  # noqa: E402
 from masa.report import _html, _md  # noqa: E402
-from masa.samples import build_apk, build_ipa  # noqa: E402
+from masa.samples import build_apk, build_ipa, make_hermes  # noqa: E402
 
 # Offsets of fields in the zip local file header and central directory entry.
 LOCAL_FLAGS, LOCAL_METHOD, LOCAL_SIZE = 6, 8, 22
@@ -154,7 +154,8 @@ class TestSizeLimits(_Fixture):
 
     def test_oversized_text_file(self):
         path = self._apk_with("assets/bundle.js", b"var k = 1;\n" * 200)
-        with mock.patch.object(apk_mod, "MAX_TEXT_SIZE", 1024):
+        with mock.patch.object(apk_mod, "MAX_TEXT_SIZE", 1024), \
+                mock.patch.object(jsbundle, "MAX_SCRIPT_SIZE", 1024):
             result = _quiet(analyze_apk, path, use_decompiler=False)
         item = _skipped(result)["assets/bundle.js"]
         self.assertEqual(item["reason"], coverage.TOO_LARGE)
@@ -177,7 +178,8 @@ class TestSizeLimits(_Fixture):
         with zipfile.ZipFile(ipa, "a") as zf:
             zf.writestr("Payload/VulnBank.app/main.jsbundle",
                         b"var k = 1;\n" * 200)
-        with mock.patch.object(ipa_mod, "MAX_TEXT_SIZE", 1024):
+        with mock.patch.object(ipa_mod, "MAX_TEXT_SIZE", 1024), \
+                mock.patch.object(jsbundle, "MAX_SCRIPT_SIZE", 1024):
             result = _quiet(analyze_ipa, ipa)
         self.assertEqual(
             _skipped(result)["Payload/VulnBank.app/main.jsbundle"]["reason"],
@@ -199,6 +201,66 @@ class TestFallbackScans(_Fixture):
         self.assertEqual([d["file"] for d in result.coverage.degraded],
                          ["classes.dex"])
         self.assertTrue(_from_file(result, "classes.dex"))
+
+    def test_hermes_string_table(self):
+        long = "x" * 300 + "http://api.insecure-bank.com/v1"
+        strings = ["setItem", "AKIAIOSFODNN7EXAMPLE", "mot de passé", long]
+        self.assertEqual(jsbundle.hermes_strings(make_hermes(strings)),
+                         strings)
+        self.assertIsNone(jsbundle.hermes_strings(make_hermes(strings)[:150]))
+        # static_h (12-byte function headers), with enough functions that a
+        # 16-byte guess would land inside the string table
+        self.assertEqual(jsbundle.hermes_strings(make_hermes(
+            strings, functions=40, version=98, func_header_size=12)), strings)
+
+    def test_hermes_bundle_is_scanned_and_noted(self):
+        name = "assets/index.android.bundle"
+        path = os.path.join(self.tmp, "rn.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr(name, make_hermes(["AKIAIOSFODNN7EXAMPLE"]))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertTrue(result.coverage.complete)
+        self.assertIn("Hermes", {d["file"]: d["detail"] for d in
+                                 result.coverage.degraded}[name])
+        self.assertEqual([f.rule.id for f in _from_file(result, name)],
+                         ["SEC-001"])
+
+    def test_broken_hermes_falls_back_to_raw_strings(self):
+        name = "assets/index.android.bundle"
+        path = os.path.join(self.tmp, "rn.apk")
+        shutil.copy(self.apk, path)
+        blob = bytearray(make_hermes(["AKIAIOSFODNN7EXAMPLE"]))
+        struct.pack_into("<I", blob, 60, 10 ** 6)  # storage past the end
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr(name, bytes(blob))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertIn("raw strings", {d["file"]: d["detail"] for d in
+                                      result.coverage.degraded}[name])
+        self.assertTrue(_from_file(result, name))
+
+    def test_minified_bundle_is_scanned_past_the_text_limit(self):
+        name = "assets/index.android.bundle"
+        path = os.path.join(self.tmp, "rn.apk")
+        shutil.copy(self.apk, path)
+        locales = "".join(
+            '__d(function(){m.exports={login:"Anmelden",password:"%s",'
+            'hint:"%s"}});\n' % (w, "x" * 300) for w in
+            ("Passwort", "Senha", "Parola", "Geslo", "Lozinka"))
+        code = ("var a=1;" * 60 + 'fetch("http://api.insecure-bank.com/v1");'
+                + "var b=2;" * 60 + "\n")
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr(name, locales + code)
+        with mock.patch.object(apk_mod, "MAX_TEXT_SIZE", 1024):
+            result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertNotIn(name, _skipped(result))
+        hits = _from_file(result, name)
+        # the five locale lines are a translation table, not passwords
+        self.assertEqual([f.rule.id for f in hits if f.rule.id.startswith(
+            "NET-001")], ["NET-001"])
+        self.assertFalse([f for f in hits if f.rule.id == "SEC-009"])
+        snippet = [f.snippet for f in hits if f.rule.id == "NET-001"][0]
+        self.assertIn("insecure-bank.com", snippet)
 
     def test_unrecognised_so_is_scanned_as_strings(self):
         path = os.path.join(self.tmp, "badso.apk")

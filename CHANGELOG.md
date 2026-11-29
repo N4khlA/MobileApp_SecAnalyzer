@@ -6,7 +6,36 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **React Native bundles.** A plain JavaScript bundle (`index.android.bundle`,
+  `main.jsbundle`, any `.js`) is scanned as source up to 64 MiB instead of
+  being skipped at the 8 MiB text limit. Element and Jitsi Meet (11 MB
+  bundles each) now report complete coverage, with 18–19 extra findings
+  each (MD5/SHA-1 in bundled libraries, `getMacAddress`, analytics
+  endpoints). The bundle costs about 10 s of scan time.
+- **Hermes bytecode** is recognised by its magic bytes in APKs and IPAs, and
+  its string table is read (16- and 12-byte function headers, so both the
+  main and static_h Hermes formats) and scanned like dex strings. A file
+  whose layout doesn't decode falls back to raw strings. Either way the
+  coverage block says the code itself was not analysed.
+
 ### Changed
+
+- On minified lines (over 240 characters) a finding's snippet is the 240
+  characters around the match rather than the start of the line, and
+  `pattern-not` checks that window instead of the whole line. Snippets
+  (and so fingerprints) only change where the match used to fall outside
+  the snippet.
+- A key/value match whose key appears on 5 or more minified lines of one
+  file is a translation or lookup table (`password:"Passwort"`,
+  `password:"Senha"`, ...) and is dropped.
+- SEC-009/SEC-010 skip values that contain their own key
+  (`password:"$t(lockRoomPassword)"`, `LOGIN='LOGIN'`) and, like CRY-007,
+  values made only of `\u` escapes (emoji tables). NET-001 skips XML
+  namespace URIs (after `xmlns=`/`xmlns:`, or under `/protocol/`) and
+  "Read more at" documentation links. On the benchmark this removes 6 false
+  positives and no labelled true positive.
 
 - Faster scans of large apps: each rule now gets literal anchors derived
   from its regex (text any match must contain), and a string or file without

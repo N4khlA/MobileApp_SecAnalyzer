@@ -18,6 +18,7 @@ _TEXT_EXTS: Set[str] = {
 _KINDS_BY_EXT: Dict[str, str] = {}
 for _kind, _exts in {
     "source": ("java", "kt", "kts", "smali", "swift", "js", "jsx", "ts", "tsx",
+               "bundle", "jsbundle",
                "dart", "py", "rb", "php", "sh"),
     "native_source": ("c", "cc", "cpp", "cxx", "h", "hpp", "m", "mm"),
     "config": ("json", "xml", "yml", "yaml", "properties", "gradle", "plist",
@@ -138,6 +139,23 @@ def anchors(pattern: str) -> Optional[Tuple[str, ...]]:
     return tuple(sorted(need))
 
 
+_MINIFIED = 240  # longer lines are treated as minified code
+_TABLE_LINES = 5
+_KEY = re.compile(r"""([\w.$-]+)['"]?\s*[:=]\s*['"`]""")
+
+
+def _clip(line: str, col: int, size: int, width: int = 240) -> str:
+    """The snippet for a match at col: the line itself, or on a long
+    (minified) line the window around the match when it falls past the
+    first `width` characters, so fingerprints of visible matches stay."""
+    snippet = line.strip()[:width]
+    lead = len(line) - len(line.lstrip())
+    if col - lead + size <= width:
+        return snippet
+    start = max(0, col - width // 3)
+    return line[start:start + width].strip()
+
+
 class CompiledRule:
     def __init__(self, rule: Rule) -> None:
         self.rule = rule
@@ -180,44 +198,59 @@ class Scanner:
                 continue
             spans = [x.span() for x in cr.inside_re.finditer(content)] \
                 if cr.inside_re else None
+            mine: List[Tuple[Finding, str]] = []
+            tables: Dict[str, Set[int]] = {}
             for m in cr.re.finditer(content):
                 if spans is not None and not any(
                         a <= m.start() and m.end() <= b for a, b in spans):
                     continue
                 line_no = content.count("\n", 0, m.start()) + 1
                 line = lines[line_no - 1] if line_no <= len(lines) else ""
-                if cr.not_re and cr.not_re.search(line):
-                    continue
                 match = m.group(0)
-                snippet = line.strip()[:240] if line else ""
+                col = m.start() - content.rfind("\n", 0, m.start()) - 1
+                snippet = _clip(line, col, len(match))
+                minified = len(line) > _MINIFIED
+                # on a minified line "the line" is the window around the match
+                if cr.not_re and cr.not_re.search(snippet if minified else line):
+                    continue
                 if rid in _URL_RULES and line.lstrip().startswith(
                         _COMMENT_STARTS):
                     continue
+                key = _KEY.match(match) if minified else None
+                key = key.group(1).lower() if key else ""
+                if key:
+                    tables.setdefault(key, set()).add(line_no)
                 finding = Finding(
                     cr.rule, file=filename, line=line_no, snippet=snippet,
                     match=mask_secret(match),
-                    extra={"context": self._context(lines, line_no)})
+                    extra={"context": self._context(lines, line_no, snippet)})
                 if has_ignore:
                     reason = inline_suppression(lines, line_no, rid)
                     if reason is not None:
                         finding.suppression = {"kind": "inSource",
                                                "justification": reason}
-                findings.append(finding)
+                mine.append((finding, key))
+            # one key with a value on 5+ minified lines is a translation or
+            # lookup table (password:"Passwort", password:"Senha", ...)
+            findings.extend(f for f, key in mine
+                            if len(tables.get(key, ())) < _TABLE_LINES)
         return findings
 
     @staticmethod
-    def _context(lines: List[str], line_no: int, radius: int = 1) -> str:
+    def _context(lines: List[str], line_no: int, snippet: str = "",
+                 radius: int = 1) -> str:
         start = max(0, line_no - 1 - radius)
         end = min(len(lines), line_no + radius)
-        return "\n".join("%4d | %s" % (i + 1, lines[i].strip()[:160])
-                         for i in range(start, end))
+        return "\n".join("%4d | %s" % (i + 1, (
+            snippet if i == line_no - 1 and len(lines[i]) > 160
+            else lines[i].strip())[:160]) for i in range(start, end))
 
     # ---- binary blobs (dex, .so, Mach-O): scan extracted strings ----
 
     def scan_strings(self, strings: List[str], filename: str, findings: List[Finding],
-                     offset_base: int = 0) -> List[Finding]:
+                     offset_base: int = 0, kind: Optional[str] = None) -> List[Finding]:
         """Scan a list of extracted strings; findings are binary evidence."""
-        kind = "dex" if filename.lower().endswith(".dex") else "native"
+        kind = kind or ("dex" if filename.lower().endswith(".dex") else "native")
         # a crypto library is not judged on the primitives it implements
         crypto_lib = filename.replace("\\", "/").rsplit("/", 1)[-1].startswith(
             _CRYPTO_LIBS)

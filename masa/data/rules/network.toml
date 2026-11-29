@@ -7,14 +7,18 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?<![Ss]ee )(?<!Check )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|[a-z0-9.-]+/ns/|jabber\.org/(?:protocol|features)|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/protocols?/)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|[a-z0-9.-]+/ns/|jabber\.org/(?:protocol|features)|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
 targets = ["code", "config"]
 description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
 remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
 
 [rule.test]
 vulnerable = ['String url = "http://api.insecure-bank.com/v1/balance";']
-safe = ['String url = "https://api.example.org/v1";']
+safe = ['String url = "https://api.example.org/v1";',
+        "c('jibri',{xmlns:'http://jitsi.org/jitmeet'})",
+        "FEATURE_JIGASI='http://jitsi.org/protocol/jigasi'",
+        "{jid:e,xmlns:`http://jitsi.org/jitmeet/${i}`}",
+        'throw Error("Read more at http://fb.me/use-check-prop-types")']
 
 [[rule]]
 id = "NET-002"

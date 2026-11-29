@@ -5,45 +5,45 @@ masa 2.0.0, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 100% (14/14) |
-| Precision (labelled findings) | 83% (952/1150) |
-| Findings not labelled yet | 41 |
+| Precision (labelled findings) | 83% (952/1144) |
+| Findings not labelled yet | 45 |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 86 | complete | 3.1 |
+| InsecureBankv2 | vulnerable | 86 | complete | 9.5 |
 | UnCrackable-Android-L1 | vulnerable | 5 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 4 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.2 |
-| UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| de.danoeh.antennapod | clean | 36 | complete | 6.7 |
-| org.schabi.newpipe | clean | 63 | complete | 9.9 |
-| org.tasks | clean | 73 | complete | 14.6 |
-| eu.faircode.email | clean | 77 | complete | 30.4 |
-| com.fsck.k9 | clean | 38 | complete | 8.4 |
-| org.fossify.notes | clean | 20 | complete | 4.3 |
-| com.github.libretube | clean | 62 | complete | 4.5 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 3.4 |
-| com.kunzisoft.keepass.libre | clean | 23 | complete | 12.3 |
-| org.connectbot | clean | 17 | complete | 5.5 |
-| eu.siacs.conversations | clean | 74 | complete | 7.9 |
-| eu.faircode.netguard | clean | 16 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 44 | complete | 9.8 |
-| org.fdroid.fdroid | clean | 50 | complete | 11.1 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 6.6 |
-| me.zhanghai.android.files | clean | 30 | complete | 5.2 |
-| com.amaze.filemanager | clean | 47 | complete | 7.9 |
-| io.github.muntashirakon.AppManager | clean | 76 | complete | 23.3 |
-| org.quantumbadger.redreader | clean | 32 | complete | 4.7 |
-| com.aurora.store | clean | 25 | complete | 5.4 |
-| de.dennisguse.opentracks | clean | 42 | complete | 8.7 |
-| org.joinmastodon.android | clean | 16 | complete | 1.9 |
-| org.fossify.messages | clean | 25 | complete | 4.3 |
-| dev.imranr.obtainium.fdroid | clean | 78 | complete | 8.7 |
-| org.jellyfin.mobile | clean | 12 | complete | 5.2 |
-| com.github.gotify | clean | 25 | complete | 6.7 |
-| org.isoron.uhabits | clean | 21 | complete | 5.1 |
+| UnCrackable-Android-L2 | hardened | 4 | complete | 1.1 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 3.0 |
+| UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
+| de.danoeh.antennapod | clean | 36 | complete | 13.0 |
+| org.schabi.newpipe | clean | 63 | complete | 15.8 |
+| org.tasks | clean | 73 | complete | 18.6 |
+| eu.faircode.email | clean | 77 | complete | 47.4 |
+| com.fsck.k9 | clean | 38 | complete | 13.0 |
+| org.fossify.notes | clean | 20 | complete | 5.2 |
+| com.github.libretube | clean | 62 | complete | 5.4 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 4.5 |
+| com.kunzisoft.keepass.libre | clean | 23 | complete | 16.2 |
+| org.connectbot | clean | 17 | complete | 8.2 |
+| eu.siacs.conversations | clean | 73 | complete | 13.7 |
+| eu.faircode.netguard | clean | 16 | complete | 2.6 |
+| at.bitfire.davdroid | clean | 44 | complete | 16.2 |
+| org.fdroid.fdroid | clean | 50 | complete | 14.5 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 8.5 |
+| me.zhanghai.android.files | clean | 30 | complete | 6.7 |
+| com.amaze.filemanager | clean | 47 | complete | 10.5 |
+| io.github.muntashirakon.AppManager | clean | 76 | complete | 33.9 |
+| org.quantumbadger.redreader | clean | 32 | complete | 6.8 |
+| com.aurora.store | clean | 25 | complete | 6.8 |
+| de.dennisguse.opentracks | clean | 41 | complete | 14.0 |
+| org.joinmastodon.android | clean | 16 | complete | 6.1 |
+| org.fossify.messages | clean | 25 | complete | 7.3 |
+| dev.imranr.obtainium.fdroid | clean | 78 | complete | 10.0 |
+| org.jellyfin.mobile | clean | 12 | complete | 6.5 |
+| com.github.gotify | clean | 25 | complete | 7.9 |
+| org.isoron.uhabits | clean | 21 | complete | 5.4 |
 
 ## Rules
 
@@ -57,7 +57,7 @@ masa 2.0.0, scanned without a decompiler (dex and binary strings, resources, man
 | CFG-002 | Backup Enabled (allowBackup=true) | 100% (1/1) | 100% (24/24) | 0 |
 | CFG-003 | Backup Enabled Without Backup Rules | - | 100% (2/2) | 0 |
 | CFG-004 | Debuggable Application | 100% (1/1) | 100% (1/1) | 0 |
-| CFG-005 | Staging/Test Endpoint in Production Build | - | 67% (4/6) | 0 |
+| CFG-005 | Staging/Test Endpoint in Production Build | - | 80% (4/5) | 1 |
 | CFG-006 | Content Provider Partially Protected | - | 100% (3/3) | 0 |
 | CFG-007 | Component Guarded by Weak Custom Permission | - | 100% (8/8) | 0 |
 | CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (30/30) | 0 |
@@ -73,10 +73,10 @@ masa 2.0.0, scanned without a decompiler (dex and binary strings, resources, man
 | LOG-001 | Sensitive Data Written to Logs | 100% (1/1) | 100% (1/1) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 5 |
-| NET-001 | Cleartext HTTP URL | 100% (1/1) | 17% (26/149) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (1/1) | 18% (26/145) | 2 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (7/7) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | - | 100% (2/2) | 0 |
-| NET-010 | Hardcoded API Endpoint | - | 80% (195/243) | 0 |
+| NET-010 | Hardcoded API Endpoint | - | 81% (195/242) | 1 |
 | NET-018 | WebView JavaScript Enabled | 100% (1/1) | 100% (14/14) | 0 |
 | PERM-001 | Dangerous Permission Declared | - | 100% (68/68) | 0 |
 | PERM-002 | Dangerous Permission Declared But Unused | - | - | 2 |

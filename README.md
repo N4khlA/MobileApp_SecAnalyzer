@@ -21,6 +21,7 @@ It automatically evaluates application binaries and source code against the **OW
 - **Intent and Provider Taint Tracking**: in exported components, data from the incoming Intent (extras, deep-link URI) or a content provider's `selection`/`projection`/`sortOrder` is followed into `startActivity` (intent redirection), `rawQuery`/`execSQL` (SQL injection), `new File` (path traversal) and `WebView.loadUrl`, e.g. `MainActivity.onNewIntent: S(onNewIntent intent) -> new File(parameter 1)`.
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
+- **React Native Bundles**: a plain JavaScript bundle (`index.android.bundle`, `main.jsbundle`) is scanned as source up to 64 MiB, with snippets cut around the match on minified lines and translation tables recognised as such. A Hermes bytecode bundle is recognised by its magic bytes and its string table is scanned (noted in the coverage block, since its code isn't analysed).
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
 - **Binary Hardening**: PIE, RELRO, NX stack and stack canaries on ELF; encryption, stack canaries and ARC on Mach-O; APK signature scheme (v1-only / Janus).
 - **OWASP Mobile Top 10 Compliance**: Scores app posture across all 10 categories (M1-M10) with positive security control detection (Keystore, Keychain, AEAD ciphers, Biometrics, Pinning).
@@ -197,7 +198,7 @@ A scanner that silently drops a file reports fewer findings than the app really
 has. masa records every file it could not analyse (corrupt, encrypted or
 forged zip entries, unsupported compression, files over the size limits, unreadable
 files) and every file it could only scan as raw strings (invalid dex, unrecognised
-native libraries). Each report shows this:
+native libraries, React Native Hermes bytecode). Each report shows this:
 
 - **Console and Markdown:** a `Coverage: INCOMPLETE` line or banner listing the files.
 - **HTML:** an "Incomplete scan" section above the executive summary.
@@ -279,6 +280,7 @@ masa/
 ├── dex.py            # Android classes.dex string table extractor
 ├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
+├── jsbundle.py       # React Native bundles: JS size limit, Hermes string table
 ├── scanner.py        # High-performance regex text/string scanner
 ├── rules.py          # Loads and validates the TOML rules, runs their fixtures
 ├── data/rules/       # The rules: one TOML file per category (docs/RULES.md)
