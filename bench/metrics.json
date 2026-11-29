@@ -132,6 +132,13 @@
     "tp": 22,
     "unlabelled": 0
   },
+  "INP-001": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 3,
+    "unlabelled": 0
+  },
   "INP-002": {
     "fp": 0,
     "hit": 0,
@@ -192,7 +199,7 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 13,
+    "tp": 14,
     "unlabelled": 0
   },
   "PERM-001": {
@@ -283,7 +290,7 @@
     "fp": 1,
     "hit": 1,
     "miss": 0,
-    "tp": 18,
+    "tp": 19,
     "unlabelled": 0
   },
   "STO-003": {

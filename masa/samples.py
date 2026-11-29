@@ -222,7 +222,7 @@ class DexAsm:
 
         fld = ("Lcom/x/A;", "key", "Ljava/lang/String;")
         mth = ("Ljava/lang/String;", "getBytes", "L", "[B")  # class, name,
-                                                             # shorty, return
+                            # shorty, return[, parameter type descriptors]
         asm.method("Lcom/x/A;", "run", "V", regs=4, static=True, code=[
             ("const-string", 0, "k"), ("invoke", "virtual", mth, [0]),
             ("move-result", 1), ("return-void",)])
@@ -252,26 +252,40 @@ class DexAsm:
         return self._intern(self.fields, (self.type(cls), self.type(typ),
                                           self.string(name)))
 
+    _SHORTY = {"L": "Ljava/lang/Object;", "Z": "Z", "B": "B", "S": "S",
+               "C": "C", "I": "I", "J": "J", "F": "F", "D": "D"}
+
     def mref(self, ref):
-        cls, name, shorty, ret = ref
+        cls, name, shorty, ret = ref[:4]
+        params = ref[4] if len(ref) > 4 else \
+            tuple(self._SHORTY[c] for c in shorty[1:])
         proto = self._intern(self.protos, (self.string(shorty),
-                                           self.type(ret)))
+                                           self.type(ret),
+                                           tuple(self.type(t) for t in params)))
         return self._intern(self.methods_, (self.type(cls), proto,
                                             self.string(name)))
 
-    def method(self, cls, name, shorty, regs, code, static=False, ins=None):
-        """ins defaults to the parameter registers implied by shorty."""
+    def method(self, cls, name, shorty, regs, code, static=False, ins=None,
+               catch=None):
+        """ins defaults to the parameter registers implied by shorty; catch
+        = (start label, end label, handler label) adds a catch-all."""
         if ins is None:
             ins = sum(2 if t in "JD" else 1 for t in shorty[1:]) + \
                 (0 if static else 1)
         m = self.mref((cls, name, shorty, "V" if shorty[0] == "V" else
                        "Ljava/lang/Object;"))
         flags = (0x8 if static else 0) | (0x10000 if "init>" in name else 0)
+        insns, labels = self._assemble(code)
+        tries = b""
+        if catch:
+            start, end, handler = (labels[x] for x in catch)
+            handlers = _uleb(1) + b"\x00" + _uleb(handler)   # one catch-all
+            tries = struct.pack("<IHH", start, end - start, 1) + handlers
         self.classes.setdefault(cls, []).append(
-            (m, flags, regs, ins, self._assemble(code)))
+            (m, flags, regs, ins, insns, tries))
 
     def _assemble(self, code):
-        out, payloads = [], []
+        out, payloads, labels, fixups = [], [], {}, []
         for ins in code:
             op, args = ins[0], ins[1:]
             if op == "const4":
@@ -305,8 +319,16 @@ class DexAsm:
                 out.append(0x0c | args[0] << 8)
             elif op == "return-void":
                 out.append(0x0e)
+            elif op == "label":         # name; marks the next instruction
+                labels[args[0]] = len(out)
+            elif op in ("goto", "if-eqz"):   # [reg,] label
+                fixups.append((len(out), args[-1]))
+                out += ([0x29, 0] if op == "goto" else
+                        [0x38 | args[0] << 8, 0])
             else:
                 raise ValueError(op)
+        for at, name in fixups:         # goto/16 and if-eqz offsets
+            out[at + 1] = (labels[name] - at) & 0xffff
         for at, data in payloads:       # fill-array-data tables, 4-aligned
             if len(out) % 2:
                 out.append(0)
@@ -315,7 +337,7 @@ class DexAsm:
             body = bytes(data) + b"\x00" * (len(data) % 2)
             out += [0x300, 1, len(data) & 0xffff, len(data) >> 16]
             out += list(struct.unpack("<%dH" % (len(body) // 2), body))
-        return out
+        return out, labels
 
     def build(self):
         """The dex bytes (no checksum or signature: masa does not check)."""
@@ -341,15 +363,22 @@ class DexAsm:
         str_offs = {}
         for s, i in self.strings.items():
             str_offs[i] = put(_uleb(len(s)) + s.encode("utf-8") + b"\x00")
+        param_offs = {}
+        for key in self.protos:
+            if key[2]:
+                param_offs[key] = put(struct.pack(
+                    "<I%dH" % len(key[2]), len(key[2]), *key[2]), 4)
         class_data = {}
         for cls, methods in self.classes.items():
             blob = bytearray(_uleb(0) + _uleb(0) + _uleb(len(methods)) +
                              _uleb(0))
             prev = 0
-            for m, flags, regs, ins, insns in sorted(methods):
-                code = put(struct.pack("<4HII", regs, ins, 0, 0, 0,
-                                       len(insns)) +
-                           struct.pack("<%dH" % len(insns), *insns), 4)
+            for m, flags, regs, ins, insns, tries in sorted(methods):
+                pad = b"\x00\x00" if tries and len(insns) % 2 else b""
+                code = put(struct.pack("<4HII", regs, ins, 0,
+                                       1 if tries else 0, 0, len(insns)) +
+                           struct.pack("<%dH" % len(insns), *insns) +
+                           pad + tries, 4)
                 blob += _uleb(m - prev) + _uleb(flags) + _uleb(code)
                 prev = m
             class_data[cls] = put(bytes(blob))
@@ -365,8 +394,9 @@ class DexAsm:
             tables += struct.pack("<I", str_offs[i])
         for desc in sorted(self.types, key=self.types.get):
             tables += struct.pack("<I", self.strings[desc])
-        for (shorty, ret) in sorted(self.protos, key=self.protos.get):
-            tables += struct.pack("<III", shorty, ret, 0)
+        for key in sorted(self.protos, key=self.protos.get):
+            tables += struct.pack("<III", key[0], key[1],
+                                  param_offs.get(key, 0))
         for (c, t, n) in sorted(self.fields, key=self.fields.get):
             tables += struct.pack("<HHI", c, t, n)
         for (c, p, n) in sorted(self.methods_, key=self.methods_.get):

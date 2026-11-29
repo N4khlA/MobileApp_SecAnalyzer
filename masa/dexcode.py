@@ -82,6 +82,10 @@ class Source(str):            # data an exported component was sent
     pass
 
 
+class Phi(tuple):             # one of several values, by path
+    pass
+
+
 _BUILDERS = {"Ljava/lang/StringBuilder;", "Ljava/lang/StringBuffer;"}
 _SECRET = re.compile(r"(?i)pass(?:word|wd|phrase|code)|pwd|secret|"
                      r"token(?!iz)|api_?key|credential")
@@ -99,11 +103,16 @@ _FILE = "Ljava/io/File;"
 _LAUNCH = {"startActivity", "startActivityForResult", "startService",
            "startForegroundService", "sendBroadcast", "bindService"}
 _SQL = {"rawQuery", "execSQL"}
+_SQL_WHERE = {"query", "queryWithFactory", "update", "delete"}
+# ContentProvider methods: shorty -> the parameters that are raw SQL from
+# the caller (projection, selection, sortOrder; never selectionArgs)
+_PROVIDER = {("query", "LLLLLL"): (1, 2, 4), ("update", "ILLLL"): (2,),
+             ("delete", "ILLL"): (1,)}
 _NESTED = {"getParcelableExtra", "getParcelable", "parseUri"}
 # entry points whose Intent parameter comes from the sender: name -> index
 _ENTRY = {"onReceive": 1, "onNewIntent": 0, "onStartCommand": 0,
           "onBind": 0, "onRebind": 0, "onHandleIntent": 0}
-_SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL |
+_SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE |
                {"putString", "setJavaScriptEnabled", "<init>", "loadUrl"})
 
 
@@ -118,6 +127,9 @@ def describe(v, depth=0):
         return "…"
     if isinstance(v, Source):
         return str(v)
+    if isinstance(v, Phi):
+        return " | ".join(describe(x, depth + 1) for x in v
+                          if x is not None) or "?"
     if isinstance(v, Str):
         return '"%s"' % (v if len(v) <= 40 else v[:37] + "...")
     if isinstance(v, Param):
@@ -149,7 +161,12 @@ def _find(v, pred, depth=0, stop=None):
         return None
     if pred(v):
         return v
-    if isinstance(v, Ret):
+    if isinstance(v, Phi):
+        for sub in v:
+            hit = _find(sub, pred, depth + 1, stop)
+            if hit is not None:
+                return hit
+    elif isinstance(v, Ret):
         if stop is not None and stop.search(v[1]):
             return None
         for sub in (v[2],) + v[3]:
@@ -189,6 +206,12 @@ def _secret_name(v, pat=_SECRET, depth=0):
         return None
     if isinstance(v, Field):
         return describe(v) if pat.search(v[1]) else None
+    if isinstance(v, Phi):
+        for sub in v:
+            hit = _secret_name(sub, pat, depth + 1)
+            if hit:
+                return hit
+        return None
     if isinstance(v, Ret):
         if v[1].startswith(("get", "opt")):
             if pat.search(v[1]):
@@ -245,6 +268,17 @@ class Dex:
         return self.type(cls), self.string(name), self.string(shorty), \
             self.type(ret)
 
+    def param_types(self, i):
+        """Parameter type descriptors of method ref i."""
+        proto = struct.unpack_from("<H", self.data, self.meth_off + 8 * i + 2)[0]
+        off = struct.unpack_from("<I", self.data,
+                                 self.proto_off + 12 * proto + 8)[0]
+        if not off:
+            return []
+        n = struct.unpack_from("<I", self.data, off)[0]
+        return [self.type(t) for t in
+                struct.unpack_from("<%dH" % n, self.data, off + 4)]
+
     def field(self, i):
         cls, _typ, name = struct.unpack_from("<HHI", self.data,
                                              self.field_off + 8 * i)
@@ -285,6 +319,32 @@ class Dex:
         if sys.byteorder == "big":
             a.byteswap()
         return n_regs, n_ins, a
+
+    def handlers(self, code_off):
+        """Exception handlers: handler address -> [(start, end)] of the
+        code ranges it catches for."""
+        d = self.data
+        _r, _i, _o, tries, _dbg, n = struct.unpack_from("<4HII", d, code_off)
+        if not tries:
+            return {}
+        pos = code_off + 16 + 2 * n + (2 if n & 1 else 0)
+        lists = pos + 8 * tries
+        out = {}
+        for t in range(tries):
+            start, count, h_off = struct.unpack_from("<IHH", d, pos + 8 * t)
+            p = lists + h_off
+            size, p = _sleb128(d, p)
+            addrs = []
+            for _ in range(abs(size)):
+                _typ, p = _uleb128(d, p)
+                addr, p = _uleb128(d, p)
+                addrs.append(addr)
+            if size <= 0:
+                addr, p = _uleb128(d, p)
+                addrs.append(addr)
+            for addr in addrs:
+                out.setdefault(addr, []).append((start, start + count))
+        return out
 
     def sink_methods(self):
         """Indices of the method refs the checks look at."""
@@ -338,6 +398,8 @@ def _sink(ref):
         return shorty.startswith(("VL", "ZL", "LL"))
     if name in _SQL:
         return cls.endswith("/SQLiteDatabase;")
+    if name in _SQL_WHERE:
+        return cls.endswith(("/SQLiteDatabase;", "/SQLiteQueryBuilder;"))
     if name == "loadUrl":
         return shorty.startswith("VL")
     if name in _LOG:
@@ -382,123 +444,245 @@ def _call(cls, name, recv, args):
     return Ret((cls, name, recv, tuple(args)))
 
 
-def run(dex, code_off, shorty, static, on_call, puts=None, seed=None):
-    """One linear pass over a method. on_call(m, ref, recv, args) sees every
-    call before its arguments are treated as escaped; puts, when given,
-    collects the values stored into fields (for constructors); seed maps
-    parameter numbers to starting values (the incoming Intent).
+def _sleb128(data, pos):
+    v, end = _uleb128(data, pos)
+    bits = 7 * (end - pos)
+    return (v - (1 << bits) if v >> (bits - 1) & 1 else v), end
 
-    shortcut: linear in code order with no control-flow graph, so at a join
-    the registers hold whatever the textually previous block wrote; a value
-    set on only one branch still counts. Fine for 'is this argument a
-    literal', wrong for path-sensitive questions."""
-    n_regs, n_ins, ins = dex.insns(code_off)
-    regs = {}
-    r = n_regs - n_ins + (0 if static else 1)
-    for k, t in enumerate(shorty[1:]):
-        regs[r] = (seed or {}).get(k, Param(k))
-        r += 2 if t in "JD" else 1
-    last = None
-    pc = 0
+
+def _s16(v):
+    return v - (v >> 15 << 16)
+
+
+def _s32(v):
+    return v - (v >> 31 << 32)
+
+
+def _payload_len(ins, pc):
+    """Length of the switch/array payload table at pc (1 for a stray nop)."""
+    w = ins[pc]
+    if w == 0x100:
+        return ins[pc + 1] * 2 + 4
+    if w == 0x200:
+        return ins[pc + 1] * 4 + 2
+    if w == 0x300:
+        size = ins[pc + 2] | ins[pc + 3] << 16
+        return (size * ins[pc + 1] + 1) // 2 + 4
+    return 1
+
+
+_RETURNS = {0x0e, 0x0f, 0x10, 0x11, 0x27}       # return*, throw
+
+
+def _blocks(ins, handlers=()):
+    """Basic blocks in code order: [(start, [instruction pcs], [successor
+    starts])]. Handler addresses start blocks; their edges come from the
+    try ranges (see run)."""
     n = len(ins)
+    pcs, jumps, leaders = [], {}, {0} | set(handlers)
+    pc = 0
     while pc < n:
         w = ins[pc]
         op = w & 0xff
-        if op == 0 and w:                          # inline payload tables
-            if w == 0x100:
-                pc += ins[pc + 1] * 2 + 4
-            elif w == 0x200:
-                pc += ins[pc + 1] * 4 + 2
-            elif w == 0x300:
-                width = ins[pc + 1]
-                size = ins[pc + 2] | ins[pc + 3] << 16
-                pc += (size * width + 1) // 2 + 4
-            else:
-                pc += 1
+        if op == 0 and w:
+            pc += _payload_len(ins, pc)
             continue
-        a4, b4, aa = (w >> 8) & 0xf, w >> 12, w >> 8
-        if op in (0x01, 0x04, 0x07):
-            regs[a4] = regs.get(b4)
-        elif op in (0x02, 0x05, 0x08):
-            regs[aa] = regs.get(ins[pc + 1])
-        elif op in (0x03, 0x06, 0x09):
-            regs[ins[pc + 1]] = regs.get(ins[pc + 2])
-        elif 0x0a <= op <= 0x0c:
-            regs[aa] = last
-        elif op == 0x12:
-            regs[a4] = Const(b4 - 16 if b4 & 8 else b4)
-        elif op in (0x13, 0x15):
-            v = ins[pc + 1]
-            regs[aa] = Const(v << 16 if op == 0x15 else v - (v >> 15 << 16))
-        elif op == 0x14:
-            v = ins[pc + 1] | ins[pc + 2] << 16
-            regs[aa] = Const(v - (v >> 31 << 32))
-        elif op == 0x1a:
-            regs[aa] = Str(dex.string(ins[pc + 1]))
-        elif op == 0x1b:
-            regs[aa] = Str(dex.string(ins[pc + 1] | ins[pc + 2] << 16))
-        elif op == 0x22:
-            regs[aa] = Builder() if dex.type(ins[pc + 1]) in _BUILDERS \
-                else None
-        elif op == 0x23:
-            regs[a4] = Arr()
-        elif op == 0x26:
-            arr = regs.get(aa)
-            if isinstance(arr, Arr):
-                off = ins[pc + 1] | ins[pc + 2] << 16
-                p = pc + off - (off >> 31 << 32)
-                width = ins[p + 1]
-                size = ins[p + 2] | ins[p + 3] << 16
-                arr.data = ins[p + 4:p + 4 + (size * width + 1) // 2] \
-                    .tobytes()[:size * width]
-        elif 0x4b <= op <= 0x51:                   # aput: array in vBB
-            arr = regs.get(ins[pc + 1] & 0xff)
-            if isinstance(arr, Arr) and not isinstance(regs.get(aa), Const):
-                arr.const = False
-        elif 0x59 <= op <= 0x5f:
-            if puts is not None:
-                puts[dex.field(ins[pc + 1])[1]] = regs.get(a4)
-        elif 0x52 <= op <= 0x58:
-            cls, name = dex.field(ins[pc + 1])
-            regs[a4] = Field((cls, name, False))
-        elif 0x60 <= op <= 0x66:
-            cls, name = dex.field(ins[pc + 1])
-            regs[aa] = Field((cls, name, True))
-        elif 0x67 <= op <= 0x6d:
-            if puts is not None:
-                puts[dex.field(ins[pc + 1])[1]] = regs.get(aa)
-        elif 0x6e <= op <= 0x78 and op != 0x73:
-            m = ins[pc + 1]
-            if op >= 0x74:                         # /range
-                first = ins[pc + 2]
-                regs_list = range(first, first + aa)
-            else:
-                u = ins[pc + 2]
-                regs_list = (u & 0xf, (u >> 4) & 0xf, (u >> 8) & 0xf,
-                             u >> 12, a4)[:b4]
-            vals = [regs.get(r) for r in regs_list]
-            ref = dex.method(m)
-            st = op in _STATIC_INVOKES
-            args = _params(ref[2], vals, st)
-            recv = None if st or not vals else vals[0]
-            if on_call is not None:
-                on_call(m, ref, recv, args)
-            for v in vals:                         # callee may write arrays
-                if isinstance(v, Arr):
-                    v.const = False
-            last = _call(ref[0], ref[1], recv, args)
-        elif op in (0x24, 0x25, 0xfa, 0xfb, 0xfc, 0xfd):
-            last = None
-        elif op in _WRITES_A4:
-            regs[a4] = None
-        elif op in _WRITES_AA:
-            regs[aa] = None
-        pc += _UNITS[op]
+        pcs.append(pc)
+        size = _UNITS[op]
+        jump = None
+        if op == 0x28:
+            jump = ([pc + (w >> 8) - (256 if w & 0x8000 else 0)], False)
+        elif op == 0x29:
+            jump = ([pc + _s16(ins[pc + 1])], False)
+        elif op == 0x2a:
+            jump = ([pc + _s32(ins[pc + 1] | ins[pc + 2] << 16)], False)
+        elif 0x32 <= op <= 0x3d:
+            jump = ([pc + _s16(ins[pc + 1])], True)
+        elif op in (0x2b, 0x2c):
+            p = pc + _s32(ins[pc + 1] | ins[pc + 2] << 16)
+            count = ins[p + 1]
+            base = p + 4 if op == 0x2b else p + 2 + 2 * count
+            jump = ([pc + _s32(ins[base + 2 * i] | ins[base + 2 * i + 1] << 16)
+                     for i in range(count)], True)
+        elif op in _RETURNS:
+            jump = ([], False)
+        if jump is not None:
+            jumps[pc] = jump
+            leaders.update(jump[0])
+            leaders.add(pc + size)
+        pc += size
+    blocks = []
+    for pc in pcs:
+        if pc in leaders or not blocks:
+            blocks.append((pc, [], []))
+        blocks[-1][1].append(pc)
+    for i, (_start, body, succ) in enumerate(blocks):
+        nxt = blocks[i + 1][0] if i + 1 < len(blocks) else None
+        targets, falls = jumps.get(body[-1], ([], True))
+        succ.extend(targets)
+        if falls and nxt is not None:
+            succ.append(nxt)
+    return blocks
+
+
+def _same(a, b):
+    return a is b or (type(a) is type(b) and a == b)
+
+
+def _merge(states):
+    """Join register states at a block entry: a register that differs
+    between predecessors holds a Phi of the alternatives."""
+    if len(states) == 1:
+        return dict(states[0])
+    out = {}
+    first, rest = states[0], states[1:]
+    for r in set().union(*states):
+        v0 = first.get(r)
+        if all(st.get(r) is v0 for st in rest):     # the common case
+            if v0 is not None:
+                out[r] = v0
+            continue
+        vals = []
+        for st in states:
+            v = st.get(r)
+            for alt in (v if isinstance(v, Phi) else (v,)):
+                if not any(_same(alt, x) for x in vals):
+                    vals.append(alt)
+        out[r] = vals[0] if len(vals) == 1 else \
+            Phi(vals) if len(vals) <= 4 else None
+    return out
+
+
+def run(dex, code_off, shorty, static, on_call, puts=None, seed=None):
+    """Forward pass over a method's basic blocks in code order; each block
+    starts from the join of its already-visited predecessors. on_call(m,
+    ref, recv, args) sees every call before its arguments are treated as
+    escaped; puts, when given, collects the values stored into fields (for
+    constructors); seed maps parameter numbers to starting values (the
+    incoming Intent).
+
+    shortcut: one pass, so a loop header ignores its back edge, and a
+    handler sees the covered blocks' exit states, not the state at the
+    throwing instruction. Fine for 'is this argument a literal / from the
+    Intent'; a fixpoint would be needed for loops that build a value up."""
+    n_regs, n_ins, ins = dex.insns(code_off)
+    init = {}
+    r = n_regs - n_ins + (0 if static else 1)
+    for k, t in enumerate(shorty[1:]):
+        init[r] = (seed or {}).get(k, Param(k))
+        r += 2 if t in "JD" else 1
+    preds = {}
+    handlers = dex.handlers(code_off)
+    blocks = _blocks(ins, handlers)
+    for start, _body, succ in blocks:
+        for t in succ:
+            preds.setdefault(t, []).append(start)
+    # a handler is entered from any block its try ranges cover
+    for addr, ranges in handlers.items():
+        for start, body, _succ in blocks:
+            # instructions are contiguous: the block overlaps [a, b)
+            if any(body[0] < b and body[-1] >= a for a, b in ranges):
+                preds.setdefault(addr, []).append(start)
+    exits = {}
+    for start, body, _succ in blocks:
+        done = [exits[p] for p in preds.get(start, ()) if p in exits]
+        regs = _merge(done) if done else dict(init)
+        last = None
+        for pc in body:
+            last = _step(dex, ins, pc, regs, last, on_call, puts)
+        exits[start] = regs
+
+
+def _step(dex, ins, pc, regs, last, on_call, puts):
+    """Apply one instruction to regs; returns the pending call result."""
+    w = ins[pc]
+    op = w & 0xff
+    a4, b4, aa = (w >> 8) & 0xf, w >> 12, w >> 8
+    if op in (0x01, 0x04, 0x07):
+        regs[a4] = regs.get(b4)
+    elif op in (0x02, 0x05, 0x08):
+        regs[aa] = regs.get(ins[pc + 1])
+    elif op in (0x03, 0x06, 0x09):
+        regs[ins[pc + 1]] = regs.get(ins[pc + 2])
+    elif 0x0a <= op <= 0x0c:
+        regs[aa] = last
+    elif op == 0x12:
+        regs[a4] = Const(b4 - 16 if b4 & 8 else b4)
+    elif op in (0x13, 0x15):
+        v = ins[pc + 1]
+        regs[aa] = Const(v << 16 if op == 0x15 else _s16(v))
+    elif op == 0x14:
+        regs[aa] = Const(_s32(ins[pc + 1] | ins[pc + 2] << 16))
+    elif op == 0x1a:
+        regs[aa] = Str(dex.string(ins[pc + 1]))
+    elif op == 0x1b:
+        regs[aa] = Str(dex.string(ins[pc + 1] | ins[pc + 2] << 16))
+    elif op == 0x22:
+        regs[aa] = Builder() if dex.type(ins[pc + 1]) in _BUILDERS else None
+    elif op == 0x23:
+        regs[a4] = Arr()
+    elif op == 0x26:
+        arr = regs.get(aa)
+        if isinstance(arr, Arr):
+            p = pc + _s32(ins[pc + 1] | ins[pc + 2] << 16)
+            width = ins[p + 1]
+            size = ins[p + 2] | ins[p + 3] << 16
+            arr.data = ins[p + 4:p + 4 + (size * width + 1) // 2] \
+                .tobytes()[:size * width]
+    elif 0x4b <= op <= 0x51:                       # aput: array in vBB
+        arr = regs.get(ins[pc + 1] & 0xff)
+        if isinstance(arr, Arr) and not isinstance(regs.get(aa), Const):
+            arr.const = False
+    elif 0x59 <= op <= 0x5f:
+        if puts is not None:
+            puts[dex.field(ins[pc + 1])[1]] = regs.get(a4)
+    elif 0x52 <= op <= 0x58:
+        cls, name = dex.field(ins[pc + 1])
+        regs[a4] = Field((cls, name, False))
+    elif 0x60 <= op <= 0x66:
+        cls, name = dex.field(ins[pc + 1])
+        regs[aa] = Field((cls, name, True))
+    elif 0x67 <= op <= 0x6d:
+        if puts is not None:
+            puts[dex.field(ins[pc + 1])[1]] = regs.get(aa)
+    elif 0x6e <= op <= 0x78 and op != 0x73:
+        m = ins[pc + 1]
+        if op >= 0x74:                             # /range
+            first = ins[pc + 2]
+            regs_list = range(first, first + aa)
+        else:
+            u = ins[pc + 2]
+            regs_list = (u & 0xf, (u >> 4) & 0xf, (u >> 8) & 0xf,
+                         u >> 12, a4)[:b4]
+        vals = [regs.get(r) for r in regs_list]
+        ref = dex.method(m)
+        st = op in _STATIC_INVOKES
+        args = _params(ref[2], vals, st)
+        recv = None if st or not vals else vals[0]
+        if on_call is not None:
+            on_call(m, ref, recv, args)
+        for v in vals:                             # callee may write arrays
+            if isinstance(v, Arr):
+                v.const = False
+        return _call(ref[0], ref[1], recv, args)
+    elif op in (0x24, 0x25, 0xfa, 0xfb, 0xfc, 0xfd):
+        return None
+    elif op in _WRITES_A4:
+        regs.pop(a4, None)
+    elif op in _WRITES_AA:
+        regs.pop(aa, None)
+    return last
 
 
 def _hardcoded(dex, v, depth=0):
     """Describe v if its bytes are fixed in the app, else None."""
     if depth > 3 or v is None:
+        return None
+    if isinstance(v, Phi):        # fixed on some path is fixed enough
+        for sub in v:
+            hit = _hardcoded(dex, sub, depth + 1)
+            if hit:
+                return hit
         return None
     if isinstance(v, Arr):
         return describe(v) if v.const else None
@@ -572,6 +756,8 @@ class _Checks:
 
     def key(self, v):
         # an all-zero key is an HKDF salt or a key-size probe, not a key
+        if isinstance(v, Phi):
+            v = Phi(x for x in v if not _zeros(x))
         return None if _zeros(v) else _hardcoded(self.dex, v)
 
     def tainted(self, v):
@@ -618,6 +804,14 @@ class _Checks:
             self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
         elif name in _SQL and args:
             self.track("INP-001", args[0], name + "(%s)", self.tainted, True)
+        elif name in _SQL_WHERE:
+            # SQL text only: table, where, order... (String parameters);
+            # ContentValues and selectionArgs are bound, not parsed
+            types = self.dex.param_types(m)
+            for a, t in zip(args, types):
+                if t == "Ljava/lang/String;" and self.track("INP-001", a, "%s.%s(%%s)" % (_short(cls), name),
+                              self.tainted, True):
+                    break
         elif name == "loadUrl" and args:
             self.track("INP-004", args[0], "loadUrl(%s)", self.tainted, True)
         elif cls == _FILE:
@@ -656,10 +850,22 @@ def _outer(cls):
     return cls.split("$", 1)[0] + ";" if "$" in cls else cls
 
 
+def _seed(name, shorty, kind):
+    """Starting values for an entry point's attacker-supplied parameters."""
+    if kind in ("provider", None) and (name, shorty) in _PROVIDER:
+        return {k: Source("%s() argument %d" % (name, k + 1))
+                for k in _PROVIDER[(name, shorty)]}
+    if kind != "provider" and name in _ENTRY:
+        return {_ENTRY[name]: Source("%s intent" % name)}
+    return None
+
+
 def analyze(data, filename, rules, exported=None):
     """Findings from the bytecode of one dex file. rules maps rule id to
-    the Rule objects findings should carry; exported is the set of class
-    descriptors of exported components (None: treat every class as one).
+    the Rule objects findings should carry; exported maps the class
+    descriptors of exported components to their kind ("activity",
+    "provider", ...), or is a plain set, or None to treat every class as
+    an exported component of any kind.
     Raises ValueError on a file that is not a dex.
 
     Intent data only counts as attacker-controlled inside an exported
@@ -680,10 +886,11 @@ def analyze(data, filename, rules, exported=None):
             ref = dex.method(m)
             checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
             checks.method = m
-            checks.entry_ok = exported is None or _outer(cls) in exported
-            seed = None
-            if checks.entry_ok and ref[1] in _ENTRY:
-                seed = {_ENTRY[ref[1]]: Source("%s intent" % ref[1])}
+            outer = _outer(cls)
+            checks.entry_ok = exported is None or outer in exported
+            kind = exported.get(outer) if isinstance(exported, dict) \
+                else None
+            seed = _seed(ref[1], ref[2], kind) if checks.entry_ok else None
             try:
                 run(dex, code, ref[2], bool(acc & 0x8), checks, seed=seed)
             except (IndexError, struct.error, ValueError):

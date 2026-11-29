@@ -248,6 +248,35 @@ class TaintTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["INP-002"])
 
 
+class ProviderTest(unittest.TestCase):
+    QB = ("Landroid/database/sqlite/SQLiteQueryBuilder;", "query",
+          "LLLLLLLL", "Landroid/database/Cursor;",
+          ("Landroid/database/sqlite/SQLiteDatabase;", "[Ljava/lang/String;",
+           STR, "[Ljava/lang/String;", STR, STR, STR))
+
+    def provider(self):
+        # query(uri, projection, selection, selectionArgs, sortOrder):
+        # qb.query(db, projection=null, selection, selectionArgs, ...)
+        asm = DexAsm()
+        asm.method(A, "query", "LLLLLL", 10, [
+            ("sget", 0, (A, "qb", self.QB[0])),
+            ("sget", 1, (A, "db", "Landroid/database/sqlite/SQLiteDatabase;")),
+            ("const4", 2, 0),
+            ("invoke", "virtual", self.QB, [0, 1, 2, 7, 8]),
+            ("return-void",)])
+        return asm.build()
+
+    def test_selection_from_exported_provider(self):
+        found = dexcode.analyze(self.provider(), "c.dex", BY_ID,
+                                {A: "provider"})
+        self.assertEqual([(f.rule.id, f.match) for f in found], [
+            ("INP-001", "SQLiteQueryBuilder.query(query() argument 3)")])
+
+    def test_activity_named_query_is_not_a_provider(self):
+        self.assertEqual(dexcode.analyze(self.provider(), "c.dex", BY_ID,
+                                         {A: "activity"}), [])
+
+
 class SanitizerTest(unittest.TestCase):
     def test_sanitized_path_is_quiet(self):
         clean = (A, "sanitizeInput", "LL", STR)
@@ -259,6 +288,52 @@ class SanitizerTest(unittest.TestCase):
             ("new-instance", 2, "Ljava/io/File;"),
             ("invoke", "direct", FILE_INIT, [2, 1]), ("return-void",)])
         self.assertEqual(rules(asm), [])
+
+
+class ControlFlowTest(unittest.TestCase):
+    def test_value_from_a_block_that_jumps_away_does_not_leak(self):
+        # if (p != 0) { v1 = new byte[16]; return; }
+        # other: new IvParameterSpec(v1)  <- the zero array cannot reach
+        # here; a straight-through pass used to think it did
+        asm = DexAsm()
+        asm.method(A, "f", "VL", 4, [
+            ("if-eqz", 3, "other"),
+            ("const4", 0, 16), ("new-array", 1, 0, "[B"), ("goto", "done"),
+            ("label", "other"),
+            ("new-instance", 2, "Ljavax/crypto/spec/IvParameterSpec;"),
+            ("invoke", "direct", IV_INIT, [2, 1]),
+            ("label", "done"), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+    def test_catch_block_sees_values_from_the_try(self):
+        # key = "user_password"; try { risky(); } catch (e) {
+        #   editor.putString(key, x); }
+        asm = DexAsm()
+        asm.method(A, "f", "VL", 4, [
+            ("const-string", 0, "user_password"), ("const-string", 1, "x"),
+            ("label", "try"),
+            ("invoke", "static", (A, "risky", "V", "V"), []),
+            ("label", "end"), ("return-void",),
+            ("label", "catch"),
+            ("invoke", "interface", PUT, [3, 0, 1]), ("return-void",)],
+            catch=("try", "end", "catch"))
+        self.assertEqual(rules(asm), ["STO-001"])
+
+    def test_either_branch_constant_is_reported(self):
+        # iv = p != null ? p : new byte[16]; new IvParameterSpec(iv)
+        asm = DexAsm()
+        asm.method(A, "f", "VL", 4, [
+            ("if-eqz", 3, "zero"),
+            ("invoke", "static", (A, "copy", "LL", "[B"), [3]),
+            ("move-result", 1), ("goto", "use"),
+            ("label", "zero"),
+            ("const4", 0, 16), ("new-array", 1, 0, "[B"),
+            ("label", "use"),
+            ("new-instance", 2, "Ljavax/crypto/spec/IvParameterSpec;"),
+            ("invoke", "direct", IV_INIT, [2, 1]), ("return-void",)])
+        found = scan(asm)
+        self.assertEqual([r for r, _m in found], ["CRY-006"])
+        self.assertIn("all-zero byte[]", found[0][1])
 
 
 class RobustnessTest(unittest.TestCase):
