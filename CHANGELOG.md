@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.1.0] - 2026-11-29
+
+React Native apps get scanned, and big apps scan much faster.
 
 ### Added
 
@@ -24,6 +26,12 @@ semantic versioning.
 
 ### Changed
 
+- Faster scans of large apps: each rule now gets literal anchors derived
+  from its regex (text any match must contain), and a string or file without
+  one is skipped without running the regex. Findings are unchanged; on four
+  F-Droid apps scans took 32–47% less time (Element 75 → 40 s, OsmAnd
+  94 → 64 s, Wikipedia 43 → 27 s), except Termux, where time goes to native
+  libraries rather than regexes.
 - A source map (`*.map`) is skipped when the file it maps ships beside it
   (`app.js.map` next to `app.js`): that code is scanned in the generated
   file, and the map's comments and license headers only added noise. A map
@@ -53,14 +61,6 @@ semantic versioning.
   namespace URIs (after `xmlns=`/`xmlns:`, or under `/protocol/`) and
   "Read more at" documentation links. On the benchmark this removes 6 false
   positives and no labelled true positive.
-
-- Faster scans of large apps: each rule now gets literal anchors derived
-  from its regex (text any match must contain), and a string or file without
-  one is skipped without running the regex. Findings are unchanged; on four
-  F-Droid apps scans took 32–47% less time (Element 75 → 40 s, OsmAnd
-  94 → 64 s, Wikipedia 43 → 27 s), except Termux, where time goes to native
-  libraries rather than regexes. Non-ASCII text always gets the full regex,
-  since `(?i)` folds some non-ASCII letters to ASCII.
 
 ## [2.0.0] - 2026-11-29
 
