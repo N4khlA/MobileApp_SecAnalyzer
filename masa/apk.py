@@ -544,6 +544,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         for name, data in files.items():
             low = name.lower()
             limit = jsbundle.text_limit(low, MAX_TEXT_SIZE)
+            if jsbundle.is_paired_map(name, files):
+                continue
             if low.endswith(".dex"):
                 dex_blobs.append((name, data))
             elif low.endswith(".so"):

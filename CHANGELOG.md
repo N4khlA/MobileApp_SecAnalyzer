@@ -24,6 +24,14 @@ semantic versioning.
 
 ### Changed
 
+- A source map (`*.map`) is skipped when the file it maps ships beside it
+  (`app.js.map` next to `app.js`): that code is scanned in the generated
+  file, and the map's comments and license headers only added noise. A map
+  without its file is still scanned. On Standard Notes this removes 19
+  findings (4 duplicates, 13 from comments, 2 readable names such as a
+  bundled PDF library's `rc4`), cuts the scan from 63 s to 54 s, and makes
+  coverage complete, since its two maps over 8 MiB no longer count as
+  skipped.
 - The literal-anchor prefilter now also covers non-ASCII text, which used
   to always run every regex. Lowercasing plus mapping dotless i and long s
   to `i`/`s` keeps every match `(?i)` could make (checked against every

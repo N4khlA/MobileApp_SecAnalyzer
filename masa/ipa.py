@@ -123,6 +123,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
         binaries = []
         for name, data in files.items():
             low = name.lower()
+            if jsbundle.is_paired_map(name, files):
+                continue
             if len(data) > MAX_BINARY_SIZE:
                 _skip_large(result, name, len(data), MAX_BINARY_SIZE, "file")
                 continue

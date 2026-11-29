@@ -262,6 +262,21 @@ class TestFallbackScans(_Fixture):
         snippet = [f.snippet for f in hits if f.rule.id == "NET-001"][0]
         self.assertIn("insecure-bank.com", snippet)
 
+    def test_paired_source_map_is_skipped_orphan_is_scanned(self):
+        path = os.path.join(self.tmp, "maps.apk")
+        shutil.copy(self.apk, path)
+        leak = b'{"sourcesContent":["var k = \\"AKIAIOSFODNN7EXAMPLE\\";"]}'
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("assets/www/app.js", b"var a=1;")
+            zf.writestr("assets/www/app.js.map", leak + b" " * 4096)
+            zf.writestr("assets/www/lost.js.map", leak)
+        with mock.patch.object(apk_mod, "MAX_TEXT_SIZE", 1024):
+            result = _quiet(analyze_apk, path, use_decompiler=False)
+        # the paired map is neither scanned nor reported as a coverage gap
+        self.assertNotIn("assets/www/app.js.map", _skipped(result))
+        self.assertFalse(_from_file(result, "assets/www/app.js.map"))
+        self.assertTrue(_from_file(result, "assets/www/lost.js.map"))
+
     def test_unrecognised_so_is_scanned_as_strings(self):
         path = os.path.join(self.tmp, "badso.apk")
         shutil.copy(self.apk, path)

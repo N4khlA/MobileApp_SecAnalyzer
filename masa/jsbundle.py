@@ -22,6 +22,12 @@ def text_limit(name: str, default: int) -> int:
     return max(default, MAX_SCRIPT_SIZE) if is_script(name) else default
 
 
+def is_paired_map(name: str, files) -> bool:
+    """A source map whose generated file ships beside it: its code is
+    scanned there, and its comments and license headers are only noise."""
+    return name.lower().endswith(".map") and name[:-4] in files
+
+
 def is_hermes(data: bytes) -> bool:
     return data[:8] == HERMES_MAGIC
 
