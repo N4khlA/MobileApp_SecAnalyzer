@@ -190,5 +190,17 @@
     "kind": "clean",
     "url": "https://f-droid.org/repo/org.isoron.uhabits_20302.apk",
     "sha256": "8a702f85afe83385d5fb61cbcf40536411376f64bbb1712910d4ed00182b8303"
+  },
+  {
+    "name": "com.standardnotes",
+    "kind": "clean",
+    "url": "https://f-droid.org/repo/com.standardnotes_3005241.apk",
+    "sha256": "0faa04ed5357ab7f099f736ed3a0e936aeec0d1f9bf45bf8bdcb17d68a481f65"
+  },
+  {
+    "name": "org.jitsi.meet",
+    "kind": "clean",
+    "url": "https://f-droid.org/repo/org.jitsi.meet_26000002.apk",
+    "sha256": "72a89e53ca532b3ab44e9204644edeef282d7d66a366939ea55f062057c47df4"
   }
 ]

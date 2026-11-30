@@ -6,8 +6,11 @@ Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
-and ships as a GitHub Action. On a labelled benchmark of 32 real apps its
-findings are 83% precise, with 100% recall of the 14 known weaknesses.
+and ships as a GitHub Action. On a labelled benchmark of 34 real apps its
+findings are 78% precise, with 100% recall of the 14 known weaknesses. The
+two React Native apps are the noisiest (50% and 26% precise): their bundled
+JavaScript carries doc links, XML namespaces and example URLs in translated
+help text.
 
 What holds it back: apps built with Flutter or Xamarin go almost
 unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and the recall

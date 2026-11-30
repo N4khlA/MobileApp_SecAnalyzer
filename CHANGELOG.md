@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- The benchmark has two React Native apps: Jitsi Meet (plain JS bundle) and
+  Standard Notes (Hermes bundle plus a bundled web app), 161 findings, 142
+  labelled under new criteria in `bench/LABELLING.md`. They are the noisiest
+  apps (50% and 26% precise), which brings overall precision from 83% to
+  78% (1,003/1,291); recall stays 100% (14/14).
+- Four labels in FairEmail and App Manager followed their findings to new
+  fingerprints: 2.1.0's snippet window changed the snippets of matches deep
+  in long lines.
+
 ## [2.1.0] - 2026-11-29
 
 React Native apps get scanned, and big apps scan much faster.

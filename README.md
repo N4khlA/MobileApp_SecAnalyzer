@@ -221,14 +221,15 @@ scan is not proof that an app is secure.
 
 ## Benchmark
 
-masa is measured on 32 real apps: InsecureBankv2, the four OWASP UnCrackable
-apps and 27 F-Droid apps, scanned without a decompiler as in CI. Every
+masa is measured on 34 real apps: InsecureBankv2, the four OWASP UnCrackable
+apps and 29 F-Droid apps (two of them React Native: Jitsi Meet with a plain
+JS bundle, Standard Notes with Hermes), scanned without a decompiler as in CI. Every
 finding is labelled against written criteria
 ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **83%** (952/1,150) |
+| Precision (findings that are true) | **78%** (1,003/1,291) |
 | Recall (known weaknesses found) | **100%** (14/14) |
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
@@ -239,8 +240,11 @@ bytecode analysis). The six code-level weaknesses that 1.4.1 missed
 (credentials in logs and SharedPreferences, plaintext SQLite, WebView
 JavaScript, a hardcoded IV and key) are now found from the bytecode. Recall
 is measured on only 14 weaknesses in two apps, so 100% says those are
-covered, not that nothing is missed. To reproduce, run `python bench/run.py`; it
-downloads the pinned apps (about 120 MB) and rescores them.
+covered, not that nothing is missed. The React Native apps are the
+weakest: 50% (Jitsi Meet) and 26% (Standard Notes) precise, mostly from doc
+links, XML namespaces and an example URL repeated across translated help
+text in their bundled JavaScript. To reproduce, run `python bench/run.py`; it
+downloads the pinned apps (about 475 MB) and rescores them.
 
 CI runs `python bench/run.py --check` on every change to `masa/` or
 `bench/` and fails if any rule's precision or recall drops below

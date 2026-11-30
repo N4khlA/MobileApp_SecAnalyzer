@@ -73,6 +73,24 @@ prefs), and code R8 merged into library classes is labelled by what it does
 (Amaze's fixed GCM IV turns up in `org.slf4j.helpers.Util`). LOG-001 and
 CRY-008 fire on no clean app.
 
+React Native apps (2026-11-30): Jitsi Meet (plain JS bundle) and Standard
+Notes (Hermes bundle, plus a bundled web app), same criteria, plus:
+
+| Rule | tp when | fp when |
+|---|---|---|
+| NET-010 | the app's backend (`api.standardnotes.com`, also read from the Hermes string table), analytics and YouTube APIs | doc links (Telerik) |
+| NET-001 | certificate URLs embedded in WebRTC's root store (CRL, OCSP, AIA, CPS), as with Obtainium's GoDaddy repository | XMPP and PDF/A namespaces, WebRTC `rtp-hdrext` IDs, React Native dev-server templates (`http://%s/status`, debug builds only), doc links, an example URL in help text and its translations |
+| NET-008 | — | the same example Tailscale IP in help text |
+| CRY-002, CRY-003 | an MD5 or SHA-1 implementation or call in bundled JS (js-md5, SCRAM-SHA-1, XEP-0115 caps, SJCL HMAC-SHA1, `unsafeSha1` for legacy salts) | — |
+| PRI-001 | `WifiInfo.getMacAddress` (react-native-device-info) in an app with `ACCESS_WIFI_STATE` | — |
+| INP-002 | — | JavaScript's `new File([blob], name)`, a Blob constructor |
+| LOG-001, LOG-002 | — | lodash's template `print()`, a parser's "Stuck with token", a Prism grammar, an SDP fingerprint |
+| SEC-006, SEC-009, NET-006, CFG-005 | — | an `apiKey=` parameter name, a match across two strings (`'a=ice-pwd:'`), a "pin" in a debug message, MySQL docs and a public suffix list comment |
+
+Unlabelled: STO-003 in both (external storage use not visible), NAT-009 on
+`libc++_shared.so`, `http://www.android.com/` (source unknown) and Standard
+Notes' crypto-js `random(8)` (secure or not depending on the version).
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

@@ -5,45 +5,47 @@ masa 2.1.0, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 100% (14/14) |
-| Precision (labelled findings) | 83% (952/1144) |
-| Findings not labelled yet | 45 |
+| Precision (labelled findings) | 78% (1003/1291) |
+| Findings not labelled yet | 59 |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 86 | complete | 3.7 |
+| InsecureBankv2 | vulnerable | 86 | complete | 2.9 |
 | UnCrackable-Android-L1 | vulnerable | 5 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 4 | complete | 0.7 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.2 |
+| UnCrackable-Android-L2 | hardened | 4 | complete | 0.5 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.0 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| de.danoeh.antennapod | clean | 36 | complete | 10.1 |
-| org.schabi.newpipe | clean | 63 | complete | 13.1 |
-| org.tasks | clean | 73 | complete | 16.2 |
-| eu.faircode.email | clean | 77 | complete | 29.7 |
+| de.danoeh.antennapod | clean | 36 | complete | 6.2 |
+| org.schabi.newpipe | clean | 63 | complete | 9.0 |
+| org.tasks | clean | 73 | complete | 14.5 |
+| eu.faircode.email | clean | 77 | complete | 28.7 |
 | com.fsck.k9 | clean | 38 | complete | 8.7 |
-| org.fossify.notes | clean | 20 | complete | 4.2 |
-| com.github.libretube | clean | 62 | complete | 4.7 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 3.6 |
-| com.kunzisoft.keepass.libre | clean | 23 | complete | 10.6 |
+| org.fossify.notes | clean | 20 | complete | 4.4 |
+| com.github.libretube | clean | 62 | complete | 4.5 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 3.4 |
+| com.kunzisoft.keepass.libre | clean | 23 | complete | 10.3 |
 | org.connectbot | clean | 17 | complete | 5.9 |
-| eu.siacs.conversations | clean | 73 | complete | 8.1 |
+| eu.siacs.conversations | clean | 73 | complete | 7.9 |
 | eu.faircode.netguard | clean | 16 | complete | 1.3 |
-| at.bitfire.davdroid | clean | 44 | complete | 10.7 |
-| org.fdroid.fdroid | clean | 50 | complete | 11.1 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 6.8 |
-| me.zhanghai.android.files | clean | 30 | complete | 5.5 |
-| com.amaze.filemanager | clean | 47 | complete | 7.6 |
-| io.github.muntashirakon.AppManager | clean | 76 | complete | 21.1 |
+| at.bitfire.davdroid | clean | 44 | complete | 10.1 |
+| org.fdroid.fdroid | clean | 50 | complete | 10.5 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 6.6 |
+| me.zhanghai.android.files | clean | 30 | complete | 5.3 |
+| com.amaze.filemanager | clean | 47 | complete | 7.4 |
+| io.github.muntashirakon.AppManager | clean | 76 | complete | 20.8 |
 | org.quantumbadger.redreader | clean | 32 | complete | 4.8 |
-| com.aurora.store | clean | 25 | complete | 5.6 |
-| de.dennisguse.opentracks | clean | 41 | complete | 8.2 |
-| org.joinmastodon.android | clean | 16 | complete | 1.8 |
-| org.fossify.messages | clean | 25 | complete | 4.8 |
-| dev.imranr.obtainium.fdroid | clean | 78 | complete | 10.9 |
-| org.jellyfin.mobile | clean | 12 | complete | 6.2 |
-| com.github.gotify | clean | 25 | complete | 6.6 |
-| org.isoron.uhabits | clean | 21 | complete | 5.4 |
+| com.aurora.store | clean | 25 | complete | 5.5 |
+| de.dennisguse.opentracks | clean | 41 | complete | 7.5 |
+| org.joinmastodon.android | clean | 16 | complete | 1.7 |
+| org.fossify.messages | clean | 25 | complete | 4.3 |
+| dev.imranr.obtainium.fdroid | clean | 78 | complete | 8.6 |
+| org.jellyfin.mobile | clean | 12 | complete | 5.5 |
+| com.github.gotify | clean | 25 | complete | 5.6 |
+| org.isoron.uhabits | clean | 21 | complete | 4.2 |
+| com.standardnotes | clean | 100 | complete | 44.4 |
+| org.jitsi.meet | clean | 61 | complete | 23.1 |
 
 ## Rules
 
@@ -53,36 +55,40 @@ masa 2.1.0, scanned without a decompiler (dex and binary strings, resources, man
 | BIN-003 | No Root/Jailbreak Detection Evidence | - | 78% (18/23) | 0 |
 | BIN-004 | Mach-O Binary Not Encrypted | - | 100% (1/1) | 0 |
 | BIN-005 | APK Signed Only With v1 Scheme (Janus) | - | 100% (2/2) | 0 |
-| CFG-001 | Exported Component Without Permission | 100% (1/1) | 100% (222/222) | 0 |
-| CFG-002 | Backup Enabled (allowBackup=true) | 100% (1/1) | 100% (24/24) | 0 |
+| CFG-001 | Exported Component Without Permission | 100% (1/1) | 100% (226/226) | 0 |
+| CFG-002 | Backup Enabled (allowBackup=true) | 100% (1/1) | 100% (26/26) | 0 |
 | CFG-003 | Backup Enabled Without Backup Rules | - | 100% (2/2) | 0 |
 | CFG-004 | Debuggable Application | 100% (1/1) | 100% (1/1) | 0 |
-| CFG-005 | Staging/Test Endpoint in Production Build | - | 80% (4/5) | 1 |
+| CFG-005 | Staging/Test Endpoint in Production Build | - | 50% (4/8) | 0 |
 | CFG-006 | Content Provider Partially Protected | - | 100% (3/3) | 0 |
 | CFG-007 | Component Guarded by Weak Custom Permission | - | 100% (8/8) | 0 |
-| CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (30/30) | 0 |
-| CRY-002 | MD5 Hash Function | - | 100% (1/1) | 0 |
-| CRY-003 | SHA-1 Hash Function | - | 100% (1/1) | 0 |
-| CRY-004 | RC4 Stream Cipher | - | 100% (24/24) | 0 |
-| CRY-005 | ECB Encryption Mode | 100% (1/1) | 81% (17/21) | 0 |
+| CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (32/32) | 0 |
+| CRY-002 | MD5 Hash Function | - | 100% (3/3) | 0 |
+| CRY-003 | SHA-1 Hash Function | - | 100% (6/6) | 0 |
+| CRY-004 | RC4 Stream Cipher | - | 100% (26/26) | 0 |
+| CRY-005 | ECB Encryption Mode | 100% (1/1) | 82% (18/22) | 0 |
 | CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 100% (16/16) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (1/1) | 100% (2/2) | 0 |
-| CRY-011 | RSA Without OAEP Padding | - | 73% (22/30) | 0 |
+| CRY-010 | Seeded Random for Security Use | - | - | 2 |
+| CRY-011 | RSA Without OAEP Padding | - | 74% (23/31) | 0 |
 | INP-001 | SQL Injection in Database Query | - | 100% (3/3) | 0 |
-| INP-002 | Path Traversal via File Construction | - | 100% (2/2) | 0 |
-| LOG-001 | Sensitive Data Written to Logs | 100% (1/1) | 100% (1/1) | 0 |
+| INP-002 | Path Traversal via File Construction | - | 50% (2/4) | 0 |
+| LOG-001 | Sensitive Data Written to Logs | 100% (1/1) | 33% (1/3) | 0 |
+| LOG-002 | Verbose Debug Logging Left Enabled | - | 0% (0/3) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
-| NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 5 |
-| NET-001 | Cleartext HTTP URL | 100% (1/1) | 18% (26/145) | 2 |
+| NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 10 |
+| NET-001 | Cleartext HTTP URL | 100% (1/1) | 18% (41/227) | 2 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (7/7) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | - | 100% (2/2) | 0 |
-| NET-010 | Hardcoded API Endpoint | - | 81% (195/242) | 1 |
+| NET-006 | Certificate Pinning Disabled in Code | - | 0% (0/1) | 0 |
+| NET-008 | Hardcoded IP Address Endpoint | - | 0% (0/14) | 0 |
+| NET-010 | Hardcoded API Endpoint | - | 81% (203/252) | 0 |
 | NET-018 | WebView JavaScript Enabled | 100% (1/1) | 100% (14/14) | 0 |
-| PERM-001 | Dangerous Permission Declared | - | 100% (68/68) | 0 |
+| PERM-001 | Dangerous Permission Declared | - | 100% (72/72) | 0 |
 | PERM-002 | Dangerous Permission Declared But Unused | - | - | 2 |
 | PERM-003 | Dangerous Permission Combination | - | 83% (10/12) | 0 |
 | PERM-004 | High-Risk Privilege Escalation Permission | - | 100% (28/28) | 0 |
-| PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 86% (6/7) | 0 |
+| PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 89% (8/9) | 0 |
 | PRI-002 | Analytics/Tracking SDK Present | - | 100% (1/1) | 0 |
 | PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | - | 29 |
 | SCP-001 | Outdated Target SDK Version | 100% (1/1) | 100% (4/4) | 0 |
@@ -90,6 +96,8 @@ masa 2.1.0, scanned without a decompiler (dex and binary strings, resources, man
 | SCP-003 | Dynamic Code Loading | - | 100% (1/1) | 0 |
 | SCP-004 | Outdated Minimum OS Version | - | 100% (1/1) | 0 |
 | SEC-002 | Hardcoded Google API Key | - | 100% (1/1) | 0 |
+| SEC-006 | Hardcoded API Key / Access Token | - | 0% (0/1) | 0 |
+| SEC-009 | Hardcoded Password | - | 0% (0/1) | 0 |
 | STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (1/1) | 95% (19/20) | 0 |
-| STO-003 | External Storage Used for App Data | 100% (1/1) | 97% (90/93) | 4 |
-| STO-004 | Plaintext SQLite Database | 100% (1/1) | 100% (33/33) | 0 |
+| STO-003 | External Storage Used for App Data | 100% (1/1) | 97% (90/93) | 13 |
+| STO-004 | Plaintext SQLite Database | 100% (1/1) | 100% (36/36) | 0 |
