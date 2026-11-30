@@ -30,6 +30,11 @@ for _kind, _exts in {
         _KINDS_BY_EXT[_ext] = _kind
 
 
+_I18N_DIRS = {"locale", "locales", "i18n", "l10n", "lang", "langs",
+              "translations"}
+_I18N_EXTS = {"json", "properties", "po", "yml", "yaml", "arb", "ftl"}
+
+
 def file_kind(name: str) -> str:
     """Classify a text file by extension: source, native_source, config, doc
     or other. A suffix like "AndroidManifest.xml (normalized)" is ignored."""
@@ -37,6 +42,10 @@ def file_kind(name: str) -> str:
     if base.upper() in _DOC_NAMES:
         return "doc"
     ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+    # translated UI text (help text, example URLs), not code or config
+    if ext in _I18N_EXTS and _I18N_DIRS & set(
+            name.replace("\\", "/").lower().split("/")[:-1]):
+        return "doc"
     return _KINDS_BY_EXT.get(ext, "other")
 
 
@@ -48,6 +57,7 @@ _IGNORE = re.compile(
 # the Public Suffix List, bundled by most HTTP stacks: public registry
 # metadata whose comments name every registry's (http) website
 _PUBLIC_DATA = {"public_suffix_list.dat", "effective_tld_names.dat",
+                "public-suffix-list.txt",
                 # generated credits list (AboutLibraries): names, links, licenses
                 "aboutlibraries.json"}
 _DOC_NAMES = {"README", "CHANGES", "CHANGELOG", "LICENSE", "LICENCE", "NOTICE",

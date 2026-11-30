@@ -272,7 +272,7 @@ class TestFileScoping(unittest.TestCase):
                 self.assertNotIn("SEC-007", ids(findings))
 
     def test_credits_and_license_texts_by_content(self):
-        url = 'u = "http://www.slf4j.org/x"'
+        url = 'u = "http://api.insecure-bank.com/x"'
         credits = '{"libraries": [{"uniqueId": "org.slf4j:slf4j-api", "artifactVersion": "2.0", "website": "http://www.slf4j.org"}]}'
         gpl = "    GNU GENERAL PUBLIC LICENSE\n  Version 2\n see http://www.gnu.org/philosophy/x.html"
         self.assertIn("NET-001", ids(scan(url, "res/M7.json")))

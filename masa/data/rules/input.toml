@@ -22,13 +22,14 @@ severity = "medium"
 owasp = "M4"
 cwe = "CWE-22"
 masvs = "MASVS-CODE-4"
-pattern = '(?i)new\s+File\s*\([^)]*\)|Path\.combine\(|URL\.fileURLWithPath\('
+pattern = '(?i)new\s+File\s*\((?!\s*\[)[^)]*\)|Path\.combine\(|URL\.fileURLWithPath\('
 description = "File paths are constructed dynamically; if any component comes from untrusted input (intents, deep links), arbitrary file access is possible."
 remediation = "Sanitize and canonicalize paths; resolve within a fixed base directory."
 
 [rule.test]
 vulnerable = ['File f = new File(dir, name);']
-safe = ['File f = getFilesDir();']
+safe = ['File f = getFilesDir();',
+        'const f = new File([blob], name + ".png", {type: "image/png"});']
 
 [[rule]]
 id = "INP-004"

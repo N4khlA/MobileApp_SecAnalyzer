@@ -7,7 +7,7 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/protocols?/)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|[a-z0-9.-]+/ns/|jabber\.org/(?:protocol|features)|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/ns/)(?!%s)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
 targets = ["code", "config"]
 description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
 remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
@@ -17,6 +17,11 @@ vulnerable = ['String url = "http://api.insecure-bank.com/v1/balance";']
 safe = ['String url = "https://api.example.org/v1";',
         "c('jibri',{xmlns:'http://jitsi.org/jitmeet'})",
         "FEATURE_JIGASI='http://jitsi.org/protocol/jigasi'",
+        'MDCAdapter cannot be null. See also http://www.slf4j.org/codes.html#null_MDCA',
+        '"http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time"',
+        'String u = String.format("http://%s/status", host);',
+        '<rdf:Description xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">',
+        'Define a custom optionLabel as shown here http://docs.telerik.com/kendo-ui/api',
         "{jid:e,xmlns:`http://jitsi.org/jitmeet/${i}`}",
         'throw Error("Read more at http://fb.me/use-check-prop-types")']
 
@@ -132,6 +137,7 @@ owasp = "M5"
 cwe = "CWE-1051"
 masvs = "MASVS-NETWORK-1"
 pattern = '''\bhttps?://(?!127\.|0\.0\.0\.0)\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?:[/'\"]|\b)'''
+targets = ["code", "config"]
 description = "Backend endpoints are raw IP addresses - typical of test environments shipped by accident; also bypasses DNS-based controls."
 remediation = "Use stable DNS hostnames (or a configuration mechanism) for production endpoints."
 

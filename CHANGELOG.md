@@ -11,8 +11,21 @@ semantic versioning.
 - The benchmark has two React Native apps: Jitsi Meet (plain JS bundle) and
   Standard Notes (Hermes bundle plus a bundled web app), 161 findings, 142
   labelled under new criteria in `bench/LABELLING.md`. They are the noisiest
-  apps (50% and 26% precise), which brings overall precision from 83% to
-  78% (1,003/1,291); recall stays 100% (14/14).
+  apps; recall stays 100% (14/14).
+- Less noise, measured on that benchmark: 109 false positives removed and no
+  labelled true positive lost, so precision is 85% (1,003/1,183, was 83%
+  before the new apps and 78% with them). Jitsi Meet goes from 50% to 75%,
+  Standard Notes from 26% to 69%.
+  - NET-001 skips identifier and doc hosts (slf4j.org, webrtc.org's
+    `rtp-hdrext` IDs, ietf.org, any jabber.org), namespace paths (`.../ns/...`),
+    `http://%s` host templates (React Native's dev server), and links after
+    "See also", "shown here" or "refer to".
+  - Translation files (JSON, YAML, properties, .po, .arb, .ftl under
+    `locales/`, `i18n/`, `l10n/`, `lang/` or `translations/`) count as
+    documentation, so their example URLs are no longer endpoints. NET-008
+    (hardcoded IP) skips documentation, like NET-001.
+  - INP-002 skips JavaScript's `new File([blob], name)`.
+  - `public-suffix-list.txt` is skipped like the `.dat` public suffix lists.
 - Four labels in FairEmail and App Manager followed their findings to new
   fingerprints: 2.1.0's snippet window changed the snippets of matches deep
   in long lines.

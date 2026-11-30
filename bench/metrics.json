@@ -56,7 +56,7 @@
     "unlabelled": 0
   },
   "CFG-005": {
-    "fp": 4,
+    "fp": 3,
     "hit": 0,
     "miss": 0,
     "tp": 4,
@@ -147,7 +147,7 @@
     "unlabelled": 0
   },
   "INP-002": {
-    "fp": 2,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
     "tp": 2,
@@ -182,7 +182,7 @@
     "unlabelled": 10
   },
   "NET-001": {
-    "fp": 186,
+    "fp": 94,
     "hit": 1,
     "miss": 0,
     "tp": 41,
@@ -210,7 +210,7 @@
     "unlabelled": 0
   },
   "NET-008": {
-    "fp": 14,
+    "fp": 1,
     "hit": 0,
     "miss": 0,
     "tp": 0,
