@@ -55,13 +55,14 @@ title = "Staging/Test Endpoint in Production Build"
 severity = "low"
 owasp = "M8"
 cwe = "CWE-1051"
-pattern = '''(?i)\bhttps?://(?![^\s'\"<>]*\*)(?=[a-z0-9.-]*(?<![a-z0-9])(?:staging|stage|stg|sandbox|test|testing|dev|qa|uat|preprod|internal)\d*[.-][a-z0-9])[a-z0-9.-]+|\bhttps?://(?![^\s'\"<>]*\*)[a-z0-9.-]+\.(?:test|internal|local)(?![a-z0-9.-])'''
+pattern = '''(?i)\bhttps?://(?![^\s'\"<>]*\*)(?![^\s'\"<>]*/docs?/)(?=[a-z0-9.-]*(?<![a-z0-9])(?:staging|stage|stg|sandbox|test|testing|dev|qa|uat|preprod|internal)\d*[.-][a-z0-9])[a-z0-9.-]+|\bhttps?://(?![^\s'\"<>]*\*)[a-z0-9.-]+\.(?:test|internal|local)(?![a-z0-9.-])'''
 description = "A staging/test endpoint is reachable from the shipped app; it may leak production credentials or accept test data."
 remediation = "Remove staging endpoints from release builds."
 
 [rule.test]
 vulnerable = ['String staging = "https://api.vulnbank.staging.internal/v1/ping";']
-safe = ['String prod = "https://api.vulnbank.com/v1/ping";']
+safe = ['String prod = "https://api.vulnbank.com/v1/ping";',
+        '<a href="https://dev.mysql.com/doc/mysql-installation-excerpt/8.0/en/">']
 
 [[rule]]
 id = "CFG-006"

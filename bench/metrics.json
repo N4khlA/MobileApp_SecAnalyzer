@@ -56,7 +56,7 @@
     "unlabelled": 0
   },
   "CFG-005": {
-    "fp": 3,
+    "fp": 2,
     "hit": 0,
     "miss": 0,
     "tp": 4,
@@ -154,17 +154,10 @@
     "unlabelled": 0
   },
   "LOG-001": {
-    "fp": 2,
+    "fp": 0,
     "hit": 1,
     "miss": 0,
     "tp": 1,
-    "unlabelled": 0
-  },
-  "LOG-002": {
-    "fp": 3,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -182,7 +175,7 @@
     "unlabelled": 10
   },
   "NET-001": {
-    "fp": 94,
+    "fp": 73,
     "hit": 1,
     "miss": 0,
     "tp": 41,
@@ -202,22 +195,8 @@
     "tp": 2,
     "unlabelled": 0
   },
-  "NET-006": {
-    "fp": 1,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
-    "unlabelled": 0
-  },
-  "NET-008": {
-    "fp": 1,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
-    "unlabelled": 0
-  },
   "NET-010": {
-    "fp": 49,
+    "fp": 48,
     "hit": 0,
     "miss": 0,
     "tp": 203,
@@ -312,20 +291,6 @@
     "hit": 0,
     "miss": 0,
     "tp": 1,
-    "unlabelled": 0
-  },
-  "SEC-006": {
-    "fp": 1,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
-    "unlabelled": 0
-  },
-  "SEC-009": {
-    "fp": 1,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
     "unlabelled": 0
   },
   "STO-001": {

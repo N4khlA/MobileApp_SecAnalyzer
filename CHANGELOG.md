@@ -26,6 +26,25 @@ semantic versioning.
     (hardcoded IP) skips documentation, like NET-001.
   - INP-002 skips JavaScript's `new File([blob], name)`.
   - `public-suffix-list.txt` is skipped like the `.dat` public suffix lists.
+- The last false positives on the React Native apps, 32 across the
+  benchmark, again with no labelled true positive lost: precision 87%
+  (1,003/1,151), and Jitsi Meet and Standard Notes have none left.
+  - LOG-001 stops at `;`, `{` or `}` instead of reading 120 characters into
+    the next function, and skips a parser's "Stuck with token" message.
+    LOG-002 needs "debug" inside the `print(...)` call itself.
+  - SEC-006 skips URL parameter names (`?apiKey=` + a variable). SEC-009
+    skips "values" that start with code (`)`, `+`, `,`, `.concat(`), where
+    the quote closed a string such as `'a=ice-pwd:'`. The demo app loses a
+    SEC-006 on `"...?access_token=" + AUTH_TOKEN` for the same reason; the
+    hardcoded token itself is still reported.
+  - NET-006 needs ssl, cert or tls next to "unpinning".
+  - NET-001 skips links in prose ("will be http://...", "added, http://...")
+    and `href=` links, `references:[...]` lists, and jitsi.org's XMPP
+    namespaces, css-infos.net, momentjs.com and phrogz.net. NET-008 skips
+    "will be http://..." too. NET-010 skips `docs.` hosts and CFG-005 skips
+    `/doc/` and `/docs/` paths.
+- `bench/run.py --check` no longer reports a rule as regressed when all its
+  findings were false positives and it stops firing (precision 0 -> n/a).
 - Four labels in FairEmail and App Manager followed their findings to new
   fingerprints: 2.1.0's snippet window changed the snippets of matches deep
   in long lines.

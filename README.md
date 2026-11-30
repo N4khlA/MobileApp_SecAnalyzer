@@ -229,7 +229,7 @@ finding is labelled against written criteria
 
 | | |
 |---|---|
-| Precision (findings that are true) | **85%** (1,003/1,183) |
+| Precision (findings that are true) | **87%** (1,003/1,151) |
 | Recall (known weaknesses found) | **100%** (14/14) |
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
@@ -240,10 +240,9 @@ bytecode analysis). The six code-level weaknesses that 1.4.1 missed
 (credentials in logs and SharedPreferences, plaintext SQLite, WebView
 JavaScript, a hardcoded IV and key) are now found from the bytecode. Recall
 is measured on only 14 weaknesses in two apps, so 100% says those are
-covered, not that nothing is missed. The React Native apps are the
-weakest: 75% (Jitsi Meet) and 69% (Standard Notes) precise; what remains is
-mostly XMPP namespaces, logging rules matching `print`/`token` in library
-code, and doc links in their bundled JavaScript. To reproduce, run `python bench/run.py`; it
+covered, not that nothing is missed. On the two React Native apps every
+labelled finding is now true (51/51); 18 of their findings stay unlabelled
+because the evidence can't settle them. To reproduce, run `python bench/run.py`; it
 downloads the pinned apps (about 475 MB) and rescores them.
 
 CI runs `python bench/run.py --check` on every change to `masa/` or

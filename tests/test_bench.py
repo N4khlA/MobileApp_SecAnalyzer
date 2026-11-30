@@ -66,6 +66,9 @@ class TestBench(unittest.TestCase):
         self.assertEqual(len(run.regressions(old, worse)), 2)
         # a rule that stops firing loses its recall and its precision
         self.assertEqual(len(run.regressions(old, {})), 2)
+        # a rule whose findings were all false positives may stop firing
+        noisy = {"B": {"hit": 0, "miss": 0, "tp": 0, "fp": 3, "unlabelled": 0}}
+        self.assertEqual(run.regressions(noisy, {}), [])
 
     def test_fdroid_archive_fallback(self):
         import urllib.error

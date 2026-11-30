@@ -151,7 +151,10 @@ def regressions(old, new):
                                "tp": 0, "fp": 0})
         for what, a, b in (("recall", "hit", "miss"), ("precision", "tp", "fp")):
             was, now = ratio(before[a], before[b]), ratio(after[a], after[b])
-            if was is not None and (now is None or now < was):
+            # n/a is a loss only if there was something true to lose: a rule
+            # whose findings were all false positives and now has none improved
+            if was is not None and (now < was if now is not None
+                                    else before[a] > 0):
                 out.append("%s %s %.2f -> %s" % (
                     rule, what, was, "n/a" if now is None else "%.2f" % now))
     return out

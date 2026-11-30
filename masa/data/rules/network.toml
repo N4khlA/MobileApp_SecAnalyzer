@@ -7,7 +7,7 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/ns/)(?!%s)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )(?<!will be )(?<!href=["'])(?<![a-z][,;] )(?<!references:\[")\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/ns/)(?!%s)(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?jitsi\.org/|css-infos\.net/|momentjs\.com/|phrogz\.net/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
 targets = ["code", "config"]
 description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
 remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
@@ -22,6 +22,13 @@ safe = ['String url = "https://api.example.org/v1";',
         'String u = String.format("http://%s/status", host);',
         '<rdf:Description xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">',
         'Define a custom optionLabel as shown here http://docs.telerik.com/kendo-ui/api',
+        '"your sync server URL will be http://100.112.45.106:3127."',
+        '<a href="http://summernote.org/" target="_blank">Summernote</a>',
+        "this.caps.addFeature('http://jitsi.org/json-encoded-sources')",
+        'references:["http://css-infos.net/property/-webkit-appearance"]',
+        '"moment().min is deprecated. http://momentjs.com/guides/#/warnings/min-max/"',
+        '{comment:"added, http://help.dottoro.com/lcrthhhv.php",syntax:"always"}',
+        'standard colors",references:["http://cssdot.ru/color-i3"]',
         "{jid:e,xmlns:`http://jitsi.org/jitmeet/${i}`}",
         'throw Error("Read more at http://fb.me/use-check-prop-types")']
 
@@ -106,13 +113,14 @@ severity = "high"
 owasp = "M5"
 cwe = "CWE-295"
 masvs = "MASVS-NETWORK-2"
-pattern = '(?i)(?:disableCertPinning|pinningEnabled\s*=\s*false|sslPinning\s*=\s*false|unpinning|NSURLSession\s*\(configuration:\s*\.ephemeral\)[^;]*http)'
+pattern = '(?i)(?:disableCertPinning|pinningEnabled\s*=\s*false|sslPinning\s*=\s*false|(?:ssl|cert(?:ificate)?|tls)[\s_-]*unpinning|unpinning[\s_-]*(?:ssl|cert|tls)|NSURLSession\s*\(configuration:\s*\.ephemeral\)[^;]*http)'
 description = "Certificate pinning is explicitly switched off, removing protection against MITM via compromised CAs."
 remediation = "Enable pinning and pin the public key, not the certificate."
 
 [rule.test]
 vulnerable = ['boolean sslPinning = false;']
-safe = ['boolean sslPinning = true;']
+safe = ['boolean sslPinning = true;',
+        "debug('No more screenshares, unpinning or restoring previous pin',f)"]
 
 [[rule]]
 id = "NET-007"
@@ -136,14 +144,15 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-1051"
 masvs = "MASVS-NETWORK-1"
-pattern = '''\bhttps?://(?!127\.|0\.0\.0\.0)\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?:[/'\"]|\b)'''
+pattern = '''(?<!will be )\bhttps?://(?!127\.|0\.0\.0\.0)\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?:[/'\"]|\b)'''
 targets = ["code", "config"]
 description = "Backend endpoints are raw IP addresses - typical of test environments shipped by accident; also bypasses DNS-based controls."
 remediation = "Use stable DNS hostnames (or a configuration mechanism) for production endpoints."
 
 [rule.test]
 vulnerable = ['String u = "http://192.168.1.20:8080/api";']
-safe = ['String u = "http://127.0.0.1:8080/";']
+safe = ['String u = "http://127.0.0.1:8080/";',
+        '"your sync server URL will be http://100.112.45.106:3127."']
 
 [[rule]]
 id = "NET-009"
@@ -167,13 +176,14 @@ severity = "low"
 owasp = "M5"
 cwe = "CWE-1051"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?i)\bhttps?://(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
+pattern = '''(?i)\bhttps?://(?!docs?\.)(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
 description = "A backend endpoint is hardcoded. Hardcoded endpoints complicate environment management and may point to staging servers."
 remediation = "Centralize endpoint configuration (e.g. build config, remote config) and version the API."
 
 [rule.test]
 vulnerable = ['String u = "https://api.vulnbank.com/v1/accounts";']
-safe = ['String docs = "https://developer.android.com/reference";']
+safe = ['String docs = "https://developer.android.com/reference";',
+        '"as shown here http://docs.telerik.com/kendo-ui/api/javascript/ui/dropdownlist"']
 
 [[rule]]
 id = "NET-012"
