@@ -4,14 +4,50 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.2.0] - 2026-12-01
+
+Recall measured honestly and then raised: masa finds 96% of four training apps'
+published weaknesses (was 59%), at 88% precision on a 38-app benchmark.
 
 ### Changed
 
-- The benchmark has two React Native apps: Jitsi Meet (plain JS bundle) and
-  Standard Notes (Hermes bundle plus a bundled web app), 161 findings, 142
-  labelled under new criteria in `bench/LABELLING.md`. They are the noisiest
-  apps; recall stays 100% (14/14).
+- **Recall gaps closed: 96% of the training apps' documented weaknesses**
+  (49/51, was 59%), with precision held at 88% (1,162/1,313) and every new
+  finding on the 34 other apps labelled (74 true, 2 false).
+  - `resources.arsc` is read: the string values of a compiled app's
+    resources are scanned as a new `resource` file kind, for secrets and
+    staging hosts (network rules skip it: mostly links shown to users). It
+    finds OVAA's dev credentials and Damn Vulnerable Bank's Google API key.
+    CFG-005 accepts `user:password@` hosts, and such a URL is a SEC-009.
+  - New bytecode checks: WebView `setAllowFileAccess`/`setAllowContentAccess`
+    (NET-012) and `...FromFileURLs` (NET-013) set to true; any
+    `SslErrorHandler.proceed()` (NET-004); `MessageDigest.getInstance("MD5")`
+    in the app's own package (CRY-002); `BiometricPrompt.authenticate`
+    without a `CryptoObject` outside a library that also uses one (ATH-003);
+    `createPackageContext` then `loadClass` (SCP-003); an XOR right after
+    `charAt` on a constant string (CRY-009); a clipboard label naming a
+    card, password, OTP or key (PRI-004); a receiver registered for an
+    app-defined action without export flags (IPC-006); literal
+    password-like values put into a map in a credentials method (SEC-009).
+  - Taint: text typed into an `EditText` reaching raw SQL (INP-001) or
+    logged after a password label (LOG-001); JSON access/auth/refresh tokens
+    and JWTs in logs; Intent values kept in a field before use (INP-004,
+    INP-002); provider `openFile` URIs (INP-002). SEC-006 knows `sk-...` keys.
+- **Recall measured on four training apps.** AndroGoat, OVAA, Damn
+  Vulnerable Bank and InsecureShop joined the benchmark, with each published
+  weakness scored one by one: a finding of the mapped rule must point at the
+  right class or file. masa finds 30 of the 51 it has a rule for (59%), and
+  19 more are out of any rule's reach (listed in `bench/BENCHMARK.md`, not
+  dropped). The README's "100% recall" rested on 14 weaknesses in two apps;
+  per app and rule it is now 69% (38/55). Precision is 88% (1,088/1,237).
+  `bench/run.py` reads `documented` entries, reports found, missed and out of
+  reach per app, and fails `--check` when fewer are found.
+- **Network security config in compiled apps.** The manifest names it by
+  resource id, which masa read as missing, and the file is binary XML, which
+  masa read as text, so NET-003 and NET-017 never fired on a real APK. masa
+  now finds the file by content and decodes binary XML (AndroGoat and Damn
+  Vulnerable Bank trust user CAs and allow cleartext). The demo app is built
+  the way aapt builds apps (a referenced, compiled config), so tests cover it.
 - Less noise, measured on that benchmark: 109 false positives removed and no
   labelled true positive lost, so precision is 85% (1,003/1,183, was 83%
   before the new apps and 78% with them). Jitsi Meet goes from 50% to 75%,
@@ -43,48 +79,18 @@ semantic versioning.
     namespaces, css-infos.net, momentjs.com and phrogz.net. NET-008 skips
     "will be http://..." too. NET-010 skips `docs.` hosts and CFG-005 skips
     `/doc/` and `/docs/` paths.
-- **Recall measured on four training apps.** AndroGoat, OVAA, Damn
-  Vulnerable Bank and InsecureShop joined the benchmark, with each published
-  weakness scored one by one: a finding of the mapped rule must point at the
-  right class or file. masa finds 30 of the 51 it has a rule for (59%), and
-  19 more are out of any rule's reach (listed in `bench/BENCHMARK.md`, not
-  dropped). The README's "100% recall" rested on 14 weaknesses in two apps;
-  per app and rule it is now 69% (38/55). Precision is 88% (1,088/1,237).
-  `bench/run.py` reads `documented` entries, reports found, missed and out of
-  reach per app, and fails `--check` when fewer are found.
-- **Network security config in compiled apps.** The manifest names it by
-  resource id, which masa read as missing, and the file is binary XML, which
-  masa read as text, so NET-003 and NET-017 never fired on a real APK. masa
-  now finds the file by content and decodes binary XML (AndroGoat and Damn
-  Vulnerable Bank trust user CAs and allow cleartext). The demo app is built
-  the way aapt builds apps (a referenced, compiled config), so tests cover it.
-- **Recall gaps closed: 96% of the training apps' documented weaknesses**
-  (49/51, was 59%), with precision held at 88% (1,162/1,313) and every new
-  finding on the 34 other apps labelled (74 true, 2 false).
-  - `resources.arsc` is read: the string values of a compiled app's
-    resources are scanned as a new `resource` file kind, for secrets and
-    staging hosts (network rules skip it: mostly links shown to users). It
-    finds OVAA's dev credentials and Damn Vulnerable Bank's Google API key.
-    CFG-005 accepts `user:password@` hosts, and such a URL is a SEC-009.
-  - New bytecode checks: WebView `setAllowFileAccess`/`setAllowContentAccess`
-    (NET-012) and `...FromFileURLs` (NET-013) set to true; any
-    `SslErrorHandler.proceed()` (NET-004); `MessageDigest.getInstance("MD5")`
-    in the app's own package (CRY-002); `BiometricPrompt.authenticate`
-    without a `CryptoObject` outside a library that also uses one (ATH-003);
-    `createPackageContext` then `loadClass` (SCP-003); an XOR right after
-    `charAt` on a constant string (CRY-009); a clipboard label naming a
-    card, password, OTP or key (PRI-004); a receiver registered for an
-    app-defined action without export flags (IPC-006); literal
-    password-like values put into a map in a credentials method (SEC-009).
-  - Taint: text typed into an `EditText` reaching raw SQL (INP-001) or
-    logged after a password label (LOG-001); JSON access/auth/refresh tokens
-    and JWTs in logs; Intent values kept in a field before use (INP-004,
-    INP-002); provider `openFile` URIs (INP-002). SEC-006 knows `sk-...` keys.
-- `bench/run.py --check` no longer reports a rule as regressed when all its
-  findings were false positives and it stops firing (precision 0 -> n/a).
+- The benchmark has two React Native apps: Jitsi Meet (plain JS bundle) and
+  Standard Notes (Hermes bundle plus a bundled web app), 161 findings, 142
+  labelled under new criteria in `bench/LABELLING.md`. They are the noisiest
+  apps; recall stays 100% (14/14).
 - Four labels in FairEmail and App Manager followed their findings to new
   fingerprints: 2.1.0's snippet window changed the snippets of matches deep
   in long lines.
+- `bench/run.py --check` no longer reports a rule as regressed when all its
+  findings were false positives and it stops firing (precision 0 -> n/a).
+- The release workflow uses `actions/upload-artifact` and
+  `actions/download-artifact` v7 (v4 ran on the retired Node.js 20).
+
 
 ## [2.1.0] - 2026-11-29
 
