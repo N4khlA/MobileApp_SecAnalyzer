@@ -4,7 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.2.1] - 2026-12-01
+
+OWASP category scores no longer give credit for evidence that matched inside
+other words.
 
 ### Fixed
 

@@ -125,7 +125,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - run: ./gradlew assembleRelease
-  - uses: N4khlA/MobileApp_SecAnalyzer@v2.2.0
+  - uses: N4khlA/MobileApp_SecAnalyzer@v2.2.1
     with:
       target: app/build/outputs/apk/release/app-release.apk
       fail-on: high
