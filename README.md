@@ -230,19 +230,20 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **88%** (1,088/1,237) |
-| Documented weaknesses found, one by one (four training apps) | **59%** (30/51) |
+| Precision (findings that are true) | **88%** (1,162/1,313) |
+| Documented weaknesses found, one by one (four training apps) | **96%** (49/51) |
 | ... and documented weaknesses no masa rule covers | 19 more |
-| Recall per app and rule (all vulnerable apps) | 69% (38/55) |
+| Recall per app and rule (all vulnerable apps) | 96% (53/55) |
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
 each one counts as found only when a finding of the right rule points at the
-right place. masa misses 21 of the 51 it has a rule for. Most are code in a
-compiled app that its patterns can't see without a decompiler (an MD5 call, a
-`setAllowFileAccessFromFileURLs(true)`, an `onReceivedSslError` that
-proceeds, credentials in a `HashMap`), or taint from UI input rather than an
-Intent. The 19 out of reach (implicit broadcasts, deserialization, memory
+right place. It was 59% when the apps were added; the misses pointed at
+what masa couldn't see in a compiled app (string resources in
+`resources.arsc`, a network config referenced by resource id, MD5 calls,
+WebView file-access settings, an `onReceivedSslError` that proceeds) and
+are now found. The two left need tracking across components and calls (an
+OVAA deep link handing its URL to a non-exported WebView). The 19 out of reach (implicit broadcasts, deserialization, memory
 corruption, `setResult` grants, FileProvider root paths) are listed in
 [bench/BENCHMARK.md](bench/BENCHMARK.md) rather than left out.
 

@@ -43,7 +43,11 @@
     "cd5578eb8447": "tp",
     "a59c1383b02a": "tp",
     "ec32f418fbc0": "tp",
-    "fdc92be0c880": "tp"
+    "fdc92be0c880": "tp",
+    "cdefe46eac95": "tp",
+    "b83ac2d22000": "tp",
+    "8d6de8aeeaf8": "tp",
+    "63f3199c85b1": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

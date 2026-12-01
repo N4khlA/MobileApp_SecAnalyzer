@@ -58,6 +58,28 @@ semantic versioning.
   now finds the file by content and decodes binary XML (AndroGoat and Damn
   Vulnerable Bank trust user CAs and allow cleartext). The demo app is built
   the way aapt builds apps (a referenced, compiled config), so tests cover it.
+- **Recall gaps closed: 96% of the training apps' documented weaknesses**
+  (49/51, was 59%), with precision held at 88% (1,162/1,313) and every new
+  finding on the 34 other apps labelled (74 true, 2 false).
+  - `resources.arsc` is read: the string values of a compiled app's
+    resources are scanned as a new `resource` file kind, for secrets and
+    staging hosts (network rules skip it: mostly links shown to users). It
+    finds OVAA's dev credentials and Damn Vulnerable Bank's Google API key.
+    CFG-005 accepts `user:password@` hosts, and such a URL is a SEC-009.
+  - New bytecode checks: WebView `setAllowFileAccess`/`setAllowContentAccess`
+    (NET-012) and `...FromFileURLs` (NET-013) set to true; any
+    `SslErrorHandler.proceed()` (NET-004); `MessageDigest.getInstance("MD5")`
+    in the app's own package (CRY-002); `BiometricPrompt.authenticate`
+    without a `CryptoObject` outside a library that also uses one (ATH-003);
+    `createPackageContext` then `loadClass` (SCP-003); an XOR right after
+    `charAt` on a constant string (CRY-009); a clipboard label naming a
+    card, password, OTP or key (PRI-004); a receiver registered for an
+    app-defined action without export flags (IPC-006); literal
+    password-like values put into a map in a credentials method (SEC-009).
+  - Taint: text typed into an `EditText` reaching raw SQL (INP-001) or
+    logged after a password label (LOG-001); JSON access/auth/refresh tokens
+    and JWTs in logs; Intent values kept in a field before use (INP-004,
+    INP-002); provider `openFile` URIs (INP-002). SEC-006 knows `sk-...` keys.
 - `bench/run.py --check` no longer reports a rule as regressed when all its
   findings were false positives and it stops firing (precision 0 -> n/a).
 - Four labels in FairEmail and App Manager followed their findings to new

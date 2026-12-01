@@ -91,7 +91,13 @@ _SECRET = re.compile(r"(?i)pass(?:word|wd|phrase|code)|pwd|secret|"
                      r"token(?!iz)|api_?key|credential")
 # logs: credentials only; session, push and media tokens are routinely logged
 _LOG_SECRET = re.compile(r"(?i)pass(?:word|wd|phrase)|pwd|secret|api_?key|"
-                         r"private_?key")
+                         r"private_?key|(?:access|auth|refresh)_?token|"
+                         r"\bjwt\b|bearer")
+_CLIP_SECRET = re.compile(r"(?i)pass(?:word|wd|code)|\bpin\b|\botp\b|token|secret|"
+                          r"\bcard\b|\bcc\b|cvv|iban|seed|mnemonic|private.?key")
+_CRED_METHOD = re.compile(r"(?i)cred|passw|login|account")
+# a literal label for a credential, right before the text the user typed
+_TYPED_SECRET = re.compile(r"(?i)\b(?:password|passwd|passcode|pin|otp)\b\W*$")
 _LOG = {"d", "v", "i", "w", "e", "wtf"}
 _DB = "Landroid/database/sqlite/SQLiteDatabase;"
 _DB_OPEN = {"getWritableDatabase", "getReadableDatabase",
@@ -100,6 +106,7 @@ _IV = {"Ljavax/crypto/spec/IvParameterSpec;",
        "Ljavax/crypto/spec/GCMParameterSpec;"}
 _KEY = "Ljavax/crypto/spec/SecretKeySpec;"
 _FILE = "Ljava/io/File;"
+_FILTER = "Landroid/content/IntentFilter;"
 _LAUNCH = {"startActivity", "startActivityForResult", "startService",
            "startForegroundService", "sendBroadcast", "bindService"}
 _SQL = {"rawQuery", "execSQL"}
@@ -107,13 +114,25 @@ _SQL_WHERE = {"query", "queryWithFactory", "update", "delete"}
 # ContentProvider methods: shorty -> the parameters that are raw SQL from
 # the caller (projection, selection, sortOrder; never selectionArgs)
 _PROVIDER = {("query", "LLLLLL"): (1, 2, 4), ("update", "ILLLL"): (2,),
-             ("delete", "ILLL"): (1,)}
+             ("delete", "ILLL"): (1,),
+             # the caller's URI is the file path these open
+             ("openFile", "LLL"): (0,), ("openAssetFile", "LLL"): (0,),
+             ("openTypedAssetFile", "LLLL"): (0,)}
 _NESTED = {"getParcelableExtra", "getParcelable", "parseUri"}
 # entry points whose Intent parameter comes from the sender: name -> index
 _ENTRY = {"onReceive": 1, "onNewIntent": 0, "onStartCommand": 0,
           "onBind": 0, "onRebind": 0, "onHandleIntent": 0}
-_SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE |
-               {"putString", "setJavaScriptEnabled", "<init>", "loadUrl"})
+_WEB_FILE = {"setAllowFileAccess": "NET-012", "setAllowContentAccess": "NET-012",
+             "setAllowFileAccessFromFileURLs": "NET-013",
+             "setAllowUniversalAccessFromFileURLs": "NET-013"}
+_FRAMEWORK_BIOMETRIC = "Landroid/hardware/biometrics/BiometricPrompt;"
+_BIOMETRIC = {"Landroidx/biometric/BiometricPrompt;": "VL",       # no CryptoObject
+              _FRAMEWORK_BIOMETRIC: "VLLL"}
+_SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE | set(_WEB_FILE) |
+               {"putString", "setJavaScriptEnabled", "<init>", "loadUrl",
+                "proceed", "getInstance", "authenticate", "createPackageContext",
+                "loadClass", "charAt", "newPlainText", "newHtmlText",
+                "registerReceiver", "addAction", "put"})
 
 
 def _short(desc):
@@ -361,6 +380,13 @@ class Dex:
                                           self.meth_off + 8 * m + 4)[0]
             if name_idx in names and _sink(self.method(m)):
                 out.add(m)
+        # androidx.biometric (often renamed by R8) calls the framework's
+        # authenticate() with and without a CryptoObject: no claim either way
+        keyed = any(self.method(m)[1] == "authenticate" and
+                    self.method(m)[0] == _FRAMEWORK_BIOMETRIC and
+                    self.method(m)[2] == "VLLLL" for m in range(self.n_meth))
+        if keyed:
+            out = {m for m in out if self.method(m)[0] != _FRAMEWORK_BIOMETRIC}
         return out
 
     def field_value(self, cls, name, static):
@@ -393,7 +419,7 @@ class Dex:
 def _sink(ref):
     cls, name, shorty, ret = ref
     if name == "<init>":
-        return cls in _IV or cls in (_KEY, _FILE)
+        return cls in _IV or cls in (_KEY, _FILE, _FILTER)
     if name in _LAUNCH:
         return shorty.startswith(("VL", "ZL", "LL"))
     if name in _SQL:
@@ -408,7 +434,27 @@ def _sink(ref):
         return ret == _DB
     if name == "putString":
         return cls == "Landroid/content/SharedPreferences$Editor;"
-    return name == "setJavaScriptEnabled" and shorty == "VZ"
+    if name in _WEB_FILE or name == "setJavaScriptEnabled":
+        return shorty == "VZ"
+    if name == "proceed":
+        return cls == "Landroid/webkit/SslErrorHandler;"
+    if name == "getInstance":
+        return cls == "Ljava/security/MessageDigest;"
+    if name == "authenticate":
+        return _BIOMETRIC.get(cls) == shorty
+    if name == "createPackageContext":
+        return True
+    if name == "loadClass":
+        return cls == "Ljava/lang/ClassLoader;"
+    if name in ("newPlainText", "newHtmlText"):
+        return cls == "Landroid/content/ClipData;"
+    if name == "registerReceiver":
+        return shorty == "LLL"           # (receiver, filter): no export flags
+    if name == "addAction":
+        return cls == "Landroid/content/IntentFilter;"
+    if name == "put":
+        return cls in ("Ljava/util/Map;", "Ljava/util/HashMap;")
+    return name == "charAt" and cls == "Ljava/lang/String;"
 
 
 def _params(shorty, regs_vals, static):
@@ -554,6 +600,7 @@ def _merge(states):
 
 
 def run(dex, code_off, shorty, static, on_call, puts=None, seed=None):
+    stored = {}   # tainted values written to fields earlier in this method
     """Forward pass over a method's basic blocks in code order; each block
     starts from the join of its already-visited predecessors. on_call(m,
     ref, recv, args) sees every call before its arguments are treated as
@@ -589,11 +636,11 @@ def run(dex, code_off, shorty, static, on_call, puts=None, seed=None):
         regs = _merge(done) if done else dict(init)
         last = None
         for pc in body:
-            last = _step(dex, ins, pc, regs, last, on_call, puts)
+            last = _step(dex, ins, pc, regs, last, on_call, puts, stored)
         exits[start] = regs
 
 
-def _step(dex, ins, pc, regs, last, on_call, puts):
+def _step(dex, ins, pc, regs, last, on_call, puts, stored=None):
     """Apply one instruction to regs; returns the pending call result."""
     w = ins[pc]
     op = w & 0xff
@@ -636,15 +683,17 @@ def _step(dex, ins, pc, regs, last, on_call, puts):
     elif 0x59 <= op <= 0x5f:
         if puts is not None:
             puts[dex.field(ins[pc + 1])[1]] = regs.get(a4)
+        _store(stored, dex.field(ins[pc + 1]), regs.get(a4))
     elif 0x52 <= op <= 0x58:
         cls, name = dex.field(ins[pc + 1])
-        regs[a4] = Field((cls, name, False))
+        regs[a4] = _load(stored, cls, name, False)
     elif 0x60 <= op <= 0x66:
         cls, name = dex.field(ins[pc + 1])
-        regs[aa] = Field((cls, name, True))
+        regs[aa] = _load(stored, cls, name, True)
     elif 0x67 <= op <= 0x6d:
         if puts is not None:
             puts[dex.field(ins[pc + 1])[1]] = regs.get(aa)
+        _store(stored, dex.field(ins[pc + 1]), regs.get(aa))
     elif 0x6e <= op <= 0x78 and op != 0x73:
         m = ins[pc + 1]
         if op >= 0x74:                             # /range
@@ -672,6 +721,41 @@ def _step(dex, ins, pc, regs, last, on_call, puts):
     elif op in _WRITES_AA:
         regs.pop(aa, None)
     return last
+
+
+def _store(stored, field, v):
+    # only taint is carried through fields: names and constants keep their
+    # existing meaning, so name- and literal-based checks are unchanged
+    if stored is not None and v is not None and _find(v, _is_source):
+        stored[tuple(field)] = v
+
+
+def _load(stored, cls, name, static):
+    f = Field((cls, name, static))
+    v = (stored or {}).get((cls, name))
+    return f if v is None else Phi((f, v))
+
+
+def _xor_after(ins, m, window=3):
+    """Whether a call to method ref m is followed, within a few
+    instructions, by an xor-int: a character used as a key, not an
+    alphabet lookup elsewhere in the method."""
+    pc, since = 0, None
+    while pc < len(ins):
+        op = ins[pc] & 0xFF
+        if op == 0 and ins[pc] in (0x100, 0x200, 0x300):
+            pc += _payload_len(ins, pc)
+            continue
+        if 0x6e <= op <= 0x78 and op != 0x73 and ins[pc + 1] == m:
+            since = 0
+        elif since is not None:
+            since += 1
+            if op in (0x97, 0xa2, 0xb7, 0xc2, 0xd7, 0xdf):
+                return True
+            if since > window:
+                since = None
+        pc += _UNITS[op]
+    return False
 
 
 def _hardcoded(dex, v, depth=0):
@@ -723,6 +807,11 @@ class _Checks:
         self.findings = []
         self._seen = set()
         self.where = ""
+        self.name = ""           # current method's name
+        self.code = 0            # its code offset
+        self.own = True          # in the app's own package
+        self.pkg_ctx = None      # method that called createPackageContext
+        self.custom_action = None  # (method, action) of an app-defined filter
         self.method = None
         self.entry_ok = True      # current class receives outside Intents
 
@@ -766,6 +855,11 @@ class _Checks:
             return None
         return describe(v)
 
+    def tainted_sql(self, v):
+        # text the user typed, concatenated into raw SQL, is injection too
+        return self.tainted(v) or (describe(v) if _find(
+            v, lambda x: _typed(x)) is not None else None)
+
     def nested_intent(self, v):
         if _find(v, lambda x: isinstance(x, Ret) and x[1] in _NESTED) \
                 is None:
@@ -782,10 +876,57 @@ class _Checks:
             return
         cls, name, _shorty, _ret = ref
         if name in _LOG:
-            leak = _secret_name(args[1], _LOG_SECRET) if len(args) > 1 \
-                else None
+            leak = (_secret_name(args[1], _LOG_SECRET) or
+                    _typed_secret(args[1])) if len(args) > 1 else None
             if leak:
                 self.add("LOG-001", "Log.%s(%s)" % (name, leak))
+        elif name in _WEB_FILE:
+            if args and isinstance(args[0], Const) and args[0]:
+                self.add(_WEB_FILE[name], "%s(true)" % name)
+        elif name == "proceed":
+            self.add("NET-004", "SslErrorHandler.proceed()")
+        elif name == "getInstance":
+            # libraries hash with MD5 for cache keys and checksums (Okio's
+            # ByteString.md5()); the app's own code choosing MD5 is the claim
+            if self.own and args and isinstance(args[0], Str) and \
+                    args[0].upper().replace("-", "") == "MD5":
+                self.add("CRY-002", 'MessageDigest.getInstance("MD5")')
+        elif name == "authenticate":
+            if not self.where.startswith("androidx.biometric."):
+                self.add("ATH-003", "%s.authenticate() without a CryptoObject"
+                         % _short(cls))
+        elif name == "createPackageContext":
+            self.pkg_ctx = self.method
+        elif name == "loadClass":
+            if self.pkg_ctx == self.method:
+                self.add("SCP-003", "createPackageContext(...) then "
+                         "loadClass(%s)" % (describe(args[0]) if args else ""))
+        elif name in ("newPlainText", "newHtmlText"):
+            label = args[0] if args else None
+            if isinstance(label, Str) and _CLIP_SECRET.search(label):
+                self.add("PRI-004", "ClipData.%s(%s, ...)" % (name, describe(label)))
+        elif cls == _FILTER or name == "addAction":
+            action = args[0] if args else None
+            if isinstance(action, Str) and "." in action and \
+                    not action.startswith("android."):
+                self.custom_action = (self.method, str(action))
+        elif name == "registerReceiver":
+            # an app-defined action without RECEIVER_NOT_EXPORTED: any app
+            # can send it (system broadcasts are protected and fine)
+            if self.custom_action and self.custom_action[0] == self.method:
+                self.add("IPC-006", "registerReceiver(..., %r) without export "
+                         "flags" % self.custom_action[1])
+        elif name == "put":
+            if _CRED_METHOD.search(self.name) and len(args) == 2 and \
+                    all(isinstance(a, Str) for a in args) and \
+                    _password_like(args[1]):
+                self.add("SEC-009", "%s puts %s, %s" % (
+                    self.name, describe(args[0]), describe(args[1])))
+        elif name == "charAt":
+            if isinstance(recv, Str) and len(recv) >= 4 and \
+                    _xor_after(self.dex.insns(self.code)[2], m):
+                self.add("CRY-009", "XOR with the characters of %s"
+                         % describe(recv), key=self.where)
         elif name == "putString":
             key = args[0] if args else None
             leak = (describe(key) if isinstance(key, Str) and
@@ -803,7 +944,8 @@ class _Checks:
         elif name in _LAUNCH and args:
             self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
         elif name in _SQL and args:
-            self.track("INP-001", args[0], name + "(%s)", self.tainted, True)
+            self.track("INP-001", args[0], name + "(%s)", self.tainted_sql,
+                       True)
         elif name in _SQL_WHERE:
             # SQL text only: table, where, order... (String parameters);
             # ContentValues and selectionArgs are bound, not parsed
@@ -830,6 +972,35 @@ class _Checks:
             self.track("CRY-008", args[0], "new SecretKeySpec(%s)", self.key)
 
 
+def _password_like(s):
+    """A literal that could be a password: not a flag, a format name or a
+    plain word ("true", "none", "generator")."""
+    return len(s) >= 6 and " " not in s and \
+        re.search(r"[^a-z]", s) is not None and \
+        s.lower() not in ("true", "false", "null", "none")
+
+
+def _typed(v, depth=0):
+    """Whether v is the text of an input field (EditText.getText())."""
+    if not isinstance(v, Ret) or depth > 3:
+        return False
+    if v[1] == "getText":
+        return True
+    return v[1] in ("toString", "valueOf", "trim") and any(
+        _typed(x, depth + 1) for x in (v[2],) + tuple(v[3]))
+
+
+def _typed_secret(v):
+    """'... Password: ' + field.getText(): a credential the user typed."""
+    parts = v.parts if isinstance(v, Builder) else v \
+        if isinstance(v, Concat) else ()
+    for label, value in zip(parts, parts[1:]):
+        if isinstance(label, Str) and _TYPED_SECRET.search(label) and \
+                _typed(value):
+            return "%s + %s" % (describe(label), describe(value))
+    return None
+
+
 def _zeros(v):
     return isinstance(v, Arr) and v.const and not (v.data and any(v.data))
 
@@ -843,6 +1014,15 @@ def _probe(indices):
     invoke instructions hold the index as a little-endian u16."""
     return re.compile(b"|".join(re.escape(struct.pack("<H", m))
                                 for m in sorted(indices) if m < 0x10000))
+
+
+def _own(cls, package):
+    """Whether a class is in the app's own code: under the first two parts
+    of its package (com.example.app -> com.example)."""
+    if not package:
+        return True
+    prefix = ".".join(package.split(".")[:2]) + "."
+    return cls[1:-1].replace("/", ".").startswith(prefix)
 
 
 def _outer(cls):
@@ -860,7 +1040,7 @@ def _seed(name, shorty, kind):
     return None
 
 
-def analyze(data, filename, rules, exported=None):
+def analyze(data, filename, rules, exported=None, app_package=None):
     """Findings from the bytecode of one dex file. rules maps rule id to
     the Rule objects findings should carry; exported maps the class
     descriptors of exported components to their kind ("activity",
@@ -886,6 +1066,9 @@ def analyze(data, filename, rules, exported=None):
             ref = dex.method(m)
             checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
             checks.method = m
+            checks.name = ref[1]
+            checks.code = code
+            checks.own = _own(cls, app_package)
             outer = _outer(cls)
             checks.entry_ok = exported is None or outer in exported
             kind = exported.get(outer) if isinstance(exported, dict) \

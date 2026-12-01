@@ -108,25 +108,29 @@ The goal of v2.0 is to understand code, not just strings.
 
 ## Next: recall gaps found by the training apps
 
-Each item below is a published weakness of AndroGoat, OVAA, Damn Vulnerable
-Bank or InsecureShop that masa has a rule for but misses (21 of 51). Fixing
-them moves the documented-weakness recall in `bench/BENCHMARK.md`.
+Each item below was a published weakness of AndroGoat, OVAA, Damn Vulnerable
+Bank or InsecureShop that masa had a rule for but missed (21 of 51, recall
+59%). After the items ticked here, 2 are left (recall 96%).
 
-- [ ] **Resource strings**: `res/values/strings.xml` is compiled into
+- [x] **Resource strings**: `res/values/strings.xml` is compiled into
       `resources.arsc`, which masa skips, so no string resource of a compiled
       app is scanned (OVAA's dev credentials, InsecureShop's Cognito pool).
-- [ ] **Bytecode checks for calls the patterns can't see in dex**:
+- [x] **Bytecode checks for calls the patterns can't see in dex**:
       `setAllowFileAccess`/`...FromFileURLs`/`setAllowUniversalAccessFromFileURLs(true)`
       (NET-012/013), `onReceivedSslError` calling `proceed()` (NET-004),
       `MessageDigest.getInstance("MD5")` (CRY-002), `setPrimaryClip` (PRI-004),
       `BiometricPrompt.authenticate` without a `CryptoObject` (ATH-003),
       `registerReceiver` without export flags (IPC-006), `createPackageContext`
       plus `loadClass` (SCP-003), an XOR loop with a constant key (CRY-009).
-- [ ] **Taint from more sources**: UI input (`EditText.getText`) into
-      `rawQuery` (INP-001) and `Log` (LOG-001), JSON token fields into `Log`,
-      and the deep-link paths OVAA and Damn Vulnerable Bank use into
+- [x] **Taint from more sources**: UI input (`EditText.getText`) into
+      `rawQuery` (INP-001) and, after a password label, into `Log` (LOG-001);
+      JSON token fields into `Log`; Intent values kept in a field before
       `loadUrl` (INP-004).
-- [ ] **Secrets as bare strings**: provider-prefixed keys (`sk-...`) and
+- [ ] **Across components and calls**: OVAA's deep link hands its URL to a
+      non-exported WebView activity (INP-004 needs Intent-to-component
+      tracking), and its login logs an object built from the method's
+      parameters (LOG-001 needs log summaries across calls).
+- [x] **Secrets as bare strings**: provider-prefixed keys (`sk-...`) and
       credentials put into collections (SEC-006, SEC-009).
 - [ ] **New rules** for weaknesses no rule covers yet: FileProvider
       `root-path`, implicit broadcasts carrying extras, `setResult` with an

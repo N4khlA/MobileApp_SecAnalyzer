@@ -34,7 +34,7 @@ CODE_KINDS: FrozenSet[str] = frozenset(
 NATIVE_KINDS: FrozenSet[str] = frozenset({"native_source", "native", "other"})
 SOURCE_KINDS: FrozenSet[str] = frozenset({"source", "native_source"})
 _KINDS = {"source", "native_source", "dex", "native", "other", "config",
-          "doc"}
+          "doc", "resource"}
 _GROUPS: Dict[str, FrozenSet[str]] = {"code": CODE_KINDS,
                                       "native": NATIVE_KINDS,
                                       "sources": SOURCE_KINDS}
@@ -49,6 +49,10 @@ _TARGETS_BY_CATEGORY: Dict[str, FrozenSet[str]] = {
     "supplychain": CODE_KINDS,
     "privacy": CODE_KINDS | {"config"},
     "native": NATIVE_KINDS,
+    # resource strings (resources.arsc) are mostly UI text: links shown to
+    # users, help text in many languages; endpoints and analytics names in
+    # them are noise, secrets and staging hosts are not
+    "network": frozenset(_KINDS - {"resource"}),
 }
 
 # ---------------------------------------------------------------- loading

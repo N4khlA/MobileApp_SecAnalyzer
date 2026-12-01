@@ -34,7 +34,7 @@ file = "Fixture.java"           # optional: name the fixtures are scanned as
 | `pattern` | A Python regex, applied with `re.MULTILINE` to each text file and to each string extracted from dex and native binaries. Use TOML literal strings (`'...'` or `'''...'''`) so backslashes need no escaping. A rule without a pattern only names a check implemented in code. |
 | `pattern-not` | A match is dropped when its line (or, in binaries, its string) also matches. On a minified line (over 240 characters) the 240 characters around the match stand in for the line. |
 | `pattern-inside` | A match is kept only when it lies inside a match of this regex in the same file (in binaries: the string must match it). |
-| `targets` | File kinds: `source`, `native_source`, `dex`, `native`, `config`, `doc` (docs, license texts, and translation files under `locales/`, `i18n/`, `l10n/`, `lang/` or `translations/`), `other`, or the groups `code` (source and binaries), `native`, `sources`. |
+| `targets` | File kinds: `source`, `native_source`, `dex`, `native`, `config`, `doc` (docs, license texts, and translation files under `locales/`, `i18n/`, `l10n/`, `lang/` or `translations/`), `resource` (the string values compiled into an APK's `resources.arsc`; network rules skip them by default, since they are mostly UI text), `other`, or the groups `code` (source and binaries), `native`, `sources`. |
 | `[rule.test]` | Fixtures: every `vulnerable` text must produce a finding, no `safe` text may. Scanned as `Fixture.java` (`fixture.c` for the `native` category) unless `file` says otherwise. |
 
 Unknown keys, a bad regex, a severity or OWASP id outside the lists, or an id

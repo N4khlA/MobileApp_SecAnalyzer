@@ -78,7 +78,9 @@
     "b6153bd868e7": "fp",
     "4c7d1eb2a850": "fp",
     "43008c4e149a": "fp",
-    "0cc41ffd76c7": "tp"
+    "0cc41ffd76c7": "tp",
+    "cf5d00dba2f8": "tp",
+    "4c664dbb3a6e": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

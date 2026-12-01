@@ -336,6 +336,168 @@ class ControlFlowTest(unittest.TestCase):
         self.assertIn("all-zero byte[]", found[0][1])
 
 
+WS = "Landroid/webkit/WebSettings;"
+CLIP = "Landroid/content/ClipData;"
+FILTER = "Landroid/content/IntentFilter;"
+EDIT_TEXT = "Landroid/widget/EditText;"
+GET_TEXT = (EDIT_TEXT, "getText", "L", "Landroid/text/Editable;")
+OBJ_STR = ("Ljava/lang/Object;", "toString", "L", STR)
+LOG_I = ("Landroid/util/Log;", "i", "ILL", "I")
+
+
+def call(cls_name_shorty_ret, regs, kind="virtual", result=None):
+    code = [("invoke", kind, cls_name_shorty_ret, regs)]
+    return code + ([("move-result", result)] if result is not None else [])
+
+
+class FieldFlowTest(unittest.TestCase):
+    def test_intent_value_through_a_field_reaches_load_url(self):
+        # this.url = getIntent().getStringExtra("url"); web.loadUrl(this.url)
+        url = (A, "url", STR)
+        asm = DexAsm()
+        asm.method(A, "onCreate", "VL", 5, [
+            ("invoke", "virtual", GET_INTENT, [3]), ("move-result", 0),
+            ("const-string", 1, "url"),
+            ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 2),
+            ("iput", 2, 3, url), ("iget", 1, 3, url),
+            ("invoke", "virtual", LOAD, [4, 1]), ("return-void",)])
+        # a field nothing tainted was written to stays a plain field
+        asm.method(A, "onResume", "VL", 3, [
+            ("iget", 0, 1, url), ("invoke", "virtual", LOAD, [2, 0]),
+            ("return-void",)])
+        self.assertEqual(rules(asm), ["INP-004"])
+
+
+class ApiCallTest(unittest.TestCase):
+    """Calls whose literal arguments decide the claim (no decompiler)."""
+
+    def test_webview_file_access_true_only(self):
+        asm = DexAsm()
+        for name in ("setAllowFileAccess", "setAllowFileAccessFromFileURLs"):
+            asm.method(A, name + "On", "VL", 2, [("const4", 0, 1)] +
+                       call((WS, name, "VZ", "V"), [1, 0]) + [("return-void",)])
+            asm.method(A, name + "Off", "VL", 2, [("const4", 0, 0)] +
+                       call((WS, name, "VZ", "V"), [1, 0]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["NET-012", "NET-013"])
+
+    def test_ssl_error_proceed(self):
+        asm = DexAsm()
+        asm.method(A, "onReceivedSslError", "VLLL", 4, call(
+            ("Landroid/webkit/SslErrorHandler;", "proceed", "V", "V"), [2]) +
+            [("return-void",)])
+        asm.method(A, "cancelled", "VL", 2, call(
+            ("Landroid/webkit/SslErrorHandler;", "cancel", "V", "V"), [1]) +
+            [("return-void",)])
+        self.assertEqual(rules(asm), ["NET-004"])
+
+    def test_md5_in_the_apps_own_code_only(self):
+        md5 = ("Ljava/security/MessageDigest;", "getInstance", "LL",
+               "Ljava/security/MessageDigest;")
+        asm = DexAsm()
+        for cls in (A, "Lokio/ByteString;"):
+            asm.method(cls, "hash", "V", 1, [("const-string", 0, "MD5")] +
+                       call(md5, [0], "static") + [("return-void",)])
+        asm.method(A, "safe", "V", 1, [("const-string", 0, "SHA-256")] +
+                   call(md5, [0], "static") + [("return-void",)])
+        found = [f.rule.id for f in dexcode.analyze(
+            asm.build(), "c.dex", BY_ID, app_package="com.demo.app")]
+        self.assertEqual(found, ["CRY-002"])
+
+    def test_biometric_without_crypto_object(self):
+        bp = "Landroidx/biometric/BiometricPrompt;"
+        asm = DexAsm()
+        asm.method(A, "gate", "VLL", 3, call((bp, "authenticate", "VL", "V"),
+                                             [1, 2]) + [("return-void",)])
+        asm.method(A, "bound", "VLLL", 4, call(
+            (bp, "authenticate", "VLL", "V"), [1, 2, 3]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["ATH-003"])
+
+    def test_framework_biometric_inside_a_library_with_both_overloads(self):
+        fw = "Landroid/hardware/biometrics/BiometricPrompt;"
+        asm = DexAsm()
+        asm.method("Lb/d/a/B;", "show", "VLLLLL", 6, call(
+            (fw, "authenticate", "VLLL", "V"), [1, 2, 3, 4]) +
+            call((fw, "authenticate", "VLLLL", "V"), [1, 2, 3, 4, 5]) +
+            [("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+    def test_code_from_another_package_context(self):
+        ctx = ("Landroid/content/Context;", "createPackageContext", "LLI",
+               "Landroid/content/Context;")
+        load = ("Ljava/lang/ClassLoader;", "loadClass", "LL", "Ljava/lang/Class;")
+        asm = DexAsm()
+        asm.method(A, "plugins", "VLL", 4, [("const4", 0, 3)] +
+                   call(ctx, [2, 3, 0], result=1) +
+                   [("const-string", 0, "com.plugin.Loader")] +
+                   call(load, [1, 0]) + [("return-void",)])
+        asm.method(A, "own", "VL", 3, [("const-string", 0, "com.demo.B")] +
+                   call(load, [2, 0]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["SCP-003"])
+
+    def test_xor_with_a_constant_string(self):
+        char_at = (STR, "charAt", "CI", "C")
+        asm = DexAsm()
+        asm.method(A, "decode", "VLI", 4, [("const-string", 0, "amazing")] +
+                   call(char_at, [0, 3], result=1) +
+                   call(char_at, [2, 3], result=0) +
+                   [("xor", 0, 0, 1), ("return-void",)])
+        asm.method(A, "alphabet", "VI", 3, [("const-string", 0, "0123456789")] +
+                   call(char_at, [0, 2], result=1) + [("return-void",)])
+        self.assertEqual(rules(asm), ["CRY-009"])
+
+    def test_clipboard_label_names_a_secret(self):
+        plain = (CLIP, "newPlainText", "LLL", CLIP)
+        asm = DexAsm()
+        for label in ("CC Card", "share link"):
+            asm.method(A, "copy" + label[:2], "VL", 3, [
+                ("const-string", 0, label)] + call(plain, [0, 2], "static") +
+                [("return-void",)])
+        self.assertEqual(rules(asm), ["PRI-004"])
+
+    def test_receiver_for_an_app_action_without_export_flags(self):
+        reg = ("Landroid/content/Context;", "registerReceiver", "LLL",
+               "Landroid/content/Intent;")
+        asm = DexAsm()
+        for name, action in (("custom", "com.demo.CUSTOM_INTENT"),
+                             ("system", "android.intent.action.SCREEN_OFF")):
+            asm.method(A, name, "VLL", 4, [
+                ("new-instance", 0, FILTER), ("const-string", 1, action)] +
+                call((FILTER, "<init>", "VL", "V"), [0, 1], "direct") +
+                call(reg, [2, 3, 0]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["IPC-006"])
+
+    def test_literal_credentials_in_a_credentials_method(self):
+        put = ("Ljava/util/Map;", "put", "LLL", "Ljava/lang/Object;")
+        asm = DexAsm()
+        for name in ("getUserCreds", "headers"):
+            asm.method(A, name, "VL", 3, [
+                ("const-string", 0, "shopuser"), ("const-string", 1, "!ns3csh0p")
+            ] + call(put, [2, 0, 1], "interface") + [("return-void",)])
+        self.assertEqual(rules(asm), ["SEC-009"])
+
+    def test_typed_password_logged_and_typed_text_in_sql(self):
+        raw = ("Landroid/database/sqlite/SQLiteDatabase;", "rawQuery", "LLL",
+               "Landroid/database/Cursor;")
+
+        def concat(label, field_reg, out):
+            return ([("new-instance", out, SB)] +
+                    call(SB_INIT, [out], "direct") +
+                    [("const-string", 0, label)] + call(SB_APPEND, [out, 0]) +
+                    call(GET_TEXT, [field_reg], result=0) +
+                    call(OBJ_STR, [0], result=0) + call(SB_APPEND, [out, 0]) +
+                    call(SB_STR, [out], result=out))
+        asm = DexAsm()
+        asm.method(A, "logPw", "VL", 4, concat(" and Password: ", 3, 1) +
+                   [("const-string", 0, "t")] + call(LOG_I, [0, 1], "static") +
+                   [("return-void",)])
+        asm.method(A, "logName", "VL", 4, concat("Name: ", 3, 1) +
+                   [("const-string", 0, "t")] + call(LOG_I, [0, 1], "static") +
+                   [("return-void",)])
+        asm.method(A, "search", "VLL", 5, concat("SELECT * FROM u WHERE n='", 4, 1) +
+                   call(raw, [3, 1, 2]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["INP-001", "LOG-001"])
+
+
 class RobustnessTest(unittest.TestCase):
     def test_not_a_dex(self):
         with self.assertRaises(ValueError):

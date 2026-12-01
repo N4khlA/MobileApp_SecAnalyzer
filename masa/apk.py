@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import archive, axml, decompile, dex, dexcode, jsbundle, native, scanner
+from . import archive, arsc, axml, decompile, dex, dexcode, jsbundle, native, scanner
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
@@ -546,6 +546,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         dex_blobs = []
         so_blobs = []
         hermes_blobs = []
+        arsc_blobs = []
         for name, data in files.items():
             low = name.lower()
             limit = jsbundle.text_limit(low, MAX_TEXT_SIZE)
@@ -557,6 +558,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 so_blobs.append((name, data))
             elif jsbundle.is_hermes(data):
                 hermes_blobs.append((name, data))
+            elif low.endswith(".arsc"):
+                arsc_blobs.append((name, data))
             elif scanner.is_text_ext(low):
                 if len(data) > limit:
                     _skip_large(result, name, len(data))
@@ -587,12 +590,22 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             else:
                 dex_ok += 1
                 try:
-                    findings.extend(dexcode.analyze(blob, name, BY_ID,
-                                                    exported_classes))
+                    findings.extend(dexcode.analyze(
+                        blob, name, BY_ID, exported_classes,
+                        result.manifest.package))
                 except (ValueError, IndexError, struct.error) as exc:
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)
             scanner_.scan_strings(strings, name, findings)
+
+        # ---- compiled resources (strings.xml values live here) ----
+        for name, blob in arsc_blobs:
+            strings = arsc.value_strings(blob)
+            if strings is None:
+                result.coverage.degrade(
+                    name, "not a readable resource table; strings not scanned")
+                continue
+            scanner_.scan_strings(strings, name, findings, kind="resource")
 
         # ---- React Native Hermes bytecode ----
         for name, blob in hermes_blobs:
