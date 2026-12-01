@@ -25,9 +25,10 @@ MAX_TEXT_SIZE = 8 * 1024 * 1024
 MAX_BINARY_SIZE = 150 * 1024 * 1024
 
 EVIDENCE = {
-    "pinning": r"(?i)(TrustKit|CertificatePinner|pinning|"
-               r"SecTrustSetAnchorCertificates|ssl[_-]?pinning|"
-               r"publicKeyHashes)",
+    # see masa/apk.py EVIDENCE: names of a practice, not substrings
+    "pinning": r"(?i)(TrustKit|SecTrustSetAnchorCertificates|publicKeyHashes|"
+               r"pinnedCertificates|evaluateServerTrust)|"
+               r"sha(?:1|256)/[A-Za-z0-9+/]{27,43}=",
     "secure_random": r"(?i)(SecRandomCopyBytes|getrandom|arc4random|SecureRandom)",
     "aead": r"(?i)(AES/GCM|ChaCha20|AESGCM|/CCM|GCMBlockCipher)",
     "kdf": r"(?i)(PBKDF2|scrypt|Argon2)",
@@ -36,7 +37,7 @@ EVIDENCE = {
     "biometric": r"(?i)(LAContext|LocalAuthentication|BiometricPrompt|FaceID|"
                  r"biometricAuthentication)",
     "root_detection": r"(?i)(jailbroken|isJailbroken|JBDetection|RootBeer|"
-                      r"detectRoot|frida)",
+                      r"detectRoot|\bfrida(?:[-_]?(?:server|gadget|agent))?\b)",
     "obfuscation": r"(?i)(ios-ssl-kill-switch|obfuscat|xor[_-]?string)",
 }
 

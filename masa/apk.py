@@ -116,10 +116,14 @@ DANGER_COMBOS = [
       "android.permission.ACCESS_BACKGROUND_LOCATION"]),
 ]
 
-# positive security evidence regexes
+# positive security evidence regexes, searched over every string of the app,
+# libraries included: a pattern must name a practice, not a word that also
+# turns up inside other words ("SPINNING") or a class a library always ships
+# (OkHttp's CertificatePinner exists whether or not anything is pinned)
+PIN_HASH = r"sha(?:1|256)/[A-Za-z0-9+/]{27,43}="
 EVIDENCE = {
-    "pinning": (r"(?i)(CertificatePinner|TrustKit|pinning|<pin-set\b|"
-                r"SecTrustSetAnchorCertificates|ssl[_-]?pinning|publicKeyHashes)"),
+    "pinning": (r"(?i)(TrustKit|<pin-set\b|SecTrustSetAnchorCertificates|"
+                r"publicKeyHashes)|" + PIN_HASH),
     "secure_random": (r"(?i)(SecureRandom|SecRandomCopyBytes|getrandom|"
                       r"arc4random)"),
     "aead": r"(?i)(AES/GCM|AES_256_GCM|ChaCha20|AESGCM|/CCM)",
@@ -133,8 +137,10 @@ EVIDENCE = {
                        r"jailbroken|isJailbroken|FridaServer|tamperDetection)"),
     "biometric": (r"(?i)(BiometricPrompt|FingerprintManager|LocalAuthentication|"
                   r"LAContext|FaceID|biometricPrompt)"),
-    "consent": (r"(?i)(consent|OptIn|opt-in|privacy[_-]?policy|PrivacyPolicy|"
-                r"ConsentInformation|requestConsent)"),
+    # whole words or camelCase parts: not "nonconsensual", not "adopting"
+    "consent": (r"(?<![A-Za-z])[Cc]onsent|(?<=[a-z])Consent|"
+                r"(?<![A-Za-z])(?i:opt[-_ ]?in)(?![a-z])|(?<=[a-z])Opt[-_]?In(?![a-z])|"
+                r"(?i:privacy[_-]?policy)"),
     "keychain": r"(?i)(kSecClassGenericPassword|SecItemAdd|SecItemCopyMatching|Keychain)",
     "https_only": r"(?i)https://",
     "screen_protection": (r"FLAG_SECURE|setRecentsScreenshotEnabled\s*\(\s*"
@@ -672,7 +678,11 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                                dex.extract_naive(blob, 5))
         for name, blob in so_blobs:
             all_strings.extend(native.extract_strings(blob))
-        evidence_pool = all_text + "\n" + "\n".join(all_strings)
+        xml_resources = [_xml_text(d) for n, d in files.items()
+                         if n.startswith("res/xml/") and n.endswith(".xml")
+                         and axml.looks_like_axml(d)]
+        evidence_pool = all_text + "\n" + "\n".join(all_strings) + "\n" + \
+            "\n".join(xml_resources)
 
         for key, pattern in EVIDENCE.items():
             if re.search(pattern, evidence_pool):

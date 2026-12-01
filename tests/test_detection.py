@@ -670,3 +670,33 @@ class TestManifestModel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EvidencePatternTest(unittest.TestCase):
+    """Positive evidence is searched over every string of the app, libraries
+    included, so a pattern must not match inside other words or match a class
+    a library always ships."""
+
+    def test_words_not_substrings(self):
+        import re
+        from masa import apk as apk_mod
+        from masa import ipa as ipa_mod
+        pin, consent = apk_mod.EVIDENCE["pinning"], apk_mod.EVIDENCE["consent"]
+        frida = ipa_mod.EVIDENCE["root_detection"]
+        cases = [
+            (pin, "BIKING_SPINNING", False),          # Google Fit activity
+            (pin, "okhttp3/CertificatePinner", False),  # OkHttp always ships it
+            (pin, "sha256/" + "A" * 43 + "=", True),
+            (pin, "<pin-set expiration=", True),
+            (ipa_mod.EVIDENCE["pinning"], "biking.spinning", False),
+            (consent, "adopting a policy", False),
+            (consent, "nonconsensual", False),
+            (consent, "showConsentForm", True),
+            (consent, "OptInScreen", True),
+            (consent, "privacy_policy", True),
+            (frida, "Friday", False),
+            (frida, "frida-server", True),
+        ]
+        for pattern, text, want in cases:
+            with self.subTest(text):
+                self.assertEqual(bool(re.search(pattern, text)), want)

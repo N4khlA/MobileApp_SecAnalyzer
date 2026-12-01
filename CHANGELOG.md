@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- **OWASP score evidence matched inside other words.** The "certificate
+  pinning implemented" check (M5-3) matched `pinning` in `BIKING_SPINNING`
+  (a Google Fit constant in Play Services) and passed for any app bundling
+  OkHttp's `CertificatePinner` class, used or not; it passed for 25 of the
+  37 benchmark APKs and now for the 3 that ship a pin (`<pin-set>` in a
+  compiled network config, which is now decoded for evidence, or a
+  `sha256/...` hash). The consent check (M6-3) matched "OptIn" inside
+  `mDrawableTopTint`, an Android widget field; it now needs whole words or
+  camelCase parts. On iOS, root detection matched `frida` inside "Friday".
+  Findings are unchanged; category scores drop where credit was unearned
+  (InsecureBankv2's M5 goes from 50% to 30%).
+
 ## [2.2.0] - 2026-12-01
 
 Recall measured honestly and then raised: masa finds 96% of four training apps'
