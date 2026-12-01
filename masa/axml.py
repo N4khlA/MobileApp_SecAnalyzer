@@ -14,6 +14,7 @@ import struct
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
+TYPE_REFERENCE = 0x01                # @type/name, stored as a resource id
 TYPE_STRING = 0x03
 TYPE_FLOAT = 0x04
 TYPE_INT_DEC = 0x10
@@ -330,6 +331,8 @@ class Builder:
             # flag values such as protectionLevel; aapt stores no raw string
             data = a.data if a.data is not None else int(a.raw)
             raw = 0xFFFFFFFF
+        elif a.dtype == TYPE_REFERENCE:
+            data, raw = a.data, 0xFFFFFFFF
         else:
             raise ValueError("unsupported attribute type 0x%02x" % a.dtype)
         return struct.pack("<IIIHBBi",
@@ -346,6 +349,10 @@ class Builder:
         out += struct.pack("<HHHHHH", 0x0014, 0x0014, len(el.attrs),
                            0xFFFF, 0xFFFF, 0xFFFF)
         out += attrs
+        if el.text is not None:                 # cdata: line, comment, text
+            idx = self._idx(el.text)
+            out += struct.pack("<HHIIIIHBBI", 0x0104, 0x0010, 28, el.line,
+                               0xFFFFFFFF, idx, 8, 0, TYPE_STRING, idx)
         for c in el.children:
             out += self._element(c)
         out += struct.pack("<HHI", 0x0103, 0x0010, 24)
@@ -356,6 +363,4 @@ class Builder:
 
 def build(elements):
     """Build AXML bytes for a list of top-level Elements (usually one)."""
-    root = Element(None, "#document")
-    root.children = elements
-    return Builder().build(root)
+    return Builder().build(list(elements))

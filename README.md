@@ -221,16 +221,30 @@ scan is not proof that an app is secure.
 
 ## Benchmark
 
-masa is measured on 34 real apps: InsecureBankv2, the four OWASP UnCrackable
-apps and 29 F-Droid apps (two of them React Native: Jitsi Meet with a plain
-JS bundle, Standard Notes with Hermes), scanned without a decompiler as in CI. Every
-finding is labelled against written criteria
-([bench/LABELLING.md](bench/LABELLING.md)):
+masa is measured on 38 real apps: eight deliberately vulnerable apps
+(InsecureBankv2, the four OWASP UnCrackable apps, AndroGoat, OVAA, Damn
+Vulnerable Bank, InsecureShop) and 29 F-Droid apps (two of them React
+Native: Jitsi Meet with a plain JS bundle, Standard Notes with Hermes),
+scanned without a decompiler as in CI. Every finding is labelled against
+written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **87%** (1,003/1,151) |
-| Recall (known weaknesses found) | **100%** (14/14) |
+| Precision (findings that are true) | **88%** (1,088/1,237) |
+| Documented weaknesses found, one by one (four training apps) | **59%** (30/51) |
+| ... and documented weaknesses no masa rule covers | 19 more |
+| Recall per app and rule (all vulnerable apps) | 69% (38/55) |
+
+The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
+Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
+each one counts as found only when a finding of the right rule points at the
+right place. masa misses 21 of the 51 it has a rule for. Most are code in a
+compiled app that its patterns can't see without a decompiler (an MD5 call, a
+`setAllowFileAccessFromFileURLs(true)`, an `onReceivedSslError` that
+proceeds, credentials in a `HashMap`), or taint from UI input rather than an
+Intent. The 19 out of reach (implicit broadcasts, deserialization, memory
+corruption, `setResult` grants, FileProvider root paths) are listed in
+[bench/BENCHMARK.md](bench/BENCHMARK.md) rather than left out.
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
 comparison with MobSF on the same apps is in
@@ -238,12 +252,11 @@ comparison with MobSF on the same apps is in
 82% vs 70% on the clean apps, 10x faster, measured with masa 1.4.1 before
 bytecode analysis). The six code-level weaknesses that 1.4.1 missed
 (credentials in logs and SharedPreferences, plaintext SQLite, WebView
-JavaScript, a hardcoded IV and key) are now found from the bytecode. Recall
-is measured on only 14 weaknesses in two apps, so 100% says those are
-covered, not that nothing is missed. On the two React Native apps every
+JavaScript, a hardcoded IV and key) are now found from the bytecode. On the
+two React Native apps every
 labelled finding is now true (51/51); 18 of their findings stay unlabelled
 because the evidence can't settle them. To reproduce, run `python bench/run.py`; it
-downloads the pinned apps (about 475 MB) and rescores them.
+downloads the pinned apps (about 495 MB) and rescores them.
 
 CI runs `python bench/run.py --check` on every change to `masa/` or
 `bench/` and fails if any rule's precision or recall drops below

@@ -70,6 +70,29 @@ class TestBench(unittest.TestCase):
         noisy = {"B": {"hit": 0, "miss": 0, "tp": 0, "fp": 3, "unlabelled": 0}}
         self.assertEqual(run.regressions(noisy, {}), [])
 
+    def test_documented_weaknesses_scored_by_place(self):
+        res = {"app": {"findings": [
+            {"rule": "LOG-001", "file": "classes.dex", "fingerprint": "x",
+             "snippet": "a.Cloud.onCreate: Log.d(secret)", "where": ""},
+            {"rule": "CFG-001", "file": "AndroidManifest.xml", "snippet": "",
+             "fingerprint": "y", "where": "a.LoggerService service"}]}}
+        truth = {"app": {"expected": {}, "labels": {}, "documented": [
+            {"weakness": "logging", "rule": "LOG-001", "where": "LoginActivity"},
+            {"weakness": "cloud key logged", "rule": "LOG-001", "where": "Cloud"},
+            {"weakness": "exported service", "rule": "CFG-001",
+             "where": "LoggerService"},
+            {"weakness": "memory corruption", "rule": None, "why": "runtime"}]}}
+        d = run.documented(res, truth)["app"]
+        self.assertEqual([i["weakness"] for i in d["found"]],
+                         ["cloud key logged", "exported service"])
+        self.assertEqual([i["weakness"] for i in d["missed"]], ["logging"])
+        self.assertEqual(len(d["out"]), 1)
+        # fewer documented weaknesses found is a regression
+        self.assertEqual(run.regressions({"_documented": {"app": 2}},
+                                         {"_documented": {"app": 2}}), [])
+        self.assertEqual(len(run.regressions({"_documented": {"app": 2}},
+                                             {"_documented": {"app": 1}})), 1)
+
     def test_fdroid_archive_fallback(self):
         import urllib.error
         from unittest import mock

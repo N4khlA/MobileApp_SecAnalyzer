@@ -597,6 +597,27 @@ def _attr(name, value, dtype=axml.TYPE_STRING):
                           value)
 
 
+def compile_xml(text):
+    """An XML resource as aapt ships it: binary XML (attributes typed as
+    booleans or strings, element text kept)."""
+    from xml.etree import ElementTree
+
+    def conv(node):
+        el = axml.Element(None, node.tag)
+        for k, v in node.attrib.items():
+            if v in ("true", "false"):
+                el.attrs.append(axml.Attribute(None, k, axml.TYPE_BOOLEAN,
+                                               None, v == "true"))
+            else:
+                el.attrs.append(axml.Attribute(None, k, axml.TYPE_STRING,
+                                               None, v))
+        if node.text and node.text.strip():
+            el.text = node.text.strip()
+        el.children = [conv(c) for c in node]
+        return el
+    return axml.build([conv(ElementTree.fromstring(text.encode()))])
+
+
 def build_android_manifest():
     m = axml.Element(None, "manifest")
     m.attrs = [_attr("package", "com.vulnbank.demo"),
@@ -630,7 +651,9 @@ def build_android_manifest():
                  _attr("debuggable", True, axml.TYPE_BOOLEAN),
                  _attr("allowBackup", True, axml.TYPE_BOOLEAN),
                  _attr("usesCleartextTraffic", True, axml.TYPE_BOOLEAN),
-                 _attr("networkSecurityConfig", "@xml/network_security_config")]
+                 # as aapt writes it: a resource id, not the "@xml/..." name
+                 axml.Attribute(axml.ANDROID_NS, "networkSecurityConfig",
+                                axml.TYPE_REFERENCE, 0x7f120000, None)]
     act_main = axml.Element(None, "activity")
     act_main.attrs = [_attr("name", ".MainActivity"),
                       _attr("exported", True, axml.TYPE_BOOLEAN)]
@@ -716,7 +739,8 @@ def build_apk(outdir):
         zf.writestr("AndroidManifest.xml", manifest)
         zf.writestr("classes.dex", dex)
         zf.writestr("lib/arm64-v8a/libvulnbank.so", so)
-        zf.writestr("res/xml/network_security_config.xml", NETWORK_CONFIG)
+        zf.writestr("res/xml/network_security_config.xml",
+                    compile_xml(NETWORK_CONFIG))
         zf.writestr("res/values/strings.xml", STRINGS_XML)
         zf.writestr("assets/config.json", ASSETS_JSON)
         zf.writestr("sources/com/vulnbank/demo/MainActivity.java", MAIN_JAVA)

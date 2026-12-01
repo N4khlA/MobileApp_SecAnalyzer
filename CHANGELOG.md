@@ -43,6 +43,21 @@ semantic versioning.
     namespaces, css-infos.net, momentjs.com and phrogz.net. NET-008 skips
     "will be http://..." too. NET-010 skips `docs.` hosts and CFG-005 skips
     `/doc/` and `/docs/` paths.
+- **Recall measured on four training apps.** AndroGoat, OVAA, Damn
+  Vulnerable Bank and InsecureShop joined the benchmark, with each published
+  weakness scored one by one: a finding of the mapped rule must point at the
+  right class or file. masa finds 30 of the 51 it has a rule for (59%), and
+  19 more are out of any rule's reach (listed in `bench/BENCHMARK.md`, not
+  dropped). The README's "100% recall" rested on 14 weaknesses in two apps;
+  per app and rule it is now 69% (38/55). Precision is 88% (1,088/1,237).
+  `bench/run.py` reads `documented` entries, reports found, missed and out of
+  reach per app, and fails `--check` when fewer are found.
+- **Network security config in compiled apps.** The manifest names it by
+  resource id, which masa read as missing, and the file is binary XML, which
+  masa read as text, so NET-003 and NET-017 never fired on a real APK. masa
+  now finds the file by content and decodes binary XML (AndroGoat and Damn
+  Vulnerable Bank trust user CAs and allow cleartext). The demo app is built
+  the way aapt builds apps (a referenced, compiled config), so tests cover it.
 - `bench/run.py --check` no longer reports a rule as regressed when all its
   findings were false positives and it stops firing (precision 0 -> n/a).
 - Four labels in FairEmail and App Manager followed their findings to new

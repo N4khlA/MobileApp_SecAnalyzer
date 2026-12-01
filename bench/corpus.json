@@ -30,6 +30,30 @@
     "sha256": "8ade899b5f574f92dc2f1fb9fcf7093d9c6297e288985526391279cc5ae1db0f"
   },
   {
+    "name": "AndroGoat",
+    "kind": "vulnerable",
+    "url": "https://github.com/satishpatnayak/AndroGoat/releases/download/v2.0.1/AndroGoat.apk",
+    "sha256": "3e6f6b538b82874dd94c0d8cdadd69ba54d49b59d2c7eb055073892e8a4fc0e0"
+  },
+  {
+    "name": "OVAA",
+    "kind": "vulnerable",
+    "url": "https://github.com/oversecured/ovaa/releases/download/1.0.0/app-release-unsigned.apk",
+    "sha256": "f43e2a8181d557117dee82d10b19ccd4b9f8dbf29624a58add69d955dde63518"
+  },
+  {
+    "name": "DamnVulnerableBank",
+    "kind": "vulnerable",
+    "url": "https://github.com/rewanthtammana/Damn-Vulnerable-Bank/releases/download/v1.1.0/dvba_v1.1.0.apk",
+    "sha256": "76c308fac6a655a3534771777780e004feb1d91be032857768c891b2baf40ba6"
+  },
+  {
+    "name": "InsecureShop",
+    "kind": "vulnerable",
+    "url": "https://github.com/optiv/InsecureShop/releases/download/v1.0/InsecureShop.apk",
+    "sha256": "a83298ae4a37fcab8101e8b41e513dd2199af71a94ea537d556a318e07d4d1bd"
+  },
+  {
     "name": "de.danoeh.antennapod",
     "kind": "clean",
     "url": "https://f-droid.org/repo/de.danoeh.antennapod_3130095.apk",

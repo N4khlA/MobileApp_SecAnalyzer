@@ -1,0 +1,188 @@
+{
+  "_note": "Weaknesses from the README of AndroGoat v2.0.1 (github.com/satishpatnayak/AndroGoat), each checked in the APK's bytecode, manifest and resources on 2026-12-01. Not listed because they are protections to bypass, not weaknesses: root detection, emulator detection, certificate pinning (OkHttp3 and Network Security Config).",
+  "expected": {
+    "STO-001": "Insecure data storage: SharedPreferences 1 (username and password)",
+    "STO-004": "Insecure data storage: SQLite",
+    "STO-003": "Insecure data storage: SD card",
+    "LOG-001": "Insecure logging (username and password)",
+    "NET-018": "Input validation: XSS in a WebView",
+    "INP-001": "Input validation: SQL injection",
+    "NET-013": "Input validation: WebView loading a typed URL with file access",
+    "CFG-001": "Unprotected component: activity",
+    "PRI-004": "Insecure clipboard usage",
+    "SEC-006": "Hardcoding: AI service key (sk-...)",
+    "SEC-001": "Hardcoding: cloud service (AWS keys)",
+    "NET-001": "Network: cleartext HTTP",
+    "NET-017": "Network: HTTPS interception (user CAs trusted)",
+    "NET-003": "Misconfigured network_security_config.xml (cleartext permitted)",
+    "CFG-004": "Android debuggable",
+    "CFG-002": "Android allowBackup",
+    "CRY-002": "Broken cryptography (MD5 for the PIN)",
+    "ATH-003": "Biometric authentication not bound to a key"
+  },
+  "documented": [
+    {
+      "weakness": "Insecure data storage: SharedPreferences 1 (username and password)",
+      "rule": "STO-001",
+      "where": "InsecureStorageSharedPrefs.onCreate"
+    },
+    {
+      "weakness": "Insecure data storage: SharedPreferences 2",
+      "rule": null,
+      "why": "a game score kept in prefs: tampering, not a secret; no rule"
+    },
+    {
+      "weakness": "Insecure data storage: SQLite",
+      "rule": "STO-004",
+      "where": "openOrCreateDatabase"
+    },
+    {
+      "weakness": "Insecure data storage: temp files",
+      "rule": null,
+      "why": "File.createTempFile then setReadable(true, false): no rule for world-readable files made this way"
+    },
+    {
+      "weakness": "Insecure data storage: SD card",
+      "rule": "STO-003",
+      "where": "getExternal"
+    },
+    {
+      "weakness": "Keyboard cache",
+      "rule": null,
+      "why": "an input type that allows suggestions; no rule"
+    },
+    {
+      "weakness": "Insecure logging (username and password)",
+      "rule": "LOG-001",
+      "where": "InsecureLogging"
+    },
+    {
+      "weakness": "Input validation: XSS in a WebView",
+      "rule": "NET-018",
+      "where": "XSSActivity"
+    },
+    {
+      "weakness": "Input validation: SQL injection",
+      "rule": "INP-001",
+      "where": "SQLinjection"
+    },
+    {
+      "weakness": "Input validation: WebView loading a typed URL with file access",
+      "rule": "NET-013",
+      "where": "InputValidationsWebViewURL"
+    },
+    {
+      "weakness": "Input validation: QR code into a WebView",
+      "rule": "NET-018",
+      "where": "QRCodeXSS"
+    },
+    {
+      "weakness": "Unprotected component: activity",
+      "rule": "CFG-001",
+      "where": "AccessControl1ViewActivity"
+    },
+    {
+      "weakness": "Unprotected component: service",
+      "rule": "CFG-001",
+      "where": "DownloadInvoiceService"
+    },
+    {
+      "weakness": "Unprotected component: broadcast receiver",
+      "rule": "CFG-001",
+      "where": "ShowDataReceiver"
+    },
+    {
+      "weakness": "Unprotected component: content provider",
+      "rule": "CFG-001",
+      "where": "ContentProviderActivity"
+    },
+    {
+      "weakness": "Insecure clipboard usage",
+      "rule": "PRI-004",
+      "where": "Clipboard"
+    },
+    {
+      "weakness": "Hardcoding: shopping cart promo code",
+      "rule": null,
+      "why": "a promo code compared in code; no secret pattern"
+    },
+    {
+      "weakness": "Hardcoding: AI service key (sk-...)",
+      "rule": "SEC-006",
+      "where": "sk-"
+    },
+    {
+      "weakness": "Hardcoding: cloud service (AWS keys)",
+      "rule": "SEC-001",
+      "where": "AKIA"
+    },
+    {
+      "weakness": "Network: cleartext HTTP",
+      "rule": "NET-001",
+      "where": "http://"
+    },
+    {
+      "weakness": "Network: HTTPS interception (user CAs trusted)",
+      "rule": "NET-017",
+      "where": "network_security_config"
+    },
+    {
+      "weakness": "Misconfigured network_security_config.xml (cleartext permitted)",
+      "rule": "NET-003",
+      "where": "network_security_config"
+    },
+    {
+      "weakness": "Android debuggable",
+      "rule": "CFG-004",
+      "where": ""
+    },
+    {
+      "weakness": "Android allowBackup",
+      "rule": "CFG-002",
+      "where": ""
+    },
+    {
+      "weakness": "Custom URL scheme (androgoat://vulnapp)",
+      "rule": "CFG-001",
+      "where": "AccessControl1ViewActivity"
+    },
+    {
+      "weakness": "Broken cryptography (MD5 for the PIN)",
+      "rule": "CRY-002",
+      "where": ""
+    },
+    {
+      "weakness": "Biometric authentication not bound to a key",
+      "rule": "ATH-003",
+      "where": ""
+    }
+  ],
+  "labels": {
+    "e9d8fcdd138e": "tp",
+    "89bda0a3f3b0": "tp",
+    "5272d3c9d4fc": "tp",
+    "cac70bdfe58e": "tp",
+    "0ba2a696145d": "tp",
+    "086b51553ff6": "tp",
+    "7244a2ffaef8": "tp",
+    "68e2208e8f70": "tp",
+    "538f4d694ac3": "tp",
+    "b1e62e982bee": "tp",
+    "12efb36e2fc0": "tp",
+    "612de3194b53": "tp",
+    "2b1280c6b6a8": "tp",
+    "49f695f55a2e": "tp",
+    "220d8875f21a": "tp",
+    "9ddf61268b39": "tp",
+    "9c3eed86cbeb": "tp",
+    "af65f7eed2d7": "tp",
+    "7d66d51de44b": "tp",
+    "9eed710a642c": "tp",
+    "149a18da75ad": "tp",
+    "81bf46cb1cbd": "tp",
+    "02d207c0ed4d": "tp",
+    "f5dacdff6012": "tp",
+    "08e7c3899ee3": "tp",
+    "cb9c862f943d": "tp"
+  }
+}

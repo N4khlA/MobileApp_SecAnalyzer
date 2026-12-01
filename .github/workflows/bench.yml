@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # ~475 MB of apps; the key changes only when the corpus does
+      # ~495 MB of apps; the key changes only when the corpus does
       - uses: actions/cache@v4
         with:
           path: bench/apps

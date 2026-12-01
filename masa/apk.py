@@ -362,6 +362,11 @@ def _manifest_from_axml(root):
                 info.app[key] = v
         info.uses_cleartext = app.get("usesCleartextTraffic")
         info.network_config = app.get("networkSecurityConfig")
+        if info.network_config is None and any(
+                a.name == "networkSecurityConfig" for a in app.attrs):
+            # compiled apps point at it by resource id (@xml/...), which
+            # needs resources.arsc to name: find it by content instead
+            info.network_config = NSC_BY_ID
         info.components = _parse_components(app)
     return info
 
@@ -725,11 +730,14 @@ def _manifest_checks(result, findings, files):
                                 evidence_type="manifest"))
     if m.network_config:
         ref = m.network_config.split("/")[-1]
-        for name, data in files.items():
-            if name.endswith(ref + ".xml") or name.endswith("/" + ref + ".xml"):
-                _network_config_checks(scanner.decode_text(data), name,
-                                       findings)
-                break
+        xml = [(n, _xml_text(d)) for n, d in files.items()
+               if n.endswith(".xml") and "/xml/" in "/" + n]
+        named = [x for x in xml if x[0].endswith("/" + ref + ".xml")
+                 or x[0] == ref + ".xml"]
+        for name, txt in named or [x for x in xml
+                                   if "<network-security-config" in x[1]][:1]:
+            _network_config_checks(txt, name, findings)
+            break
 
     target = m.target_sdk
     if target is not None:
@@ -803,6 +811,19 @@ def _component_checks(result, findings):
             level = m.custom_permissions.get(guard)
             if level in WEAK_LEVELS:
                 add("CFG-007", comp, permission=guard, level=level)
+
+
+NSC_BY_ID = "@resource"
+
+
+def _xml_text(data):
+    """An XML resource as text, decoding compiled (binary) XML."""
+    if axml.looks_like_axml(data):
+        try:
+            return axml.parse(data).to_xml()
+        except (ValueError, IndexError, struct.error):
+            return ""
+    return scanner.decode_text(data)
 
 
 def _network_config_checks(txt, name, findings):

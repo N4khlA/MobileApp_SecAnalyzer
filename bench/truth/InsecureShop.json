@@ -1,0 +1,146 @@
+{
+  "_note": "Weaknesses from the README of InsecureShop v1.0 (github.com/optiv/InsecureShop), each checked in the APK on 2026-12-01. The hardcoded credentials are shopuser / !ns3csh0p in Util.getUserCreds; the Cognito pool id sits in resources.arsc.",
+  "expected": {
+    "SEC-009": "Hardcoded credentials",
+    "INP-004": "Insufficient URL validation: deeplink to a WebView",
+    "SCP-003": "Code execution via third-party package contexts",
+    "IPC-001": "Access to protected components (intent redirection)",
+    "INP-002": "Theft of arbitrary files via ChooserActivity",
+    "IPC-006": "Insecure broadcast receiver registered by an exported activity",
+    "CFG-006": "Insecure content provider",
+    "NET-004": "Lack of SSL certificate validation (onReceivedSslError proceeds)",
+    "NET-013": "Insecure WebView properties (universal file access)",
+    "STO-001": "Insecure data storage (credentials in prefs)",
+    "LOG-001": "Insecure logging (credentials)"
+  },
+  "documented": [
+    {
+      "weakness": "Hardcoded credentials",
+      "rule": "SEC-009",
+      "where": ""
+    },
+    {
+      "weakness": "Insufficient URL validation: deeplink to a WebView",
+      "rule": "INP-004",
+      "where": "WebViewActivity"
+    },
+    {
+      "weakness": "Weak host validation check",
+      "rule": "INP-004",
+      "where": "WebViewActivity"
+    },
+    {
+      "weakness": "Code execution via third-party package contexts",
+      "rule": "SCP-003",
+      "where": "createPackageContext"
+    },
+    {
+      "weakness": "Access to protected components (intent redirection)",
+      "rule": "IPC-001",
+      "where": "WebView2Activity"
+    },
+    {
+      "weakness": "Unprotected data URIs passed to loadUrl",
+      "rule": "INP-004",
+      "where": "WebView2Activity"
+    },
+    {
+      "weakness": "Theft of arbitrary files via ChooserActivity",
+      "rule": "INP-002",
+      "where": "ChooserActivity"
+    },
+    {
+      "weakness": "Components with known vulnerabilities",
+      "rule": null,
+      "why": "a known-vulnerable library: needs dependency (SCA) matching, not in masa yet"
+    },
+    {
+      "weakness": "Insecure broadcast receiver registered by an exported activity",
+      "rule": "IPC-006",
+      "where": "AboutUs"
+    },
+    {
+      "weakness": "AWS Cognito misconfiguration",
+      "rule": null,
+      "why": "a Cognito identity pool id; no rule"
+    },
+    {
+      "weakness": "FileProvider shares the root path",
+      "rule": null,
+      "why": "no rule for FileProvider path declarations yet"
+    },
+    {
+      "weakness": "Implicit intent broadcast with credentials",
+      "rule": null,
+      "why": "an implicit broadcast carrying credentials; no rule"
+    },
+    {
+      "weakness": "Implicit intent intercepted to load a URL",
+      "rule": null,
+      "why": "an implicit Intent whose reply is loaded; no rule"
+    },
+    {
+      "weakness": "Insecure setResult in an exported activity",
+      "rule": null,
+      "why": "setResult returning an attacker's Intent; no rule"
+    },
+    {
+      "weakness": "Insecure content provider",
+      "rule": "CFG-006",
+      "where": "InsecureShopProvider"
+    },
+    {
+      "weakness": "Lack of SSL certificate validation (onReceivedSslError proceeds)",
+      "rule": "NET-004",
+      "where": ""
+    },
+    {
+      "weakness": "Insecure WebView properties (universal file access)",
+      "rule": "NET-013",
+      "where": ""
+    },
+    {
+      "weakness": "Insecure data storage (credentials in prefs)",
+      "rule": "STO-001",
+      "where": "Prefs"
+    },
+    {
+      "weakness": "Insecure logging (credentials)",
+      "rule": "LOG-001",
+      "where": "LoginActivity"
+    }
+  ],
+  "labels": {
+    "21b2d114b005": "tp",
+    "ed27a2fa4f7e": "tp",
+    "b733cc033977": "tp",
+    "c092813ce83d": "tp",
+    "70966be99000": "tp",
+    "61df48167c54": "tp",
+    "4ce838e0d83f": "tp",
+    "a6c305ac841d": "tp",
+    "a9ed13de4034": "tp",
+    "b0ebd733c696": "fp",
+    "d207d1d107d2": "tp",
+    "611c60d865b0": "tp",
+    "6c547ac95a3d": "tp",
+    "2fd056cbf082": "tp",
+    "a53f9ae97d5c": "tp",
+    "9ddf61268b39": "tp",
+    "9c3eed86cbeb": "tp",
+    "eebfd7e6cbd8": "tp",
+    "0b2dec5454cd": "tp",
+    "5d40d2aea9e9": "tp",
+    "54bc7ad24e66": "tp",
+    "57c10365c2ee": "tp",
+    "b0a5d29258fd": "tp",
+    "3047c885d388": "tp",
+    "7b59cdaeb28d": "tp",
+    "c0dd05ac0449": "tp",
+    "be2b7012b44c": "tp",
+    "bdeaca08ffaf": "tp",
+    "08e7c3899ee3": "tp",
+    "cb9c862f943d": "tp",
+    "639e4c2816fb": "tp"
+  }
+}

@@ -7,12 +7,14 @@ decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
 and ships as a GitHub Action. On a labelled benchmark of 34 real apps its
-findings are 87% precise, with 100% recall of the 14 known weaknesses,
-including two React Native apps with no labelled false positive left.
+findings are 88% precise. Recall is measured on the published weakness
+lists of four training apps: 59% (30/51) of the weaknesses masa has a rule
+for, plus 19 no rule covers.
 
 What holds it back: apps built with Flutter or Xamarin go almost
-unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and the recall
-number rests on two deliberately vulnerable apps.
+unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and on the
+training apps' published weaknesses masa finds 59% of those it has a rule
+for (see "Recall gaps" below).
 
 The direction is to become **the lightweight, CI-native MobSF alternative**: one
 `pip install`, no server, honest about what it did not scan, with numbers
@@ -103,6 +105,32 @@ The goal of v2.0 is to understand code, not just strings.
       dynamically registered receivers (IPC-006 flags those instead).*
 - [x] Stay zero-dependency: everything above runs on the standard library,
       so no `masa[deep]` extra was needed.
+
+## Next: recall gaps found by the training apps
+
+Each item below is a published weakness of AndroGoat, OVAA, Damn Vulnerable
+Bank or InsecureShop that masa has a rule for but misses (21 of 51). Fixing
+them moves the documented-weakness recall in `bench/BENCHMARK.md`.
+
+- [ ] **Resource strings**: `res/values/strings.xml` is compiled into
+      `resources.arsc`, which masa skips, so no string resource of a compiled
+      app is scanned (OVAA's dev credentials, InsecureShop's Cognito pool).
+- [ ] **Bytecode checks for calls the patterns can't see in dex**:
+      `setAllowFileAccess`/`...FromFileURLs`/`setAllowUniversalAccessFromFileURLs(true)`
+      (NET-012/013), `onReceivedSslError` calling `proceed()` (NET-004),
+      `MessageDigest.getInstance("MD5")` (CRY-002), `setPrimaryClip` (PRI-004),
+      `BiometricPrompt.authenticate` without a `CryptoObject` (ATH-003),
+      `registerReceiver` without export flags (IPC-006), `createPackageContext`
+      plus `loadClass` (SCP-003), an XOR loop with a constant key (CRY-009).
+- [ ] **Taint from more sources**: UI input (`EditText.getText`) into
+      `rawQuery` (INP-001) and `Log` (LOG-001), JSON token fields into `Log`,
+      and the deep-link paths OVAA and Damn Vulnerable Bank use into
+      `loadUrl` (INP-004).
+- [ ] **Secrets as bare strings**: provider-prefixed keys (`sk-...`) and
+      credentials put into collections (SEC-006, SEC-009).
+- [ ] **New rules** for weaknesses no rule covers yet: FileProvider
+      `root-path`, implicit broadcasts carrying extras, `setResult` with an
+      incoming Intent, world-readable temp files.
 
 ## v2.x: cross-platform frameworks (pick by demand)
 

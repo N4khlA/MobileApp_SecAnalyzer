@@ -64,7 +64,8 @@ class TestAxml(unittest.TestCase):
         self.assertIn("android.intent.action.MAIN", main["actions"])
         self.assertTrue(info.app.get("debuggable"))
         self.assertTrue(info.app.get("usesCleartextTraffic"))
-        self.assertEqual(info.network_config, "@xml/network_security_config")
+        # a resource id, as aapt writes it: masa finds the file by content
+        self.assertEqual(info.network_config, "@resource")
 
     def test_plain_xml_manifest(self):
         data = b"""<?xml version="1.0"?>

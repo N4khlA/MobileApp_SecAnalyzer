@@ -7,8 +7,15 @@
 corpus.json lists the apps (url + sha256; an empty sha256 is filled in on the
 first download). truth/<name>.json holds, per app:
 
-    "expected": {"RULE-ID": "why the app has this weakness"}
-    "labels":   {"<finding fingerprint>": "tp" | "fp"}
+    "expected":   {"RULE-ID": "why the app has this weakness"}
+    "labels":     {"<finding fingerprint>": "tp" | "fp"}
+    "documented": [{"weakness": "...", "rule": "RULE-ID", "where": "text"},
+                   {"weakness": "...", "rule": null, "why": "..."}]
+
+"documented" lists, for a training app, every weakness its authors publish.
+One is found when a finding of its rule mentions `where` (file, snippet or
+component), so a rule firing elsewhere in the app does not count. Entries
+with no rule are out of masa's reach and reported as such, not dropped.
 
 Recall is per (app, expected rule): a hit if the rule fires anywhere in that
 app. Precision is per finding: a finding of an expected rule counts as tp
@@ -99,13 +106,15 @@ def scan(path):
         "complete": result.coverage.to_dict()["complete"],
         "findings": [{"rule": f.rule.id, "severity": f.severity,
                       "file": f.file, "snippet": f.snippet[:200],
+                      "where": " ".join(str(v) for k, v in f.extra.items()
+                                        if k != "context")[:200],
                       "fingerprint": f.fingerprint()}
                      for f in result.findings],
     }
 
 
 def load_truth(path):
-    truth = {"expected": {}, "labels": {}}
+    truth = {"expected": {}, "labels": {}, "documented": []}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
             truth.update(json.load(fh))
@@ -115,7 +124,32 @@ def load_truth(path):
     for fp, label in truth["labels"].items():
         if label not in ("tp", "fp"):
             raise ValueError("%s: label for %s must be tp or fp" % (path, fp))
+    for item in truth["documented"]:
+        rule = item.get("rule")
+        if not item.get("weakness") or (rule is not None and rule not in BY_ID) \
+                or (rule is None and not item.get("why")):
+            raise ValueError("%s: bad documented entry %r" % (path, item))
     return truth
+
+
+def documented(results, truths):
+    """Per app: documented weaknesses found, missed, and out of reach."""
+    out = {}
+    for name, res in results.items():
+        items = truths[name]["documented"]
+        if not items:
+            continue
+        row = out[name] = {"found": [], "missed": [], "out": []}
+        for item in items:
+            if item.get("rule") is None:
+                row["out"].append(item)
+                continue
+            where = item.get("where", "").lower()
+            hit = any(f["rule"] == item["rule"] and where in (
+                "%s %s %s" % (f["file"], f["snippet"], f.get("where", ""))
+            ).lower() for f in res["findings"])
+            row["found" if hit else "missed"].append(item)
+    return out
 
 
 def score(results, truths):
@@ -146,7 +180,13 @@ def ratio(a, b):
 def regressions(old, new):
     """Rules whose recall or precision dropped since the committed metrics."""
     out = []
+    for app, was in old.get("_documented", {}).items():
+        now = new.get("_documented", {}).get(app, 0)
+        if now < was:
+            out.append("%s documented weaknesses found %d -> %d" % (app, was, now))
     for rule, before in old.items():
+        if rule.startswith("_"):
+            continue
         after = new.get(rule, {"hit": 0, "miss": before["hit"] + before["miss"],
                                "tp": 0, "fp": 0})
         for what, a, b in (("recall", "hit", "miss"), ("precision", "tp", "fp")):
@@ -165,9 +205,13 @@ def _pct(a, b):
     return "-" if r is None else "%d%% (%d/%d)" % (round(r * 100), a, a + b)
 
 
-def markdown(corpus, results, rules):
+def markdown(corpus, results, rules, docs=None):
+    docs = docs or {}
     tot = {k: sum(r[k] for r in rules.values())
            for k in ("hit", "miss", "tp", "fp", "unlabelled")}
+    found = sum(len(d["found"]) for d in docs.values())
+    missed = sum(len(d["missed"]) for d in docs.values())
+    reach = sum(len(d["out"]) for d in docs.values())
     out = [
         "# masa benchmark", "",
         "masa %s, scanned without a decompiler (dex and binary strings, "
@@ -177,8 +221,11 @@ def markdown(corpus, results, rules):
         "| Recall (expected weaknesses found) | %s |" % _pct(tot["hit"],
                                                             tot["miss"]),
         "| Precision (labelled findings) | %s |" % _pct(tot["tp"], tot["fp"]),
-        "| Findings not labelled yet | %d |" % tot["unlabelled"], "",
-        "## Apps", "",
+        "| Findings not labelled yet | %d |" % tot["unlabelled"],
+        ] + ([
+        "| Documented weaknesses found (training apps) | %s, and %d more no "
+        "rule covers |" % (_pct(found, missed), reach)] if docs else []) + [
+        "", "## Apps", "",
         "| App | Kind | Findings | Coverage | Seconds |",
         "|---|---|---:|---|---:|",
     ]
@@ -188,6 +235,21 @@ def markdown(corpus, results, rules):
             app["name"], app["kind"], len(res["findings"]),
             "complete" if res["complete"] else "**incomplete**",
             res["seconds"]))
+    if docs:
+        out += ["", "## Documented weaknesses", "",
+                "Each training app's published weaknesses, scored one by one "
+                "(a finding of the rule at that place). Out of reach: no masa "
+                "rule covers it.", "",
+                "| App | Found | Missed | Out of reach |", "|---|---:|---:|---:|"]
+        for name, d in docs.items():
+            out.append("| %s | %d | %d | %d |" % (
+                name, len(d["found"]), len(d["missed"]), len(d["out"])))
+        for name, d in docs.items():
+            out += ["", "### %s" % name, ""]
+            out += ["- missed: %s (%s)" % (i["weakness"], i["rule"])
+                    for i in d["missed"]]
+            out += ["- out of reach: %s: %s" % (i["weakness"], i["why"])
+                    for i in d["out"]]
     out += ["", "## Rules", "",
             "| Rule | Title | Recall | Precision | Unlabelled |",
             "|---|---|---|---|---:|"]
@@ -226,18 +288,21 @@ def main(argv=None):
                   encoding="utf-8") as fh:
             json.dump(res, fh, indent=2)
     rules = score(results, truths)
+    docs = documented(results, truths)
+    metrics = dict(rules, _documented={n: len(d["found"])
+                                       for n, d in docs.items()})
 
     metrics_path = os.path.join(HERE, "metrics.json")
     failed = []
     if args.check and os.path.exists(metrics_path):
         with open(metrics_path, encoding="utf-8") as fh:
-            failed = regressions(json.load(fh), rules)
+            failed = regressions(json.load(fh), metrics)
     else:
         with open(metrics_path, "w", encoding="utf-8") as fh:
-            json.dump(rules, fh, indent=2, sort_keys=True)
+            json.dump(metrics, fh, indent=2, sort_keys=True)
             fh.write("\n")
     with open(os.path.join(HERE, "BENCHMARK.md"), "w", encoding="utf-8") as fh:
-        fh.write(markdown(corpus, results, rules))
+        fh.write(markdown(corpus, results, rules, docs))
     print("wrote bench/BENCHMARK.md")
     for line in failed:
         print("regression: %s" % line, file=sys.stderr)

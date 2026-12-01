@@ -1,0 +1,130 @@
+{
+  "_note": "Weaknesses from the README of OVAA 1.0.0 (github.com/oversecured/ovaa), app-release-unsigned.apk, each checked in the APK on 2026-12-01. Item 13 is split in two (log access through the service; credentials in Log.d).",
+  "expected": {
+    "INP-004": "Weak host validation of the webview deeplink",
+    "NET-013": "Arbitrary URL in a WebView with file access from file URLs",
+    "IPC-001": "Intent redirection via redirect_intent",
+    "INP-002": "Path traversal in TheftOverwriteProvider (getLastPathSegment)",
+    "LOG-001": "Credentials in Log.d in LoginActivity",
+    "CRY-008": "Hardcoded AES key in WeakCrypto",
+    "SCP-003": "Code execution via createPackageContext of other apps",
+    "CFG-005": "Credentials to a dev endpoint in strings.xml (test_url)"
+  },
+  "documented": [
+    {
+      "weakness": "Arbitrary login_url via deeplink leaks credentials",
+      "rule": null,
+      "why": "an Intent value that becomes the login request URL; masa's taint has no network-request sink"
+    },
+    {
+      "weakness": "Access to a non-exported provider via grant_uri_permissions and setResult",
+      "rule": null,
+      "why": "setResult returning an attacker's Intent with URI grant flags; no rule"
+    },
+    {
+      "weakness": "Weak host validation of the webview deeplink",
+      "rule": "INP-004",
+      "where": "WebViewActivity"
+    },
+    {
+      "weakness": "Arbitrary URL in a WebView with file access from file URLs",
+      "rule": "NET-013",
+      "where": "WebViewActivity"
+    },
+    {
+      "weakness": "Intent redirection via redirect_intent",
+      "rule": "IPC-001",
+      "where": "LoginActivity"
+    },
+    {
+      "weakness": "File theft by intercepting ACTION_PICK",
+      "rule": null,
+      "why": "a returned file URI copied without checks; no rule"
+    },
+    {
+      "weakness": "Insecure broadcast with credentials",
+      "rule": null,
+      "why": "an implicit broadcast carrying credentials; no rule"
+    },
+    {
+      "weakness": "Insecure activity launch with a token",
+      "rule": null,
+      "why": "an implicit activity Intent carrying a token; no rule"
+    },
+    {
+      "weakness": "File deletion via DeleteFilesSerializable",
+      "rule": null,
+      "why": "a deserialization gadget; no rule"
+    },
+    {
+      "weakness": "Memory corruption via MemoryCorruptionParcelable",
+      "rule": null,
+      "why": "a native memory bug reached through a Parcelable; no rule"
+    },
+    {
+      "weakness": "Memory corruption via MemoryCorruptionSerializable",
+      "rule": null,
+      "why": "a native memory bug reached through a Serializable; no rule"
+    },
+    {
+      "weakness": "Path traversal in TheftOverwriteProvider (getLastPathSegment)",
+      "rule": "INP-002",
+      "where": "TheftOverwriteProvider"
+    },
+    {
+      "weakness": "Access to app logs via InsecureLoggerService",
+      "rule": "INP-002",
+      "where": "InsecureLoggerService"
+    },
+    {
+      "weakness": "Credentials in Log.d in LoginActivity",
+      "rule": "LOG-001",
+      "where": "LoginActivity"
+    },
+    {
+      "weakness": "Hardcoded AES key in WeakCrypto",
+      "rule": "CRY-008",
+      "where": "WeakCrypto"
+    },
+    {
+      "weakness": "Code execution via createPackageContext of other apps",
+      "rule": "SCP-003",
+      "where": "createPackageContext"
+    },
+    {
+      "weakness": "FileProvider shares the root path",
+      "rule": null,
+      "why": "no rule for FileProvider path declarations yet"
+    },
+    {
+      "weakness": "Credentials to a dev endpoint in strings.xml (test_url)",
+      "rule": "CFG-005",
+      "where": "dev.victim.com"
+    },
+    {
+      "weakness": "Code execution via a DEX from a world-writable directory",
+      "rule": "SCP-003",
+      "where": "DexClassLoader"
+    }
+  ],
+  "labels": {
+    "e221a7150517": "tp",
+    "4aa619efff68": "tp",
+    "345e51bb1b7a": "tp",
+    "a876f12d1c48": "tp",
+    "524f6f161e7f": "tp",
+    "3dd60d9de823": "tp",
+    "fa8f73ac3f51": "tp",
+    "6c547ac95a3d": "tp",
+    "2fd056cbf082": "tp",
+    "9c3eed86cbeb": "tp",
+    "53c2e15f447a": "tp",
+    "2357e357b523": "tp",
+    "bcccc167ee8b": "tp",
+    "89e496ffab05": "tp",
+    "236f156916c8": "tp",
+    "08e7c3899ee3": "tp",
+    "cb9c862f943d": "tp",
+    "252e44a315e4": "tp"
+  }
+}

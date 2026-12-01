@@ -91,6 +91,33 @@ Unlabelled: STO-003 in both (external storage use not visible), NAT-009 on
 `libc++_shared.so`, `http://www.android.com/` (source unknown) and Standard
 Notes' crypto-js `random(8)` (secure or not depending on the version).
 
+Training apps (2026-12-01): AndroGoat 2.0.1, OVAA 1.0.0, Damn Vulnerable
+Bank 1.1.0 and InsecureShop 1.0, the APKs their authors publish. Their recall
+is scored per published weakness (`documented` in each truth file), not per
+rule:
+
+1. Every weakness in the app's README list was mapped to a masa rule using
+   only the README and the rule catalogue, before looking at masa's output.
+   A weakness gets a rule when that rule's claim covers it (a WebView setting
+   that allows file-URL access belongs to NET-013 even though NET-013 only
+   checks `setAllowUniversalAccessFromFileURLs` today); otherwise it gets no
+   rule and the reason.
+2. Each weakness was confirmed in that APK independently of masa's rules, from
+   a dump of each method's calls and strings, the decoded manifest and XML
+   resources, and `resources.arsc`.
+3. `where` names the class, string or file a finding must mention. A rule
+   firing somewhere else in the app does not count: AndroGoat's LOG-001 on
+   `CloudServicesActivity` does not find the logging exercise in
+   `InsecureLoggingActivity`.
+
+Protections the apps ask you to bypass (root, emulator and debugger
+detection, certificate pinning, obfuscation) are not weaknesses and are left
+out. One README item, OVAA's log access, was split in two (the exported
+service; credentials in `Log.d`). Findings follow the criteria above; the
+only fp is InsecureShop's stackoverflow link in an error message. Unlabelled:
+PRI-005, NAT-009 on the apps' small native helpers, and Damn Vulnerable
+Bank's STO-003.
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

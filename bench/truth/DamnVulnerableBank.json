@@ -1,0 +1,49 @@
+{
+  "_note": "Weaknesses from the checked items of the README list of Damn Vulnerable Bank v1.1.0 (github.com/rewanthtammana/Damn-Vulnerable-Bank), each checked in the APK on 2026-12-01. Not listed because they are protections, not weaknesses: root and emulator detection, anti-debugging, obfuscation, encrypted requests. The hardcoded secret is the XOR key 'amazing' in c.b.a.e.",
+  "expected": {
+    "CRY-009": "Hardcoded sensitive information (XOR key 'amazing')",
+    "LOG-001": "Logcat leakage (access token logged at login)",
+    "CFG-001": "Exported activities",
+    "INP-004": "WebView loading a URL from the incoming intent"
+  },
+  "documented": [
+    {
+      "weakness": "Hardcoded sensitive information (XOR key 'amazing')",
+      "rule": "CRY-009",
+      "where": ""
+    },
+    {
+      "weakness": "Logcat leakage (access token logged at login)",
+      "rule": "LOG-001",
+      "where": "BankLogin"
+    },
+    {
+      "weakness": "Exported activities",
+      "rule": "CFG-001",
+      "where": "SendMoney"
+    },
+    {
+      "weakness": "WebView loading a URL from the incoming intent",
+      "rule": "INP-004",
+      "where": "CurrencyRates"
+    },
+    {
+      "weakness": "Deep links (exported VIEW activity)",
+      "rule": "CFG-001",
+      "where": "CurrencyRates"
+    }
+  ],
+  "labels": {
+    "6b8eb419597d": "tp",
+    "2963cae9e991": "tp",
+    "9c3eed86cbeb": "tp",
+    "eebfd7e6cbd8": "tp",
+    "af65f7eed2d7": "tp",
+    "7d66d51de44b": "tp",
+    "0b2dec5454cd": "tp",
+    "d68853e5ed6a": "tp",
+    "340bb175fe2b": "tp",
+    "7b71eaa00b07": "tp",
+    "c42f43bf39b4": "tp"
+  }
+}
