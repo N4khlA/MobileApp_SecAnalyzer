@@ -45,7 +45,7 @@
     "fp": 0,
     "hit": 3,
     "miss": 0,
-    "tp": 245,
+    "tp": 246,
     "unlabelled": 0
   },
   "CFG-002": {
@@ -59,7 +59,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 2,
+    "tp": 3,
     "unlabelled": 0
   },
   "CFG-004": {
@@ -73,7 +73,7 @@
     "fp": 4,
     "hit": 1,
     "miss": 0,
-    "tp": 5,
+    "tp": 6,
     "unlabelled": 0
   },
   "CFG-006": {
@@ -97,11 +97,25 @@
     "tp": 6,
     "unlabelled": 0
   },
+  "CFG-011": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 2,
+    "unlabelled": 0
+  },
+  "CFG-012": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 1,
+    "unlabelled": 0
+  },
   "CRY-001": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 32,
+    "tp": 39,
     "unlabelled": 0
   },
   "CRY-002": {
@@ -122,21 +136,21 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 26,
+    "tp": 30,
     "unlabelled": 0
   },
   "CRY-005": {
     "fp": 4,
     "hit": 1,
     "miss": 0,
-    "tp": 18,
+    "tp": 21,
     "unlabelled": 0
   },
   "CRY-006": {
-    "fp": 0,
+    "fp": 1,
     "hit": 1,
     "miss": 0,
-    "tp": 16,
+    "tp": 18,
     "unlabelled": 0
   },
   "CRY-008": {
@@ -161,10 +175,10 @@
     "unlabelled": 2
   },
   "CRY-011": {
-    "fp": 8,
+    "fp": 9,
     "hit": 0,
     "miss": 0,
-    "tp": 23,
+    "tp": 28,
     "unlabelled": 0
   },
   "INP-001": {
@@ -238,52 +252,66 @@
     "unlabelled": 16
   },
   "NET-001": {
-    "fp": 74,
+    "fp": 83,
     "hit": 2,
     "miss": 0,
-    "tp": 42,
-    "unlabelled": 2
+    "tp": 44,
+    "unlabelled": 4
   },
   "NET-002": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 9,
+    "tp": 10,
     "unlabelled": 0
   },
   "NET-003": {
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 19,
+    "tp": 20,
     "unlabelled": 0
   },
   "NET-004": {
-    "fp": 0,
+    "fp": 1,
     "hit": 1,
     "miss": 0,
     "tp": 4,
     "unlabelled": 0
   },
-  "NET-010": {
-    "fp": 48,
+  "NET-007": {
+    "fp": 1,
     "hit": 0,
     "miss": 0,
-    "tp": 203,
+    "tp": 0,
+    "unlabelled": 0
+  },
+  "NET-010": {
+    "fp": 51,
+    "hit": 0,
+    "miss": 0,
+    "tp": 205,
     "unlabelled": 0
   },
   "NET-012": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 4,
+    "tp": 6,
     "unlabelled": 0
   },
   "NET-013": {
     "fp": 0,
     "hit": 3,
     "miss": 0,
-    "tp": 5,
+    "tp": 6,
+    "unlabelled": 0
+  },
+  "NET-014": {
+    "fp": 1,
+    "hit": 0,
+    "miss": 0,
+    "tp": 0,
     "unlabelled": 0
   },
   "NET-017": {
@@ -297,14 +325,14 @@
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 22,
+    "tp": 25,
     "unlabelled": 0
   },
   "PERM-001": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 80,
+    "tp": 82,
     "unlabelled": 0
   },
   "PERM-002": {
@@ -354,13 +382,13 @@
     "hit": 0,
     "miss": 0,
     "tp": 0,
-    "unlabelled": 32
+    "unlabelled": 33
   },
   "SCP-001": {
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 6,
+    "tp": 7,
     "unlabelled": 0
   },
   "SCP-002": {
@@ -374,7 +402,7 @@
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 5,
+    "tp": 6,
     "unlabelled": 0
   },
   "SCP-004": {
@@ -444,14 +472,14 @@
     "fp": 3,
     "hit": 2,
     "miss": 0,
-    "tp": 100,
+    "tp": 105,
     "unlabelled": 14
   },
   "STO-004": {
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 38,
+    "tp": 39,
     "unlabelled": 0
   },
   "_documented": {

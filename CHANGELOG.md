@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Cordova's compiled `config.xml` is found by content anywhere under
+  `res/`, since resource shrinking renames it (Acode ships it as
+  `res/ZW.xml`); before, CFG-011 and CFG-012 only looked at
+  `res/xml/config.xml`.
+
+### Changed
+
+- The benchmark has a Cordova app, Acode 1.13.5 (39 apps), and MobSF was
+  rerun on the 32 comparison apps (same results as in November) and on
+  Acode (`bench/COMPARISON.md`). `bench/mobsf.py` takes the report from the
+  scan response, since MobSF 4.6.9 answered "Report not Found" to
+  `report_json`.
+
 ## [2.3.0] - 2026-12-02
 
 Bundled libraries no longer earn an app OWASP credit, cross-platform apps

@@ -222,16 +222,17 @@ scan is not proof that an app is secure.
 
 ## Benchmark
 
-masa is measured on 38 real apps: eight deliberately vulnerable apps
+masa is measured on 39 real apps: nine deliberately vulnerable apps
 (InsecureBankv2, the four OWASP UnCrackable apps, AndroGoat, OVAA, Damn
-Vulnerable Bank, InsecureShop) and 29 F-Droid apps (two of them React
-Native: Jitsi Meet with a plain JS bundle, Standard Notes with Hermes),
+Vulnerable Bank, InsecureShop) and 30 F-Droid apps (among them two React
+Native apps, Jitsi Meet with a plain JS bundle and Standard Notes with
+Hermes, a Flutter app, Obtainium, and a Cordova app, Acode),
 scanned without a decompiler as in CI. Every finding is labelled against
 written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **89%** (1,214/1,365) |
+| Precision (findings that are true) | **89%** (1,272/1,437) |
 | Documented weaknesses found, one by one (four training apps) | **97%** (57/59) |
 | ... and documented weaknesses no masa rule covers | 11 more |
 | Recall per app and rule (all vulnerable apps) | 97% (60/62) |

@@ -298,14 +298,15 @@ class TestFallbackScans(_Fixture):
         shutil.copy(self.apk, path)
         with zipfile.ZipFile(path, "a") as zf:
             zf.writestr("assets/www/cordova.js", b"var cordova = {};")
-            # aapt compiles config.xml: no namespace on these attributes
-            zf.writestr("res/xml/config.xml", compile_xml(
+            # aapt compiles config.xml (no namespace on these attributes)
+            # and resource shrinking renames it, as in Acode (res/ZW.xml)
+            zf.writestr("res/ZW.xml", compile_xml(
                 '<widget><access origin="*"/>'
                 '<allow-navigation href="*"/></widget>'))
         result = _quiet(analyze_apk, path, use_decompiler=False)
         ids = {f.rule.id: f.file for f in result.findings}
-        self.assertEqual(ids.get("CFG-011"), "res/xml/config.xml")
-        self.assertEqual(ids.get("CFG-012"), "res/xml/config.xml")
+        self.assertEqual(ids.get("CFG-011"), "res/ZW.xml")
+        self.assertEqual(ids.get("CFG-012"), "res/ZW.xml")
         data = build_report(result)
         self.assertEqual([fw["name"] for fw in data["coverage"]["frameworks"]],
                          ["Cordova"])

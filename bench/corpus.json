@@ -226,5 +226,11 @@
     "kind": "clean",
     "url": "https://f-droid.org/repo/org.jitsi.meet_26000002.apk",
     "sha256": "72a89e53ca532b3ab44e9204644edeef282d7d66a366939ea55f062057c47df4"
+  },
+  {
+    "name": "com.foxdebug.acode",
+    "kind": "clean",
+    "url": "https://f-droid.org/repo/com.foxdebug.acode_1011.apk",
+    "sha256": "a9556f51e33f86c2c51846c98e3de3cca3d0e2e48221867dfe160df1a589c24b"
   }
 ]

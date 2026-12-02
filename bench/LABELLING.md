@@ -125,6 +125,21 @@ extras and no target, the caller's Intent passed to `setResult()`, a pool id,
 `setReadable(true, false)`. NET-003/NET-017 newly found in shrunk resources
 (`res/8G.xml`) are tp: each is the app's own config, checked by decoding it.
 
+Cordova app (2026-12-02): Acode 1.13.5, the F-Droid build of a Cordova code
+editor, same criteria (49 tp, 17 fp, 3 unlabelled), plus:
+
+| Rule | tp when | fp when |
+|---|---|---|
+| CFG-011, CFG-012 | the compiled `config.xml` (here `res/ZW.xml`, renamed by resource shrinking) has `<allow-navigation href="http(s)://*/*">` / `<access origin="*">` | — |
+| NET-001 | the in-app preview of the user's local server (`http://${host}:${port}`) | SVG namespaces (Inkscape, Creative Commons), JSON-schema ids, an attribution link in an SVG comment, CLDR doc links |
+| NET-004 | — | Cordova's `SystemWebViewClient.onReceivedSslError`: `proceed()` only when `ApplicationInfo.flags & FLAG_DEBUGGABLE` (checked in the bytecode), and the build is not debuggable |
+| CRY-006 | — | a minified JS variable named `iv` holding "Canceled" |
+| NET-007, NET-014 | — | doc comments in `cordova.js` |
+| SCP-003 | the exec plugin's `Executor.loadLibrary(path)`, which loads a native library from any path | — |
+
+Unlabelled: PRI-005, and two URL normalisations that prefix `http://` to a
+user-entered link (whether a fetch follows is not visible).
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

@@ -602,10 +602,12 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 hermes_blobs.append((name, data))
             elif low.endswith(".arsc"):
                 arsc_blobs.append((name, data))
-            elif low == "res/xml/config.xml" and axml.looks_like_axml(data):
-                # Cordova's config.xml, compiled: its <access> and
+            elif low.startswith("res/") and low.endswith(".xml") and \
+                    _cordova_config(data):
+                # Cordova's config.xml, compiled (and renamed by resource
+                # shrinking, res/ZW.xml): its <access> and
                 # <allow-navigation> rules are text rules
-                text_files.append((name, _xml_text(data)))
+                text_files.append((name, _cordova_config(data)))
             elif scanner.is_text_ext(low):
                 if len(data) > limit:
                     _skip_large(result, name, len(data))
@@ -907,6 +909,26 @@ def _resources_with(files, word):
     return [(n, d) for n, d in files.items()
             if n.startswith("res/") and n.endswith(".xml")
             and any(x in d for x in needles)]
+
+
+_CORDOVA_NEEDLES = [(w.encode(), w.encode("utf-16-le"))
+                    for w in ("widget", "origin")]
+
+
+def _cordova_config(data):
+    """Cordova's compiled config.xml as text (root <widget>), else None.
+    The byte test spares parsing every layout."""
+    if not axml.looks_like_axml(data) or not all(
+            a in data or b in data for a, b in _CORDOVA_NEEDLES):
+        return None
+    try:
+        doc = axml.parse(data)
+    except (ValueError, IndexError, struct.error):
+        return None
+    roots = [c for c in doc.children if getattr(c, "name", None)]
+    if not roots or roots[0].name != "widget":
+        return None
+    return doc.to_xml()
 
 
 def _xml_text(data):

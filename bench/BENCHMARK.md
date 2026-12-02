@@ -5,8 +5,8 @@ masa 2.3.0, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 97% (60/62) |
-| Precision (labelled findings) | 89% (1223/1371) |
-| Findings not labelled yet | 69 |
+| Precision (labelled findings) | 89% (1272/1437) |
+| Findings not labelled yet | 72 |
 | Documented weaknesses found (training apps) | 97% (57/59), and 11 more no rule covers |
 
 ## Apps
@@ -18,39 +18,40 @@ masa 2.3.0, scanned without a decompiler (dex and binary strings, resources, man
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| AndroGoat | vulnerable | 36 | complete | 6.6 |
-| OVAA | vulnerable | 32 | complete | 5.1 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
-| InsecureShop | vulnerable | 45 | complete | 4.0 |
-| de.danoeh.antennapod | clean | 44 | complete | 8.2 |
-| org.schabi.newpipe | clean | 64 | complete | 11.5 |
-| org.tasks | clean | 75 | complete | 19.2 |
-| eu.faircode.email | clean | 85 | complete | 32.8 |
-| com.fsck.k9 | clean | 43 | complete | 10.9 |
-| org.fossify.notes | clean | 20 | complete | 5.1 |
-| com.github.libretube | clean | 65 | complete | 6.0 |
+| AndroGoat | vulnerable | 36 | complete | 6.2 |
+| OVAA | vulnerable | 32 | complete | 5.0 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
+| InsecureShop | vulnerable | 45 | complete | 3.9 |
+| de.danoeh.antennapod | clean | 44 | complete | 7.9 |
+| org.schabi.newpipe | clean | 64 | complete | 11.4 |
+| org.tasks | clean | 75 | complete | 19.0 |
+| eu.faircode.email | clean | 85 | complete | 32.4 |
+| com.fsck.k9 | clean | 43 | complete | 10.6 |
+| org.fossify.notes | clean | 20 | complete | 5.0 |
+| com.github.libretube | clean | 65 | complete | 5.9 |
 | com.beemdevelopment.aegis | clean | 9 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.0 |
-| org.connectbot | clean | 21 | complete | 6.9 |
-| eu.siacs.conversations | clean | 61 | complete | 9.5 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 13.7 |
+| org.connectbot | clean | 21 | complete | 6.7 |
+| eu.siacs.conversations | clean | 61 | complete | 9.3 |
 | eu.faircode.netguard | clean | 19 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 45 | complete | 11.5 |
-| org.fdroid.fdroid | clean | 49 | complete | 13.6 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 7.8 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.3 |
-| com.amaze.filemanager | clean | 52 | complete | 9.6 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 29.0 |
+| at.bitfire.davdroid | clean | 45 | complete | 11.4 |
+| org.fdroid.fdroid | clean | 49 | complete | 13.4 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 7.7 |
+| me.zhanghai.android.files | clean | 31 | complete | 6.1 |
+| com.amaze.filemanager | clean | 52 | complete | 9.5 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 28.4 |
 | org.quantumbadger.redreader | clean | 32 | complete | 5.8 |
-| com.aurora.store | clean | 26 | complete | 7.0 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.9 |
+| com.aurora.store | clean | 26 | complete | 7.2 |
+| de.dennisguse.opentracks | clean | 43 | complete | 9.6 |
 | org.joinmastodon.android | clean | 18 | complete | 2.3 |
-| org.fossify.messages | clean | 26 | complete | 5.3 |
+| org.fossify.messages | clean | 26 | complete | 5.2 |
 | dev.imranr.obtainium.fdroid | clean | 72 | complete | 10.2 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.6 |
+| org.jellyfin.mobile | clean | 14 | complete | 6.3 |
 | com.github.gotify | clean | 16 | complete | 7.3 |
 | org.isoron.uhabits | clean | 22 | complete | 4.9 |
-| com.standardnotes | clean | 41 | complete | 57.7 |
-| org.jitsi.meet | clean | 35 | complete | 27.9 |
+| com.standardnotes | clean | 41 | complete | 54.9 |
+| org.jitsi.meet | clean | 35 | complete | 28.0 |
+| com.foxdebug.acode | clean | 69 | complete | 61.3 |
 
 ## Documented weaknesses
 
@@ -98,24 +99,26 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | BIN-004 | Mach-O Binary Not Encrypted | - | 100% (1/1) | 0 |
 | BIN-005 | APK Signed Only With v1 Scheme (Janus) | - | 100% (2/2) | 0 |
 | BIN-006 | APK Is Not Signed | - | 100% (1/1) | 0 |
-| CFG-001 | Exported Component Without Permission | 100% (3/3) | 100% (245/245) | 0 |
+| CFG-001 | Exported Component Without Permission | 100% (3/3) | 100% (246/246) | 0 |
 | CFG-002 | Backup Enabled (allowBackup=true) | 100% (2/2) | 100% (30/30) | 0 |
-| CFG-003 | Backup Enabled Without Backup Rules | - | 100% (2/2) | 0 |
+| CFG-003 | Backup Enabled Without Backup Rules | - | 100% (3/3) | 0 |
 | CFG-004 | Debuggable Application | 100% (2/2) | 100% (3/3) | 0 |
-| CFG-005 | Staging/Test Endpoint in Production Build | 100% (1/1) | 56% (5/9) | 0 |
+| CFG-005 | Staging/Test Endpoint in Production Build | 100% (1/1) | 60% (6/10) | 0 |
 | CFG-006 | Content Provider Partially Protected | 100% (1/1) | 100% (4/4) | 0 |
 | CFG-007 | Component Guarded by Weak Custom Permission | - | 100% (9/9) | 0 |
 | CFG-010 | FileProvider Shares the Root Path | 100% (2/2) | 100% (6/6) | 0 |
-| CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (32/32) | 0 |
+| CFG-011 | Hybrid App WebView Navigates to Any Origin | - | 100% (2/2) | 0 |
+| CFG-012 | Cordova Network Access Open to Any Origin | - | 100% (1/1) | 0 |
+| CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (39/39) | 0 |
 | CRY-002 | MD5 Hash Function | 100% (1/1) | 100% (16/16) | 0 |
 | CRY-003 | SHA-1 Hash Function | - | 100% (6/6) | 0 |
-| CRY-004 | RC4 Stream Cipher | - | 100% (26/26) | 0 |
-| CRY-005 | ECB Encryption Mode | 100% (1/1) | 82% (18/22) | 0 |
-| CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 100% (16/16) | 0 |
+| CRY-004 | RC4 Stream Cipher | - | 100% (30/30) | 0 |
+| CRY-005 | ECB Encryption Mode | 100% (1/1) | 84% (21/25) | 0 |
+| CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 95% (18/19) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (2/2) | 100% (3/3) | 0 |
 | CRY-009 | Custom XOR Cryptography | 100% (1/1) | 100% (1/1) | 0 |
 | CRY-010 | Seeded Random for Security Use | - | - | 2 |
-| CRY-011 | RSA Without OAEP Padding | - | 74% (23/31) | 0 |
+| CRY-011 | RSA Without OAEP Padding | - | 76% (28/37) | 0 |
 | INP-001 | SQL Injection in Database Query | 100% (1/1) | 100% (8/8) | 0 |
 | INP-002 | Path Traversal via File Construction | 100% (2/2) | 100% (10/10) | 0 |
 | INP-004 | WebView Loads a URL From an Incoming Intent | 67% (2/3) | 100% (4/4) | 0 |
@@ -126,26 +129,28 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | LOG-001 | Sensitive Data Written to Logs | 80% (4/5) | 100% (5/5) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 100% (10/10) | 16 |
-| NET-001 | Cleartext HTTP URL | 100% (2/2) | 36% (42/116) | 2 |
-| NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (9/9) | 0 |
-| NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (19/19) | 0 |
-| NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 100% (4/4) | 0 |
-| NET-010 | Hardcoded API Endpoint | - | 81% (203/251) | 0 |
-| NET-012 | WebView File Access Enabled | - | 100% (4/4) | 0 |
-| NET-013 | Universal File URL Access in WebView | 100% (3/3) | 100% (5/5) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (2/2) | 35% (44/127) | 4 |
+| NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
+| NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (20/20) | 0 |
+| NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 80% (4/5) | 0 |
+| NET-007 | WebView Loading Cleartext HTTP | - | 0% (0/1) | 0 |
+| NET-010 | Hardcoded API Endpoint | - | 80% (205/256) | 0 |
+| NET-012 | WebView File Access Enabled | - | 100% (6/6) | 0 |
+| NET-013 | Universal File URL Access in WebView | 100% (3/3) | 100% (6/6) | 0 |
+| NET-014 | WebView JavaScript Interface Exposed | - | 0% (0/1) | 0 |
 | NET-017 | User-Installed CAs Trusted (Android) | 100% (1/1) | 100% (16/16) | 0 |
-| NET-018 | WebView JavaScript Enabled | 100% (2/2) | 100% (22/22) | 0 |
-| PERM-001 | Dangerous Permission Declared | - | 100% (80/80) | 0 |
+| NET-018 | WebView JavaScript Enabled | 100% (2/2) | 100% (25/25) | 0 |
+| PERM-001 | Dangerous Permission Declared | - | 100% (82/82) | 0 |
 | PERM-002 | Dangerous Permission Declared But Unused | - | - | 2 |
 | PERM-003 | Dangerous Permission Combination | - | 85% (11/13) | 0 |
 | PERM-004 | High-Risk Privilege Escalation Permission | - | 100% (28/28) | 0 |
 | PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 89% (8/9) | 0 |
 | PRI-002 | Analytics/Tracking SDK Present | - | 100% (1/1) | 0 |
 | PRI-004 | Sensitive Data Copied to Clipboard | 100% (1/1) | 100% (4/4) | 0 |
-| PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | - | 32 |
-| SCP-001 | Outdated Target SDK Version | 100% (1/1) | 100% (6/6) | 0 |
+| PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | - | 33 |
+| SCP-001 | Outdated Target SDK Version | 100% (1/1) | 100% (7/7) | 0 |
 | SCP-002 | Legacy Apache HTTP Client | - | 100% (27/27) | 0 |
-| SCP-003 | Dynamic Code Loading | 100% (2/2) | 100% (5/5) | 0 |
+| SCP-003 | Dynamic Code Loading | 100% (2/2) | 100% (6/6) | 0 |
 | SCP-004 | Outdated Minimum OS Version | - | 100% (1/1) | 0 |
 | SEC-001 | Hardcoded AWS Access Key | 100% (1/1) | 100% (1/1) | 0 |
 | SEC-002 | Hardcoded Google API Key | - | 100% (2/2) | 0 |
@@ -155,5 +160,5 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | SEC-012 | Hardcoded AWS Cognito Identity Pool ID | 100% (1/1) | 100% (1/1) | 0 |
 | STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (3/3) | 96% (23/24) | 0 |
 | STO-002 | World-Readable/World-Writable File Mode | - | 100% (3/3) | 0 |
-| STO-003 | External Storage Used for App Data | 100% (2/2) | 97% (100/103) | 14 |
-| STO-004 | Plaintext SQLite Database | 100% (2/2) | 100% (38/38) | 0 |
+| STO-003 | External Storage Used for App Data | 100% (2/2) | 97% (105/108) | 14 |
+| STO-004 | Plaintext SQLite Database | 100% (2/2) | 100% (39/39) | 0 |
