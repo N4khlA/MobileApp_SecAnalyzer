@@ -5,7 +5,7 @@ masa 2.3.1, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 97% (60/62) |
-| Precision (labelled findings) | 89% (1272/1437) |
+| Precision (labelled findings) | 89% (1278/1443) |
 | Findings not labelled yet | 72 |
 | Documented weaknesses found (training apps) | 97% (57/59), and 11 more no rule covers |
 
@@ -13,45 +13,45 @@ masa 2.3.1, scanned without a decompiler (dex and binary strings, resources, man
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 93 | complete | 3.4 |
+| InsecureBankv2 | vulnerable | 93 | complete | 4.7 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
+| UnCrackable-Android-L2 | hardened | 3 | complete | 0.6 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.5 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| AndroGoat | vulnerable | 36 | complete | 6.2 |
-| OVAA | vulnerable | 32 | complete | 5.0 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
-| InsecureShop | vulnerable | 45 | complete | 3.9 |
-| de.danoeh.antennapod | clean | 44 | complete | 7.9 |
-| org.schabi.newpipe | clean | 64 | complete | 11.4 |
-| org.tasks | clean | 75 | complete | 19.0 |
-| eu.faircode.email | clean | 85 | complete | 32.4 |
-| com.fsck.k9 | clean | 43 | complete | 10.6 |
-| org.fossify.notes | clean | 20 | complete | 5.0 |
-| com.github.libretube | clean | 65 | complete | 5.9 |
-| com.beemdevelopment.aegis | clean | 9 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 13.7 |
-| org.connectbot | clean | 21 | complete | 6.7 |
-| eu.siacs.conversations | clean | 61 | complete | 9.3 |
-| eu.faircode.netguard | clean | 19 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 45 | complete | 11.4 |
-| org.fdroid.fdroid | clean | 49 | complete | 13.4 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 7.7 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.1 |
-| com.amaze.filemanager | clean | 52 | complete | 9.5 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 28.4 |
-| org.quantumbadger.redreader | clean | 32 | complete | 5.8 |
-| com.aurora.store | clean | 26 | complete | 7.2 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.6 |
-| org.joinmastodon.android | clean | 18 | complete | 2.3 |
-| org.fossify.messages | clean | 26 | complete | 5.2 |
-| dev.imranr.obtainium.fdroid | clean | 72 | complete | 10.2 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.3 |
-| com.github.gotify | clean | 16 | complete | 7.3 |
-| org.isoron.uhabits | clean | 22 | complete | 4.9 |
-| com.standardnotes | clean | 41 | complete | 54.9 |
-| org.jitsi.meet | clean | 35 | complete | 28.0 |
-| com.foxdebug.acode | clean | 69 | complete | 61.3 |
+| AndroGoat | vulnerable | 36 | complete | 7.3 |
+| OVAA | vulnerable | 32 | complete | 6.1 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 2.0 |
+| InsecureShop | vulnerable | 45 | complete | 4.5 |
+| de.danoeh.antennapod | clean | 44 | complete | 9.5 |
+| org.schabi.newpipe | clean | 64 | complete | 13.7 |
+| org.tasks | clean | 75 | complete | 22.3 |
+| eu.faircode.email | clean | 85 | complete | 38.7 |
+| com.fsck.k9 | clean | 43 | complete | 15.3 |
+| org.fossify.notes | clean | 20 | complete | 7.2 |
+| com.github.libretube | clean | 65 | complete | 6.3 |
+| com.beemdevelopment.aegis | clean | 9 | complete | 4.7 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 16.8 |
+| org.connectbot | clean | 21 | complete | 7.8 |
+| eu.siacs.conversations | clean | 61 | complete | 11.5 |
+| eu.faircode.netguard | clean | 19 | complete | 1.9 |
+| at.bitfire.davdroid | clean | 45 | complete | 13.4 |
+| org.fdroid.fdroid | clean | 49 | complete | 17.2 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 11.4 |
+| me.zhanghai.android.files | clean | 31 | complete | 7.3 |
+| com.amaze.filemanager | clean | 52 | complete | 14.2 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 33.8 |
+| org.quantumbadger.redreader | clean | 32 | complete | 9.1 |
+| com.aurora.store | clean | 26 | complete | 10.0 |
+| de.dennisguse.opentracks | clean | 43 | complete | 13.0 |
+| org.joinmastodon.android | clean | 18 | complete | 2.9 |
+| org.fossify.messages | clean | 26 | complete | 6.3 |
+| dev.imranr.obtainium.fdroid | clean | 72 | complete | 12.2 |
+| org.jellyfin.mobile | clean | 14 | complete | 7.5 |
+| com.github.gotify | clean | 16 | complete | 8.8 |
+| org.isoron.uhabits | clean | 22 | complete | 5.8 |
+| com.standardnotes | clean | 47 | complete | 78.8 |
+| org.jitsi.meet | clean | 35 | complete | 33.9 |
+| com.foxdebug.acode | clean | 69 | complete | 72.0 |
 
 ## Documented weaknesses
 
@@ -122,6 +122,8 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | INP-001 | SQL Injection in Database Query | 100% (1/1) | 100% (8/8) | 0 |
 | INP-002 | Path Traversal via File Construction | 100% (2/2) | 100% (10/10) | 0 |
 | INP-004 | WebView Loads a URL From an Incoming Intent | 67% (2/3) | 100% (4/4) | 0 |
+| INP-005 | Dynamic JavaScript Code Evaluation | - | 100% (4/4) | 0 |
+| INP-006 | postMessage to Another Frame With Any Origin | - | 100% (2/2) | 0 |
 | IPC-001 | Intent Redirection (Unvalidated Nested Intent) | 100% (2/2) | 100% (2/2) | 0 |
 | IPC-006 | Dynamic Receiver Without Export Flag | 100% (1/1) | 100% (15/15) | 0 |
 | IPC-007 | Implicit Broadcast Carries Data | 100% (2/2) | 100% (9/9) | 0 |

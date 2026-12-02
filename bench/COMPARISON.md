@@ -119,7 +119,12 @@ high/warning items.
   one false critical, NET-004 on Cordova's `onReceivedSslError`, is a
   `proceed()` that runs only in debuggable builds.
 - MobSF's JavaScript rules flag `eval`, `postMessage('*')` and `innerHTML`
-  sinks in the web app, which masa has no rules for.
+  sinks in the web app. masa had no JavaScript rules then; it now has
+  INP-005 (code built at run time) and INP-006 (`postMessage` to another
+  window with `"*"`), which find nothing in Acode's own code: its `eval` is
+  Cordova's bridge in `cordova.js`, a licensed vendor file masa reads as a
+  document, and its `postMessage('*')` calls post to its own window.
+  masa has no `innerHTML` rule.
 
 ## Where each tool is ahead
 

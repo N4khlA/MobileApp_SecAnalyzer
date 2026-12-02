@@ -140,6 +140,15 @@ editor, same criteria (49 tp, 17 fp, 3 unlabelled), plus:
 Unlabelled: PRI-005, and two URL normalisations that prefix `http://` to a
 user-entered link (whether a fetch follows is not visible).
 
+JavaScript rules (2026-12-02), INP-005 and INP-006, fire only in Standard
+Notes' bundled web app (6 findings, all tp). INP-005 is tp when the code
+really is built from data: i18n plural rules compiled with `new Function`,
+kendo's `new Function("return "+t)`, d3's row parser, a `setImmediate`
+polyfill that turns a string into a function. INP-006 is tp when a message
+goes to another window with `"*"`: the editor iframe (`this.window`) and the
+parent window. Constant code (`new Function("return this")`) and posting to
+the app's own window are excluded by the patterns, not labelled fp.
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

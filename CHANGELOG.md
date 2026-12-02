@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- **JavaScript rules for hybrid apps and React Native bundles.**
+  - INP-005: code built at run time, i.e. `eval()` of a non-literal,
+    `new Function()` with a non-literal body, or `setTimeout`/`setInterval`
+    with a string. `new Function("return this")`, the `globalThis` polyfill,
+    is constant and not reported.
+  - INP-006: `postMessage` to another window (parent, opener, an iframe)
+    with target origin `"*"`. Posting to the app's own window, the
+    `setImmediate` trick in libsodium and VS Code, is not reported.
+  - On the benchmark both fire only in Standard Notes' bundled web app (6
+    findings, all true). Assignments to `innerHTML` were left out: of 192
+    matches in the corpus, about half are fixed markup and the rest can't be
+    told apart from attacker data by a string scan.
+
 ## [2.3.1] - 2026-12-02
 
 Cordova apps whose resources were shrunk get their config checked.
