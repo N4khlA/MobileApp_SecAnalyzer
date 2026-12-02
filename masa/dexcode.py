@@ -14,8 +14,8 @@ import struct
 import sys
 from array import array
 
-from .dex import MAGIC, _uleb128
 from . import scanner
+from .dex import MAGIC, _uleb128
 from .models import Finding
 
 # instruction size in 16-bit units, by opcode (first digit of its format)

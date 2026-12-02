@@ -16,8 +16,7 @@ import tempfile
 
 from . import archive, framework, jsbundle, native, scanner
 from . import plist as bplist
-from .apk import (AnalysisResult, _dedupe, _rule, biometric_binding_finding,
-                  credit_evidence)
+from .apk import AnalysisResult, _dedupe, _rule, biometric_binding_finding, credit_evidence
 from .coverage import TOO_LARGE, human_size, is_media
 from .models import Finding, PositiveCheck
 from .rules import ALL_RULES

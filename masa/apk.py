@@ -18,8 +18,7 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import (archive, arsc, axml, decompile, dex, dexcode, framework,
-               jsbundle, native, scanner)
+from . import archive, arsc, axml, decompile, dex, dexcode, framework, jsbundle, native, scanner
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
