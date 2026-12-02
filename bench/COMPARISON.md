@@ -1,22 +1,27 @@
 # masa vs MobSF
 
-Both tools scanned the same 32 pinned apps (`corpus.json`) on 2026-11-28/29:
-masa 1.4.1 without a decompiler, and MobSF v4.6.9 (Docker image
-`opensecurity/mobile-security-framework-mobsf:latest`, default settings),
-which decompiles every app with jadx. Raw MobSF reports come from
-`bench/mobsf.py`; they are not committed.
+Both tools scanned the same 32 pinned apps (`corpus.json`). MobSF v4.6.9
+(Docker image `opensecurity/mobile-security-framework-mobsf:latest`,
+default settings), which decompiles every app with jadx, ran on
+2026-11-28/29; its raw reports come from `bench/mobsf.py` and are not
+committed. masa ran without a decompiler, first as 1.4.1 (the original
+comparison, dex strings only) and again on 2026-12-02 from `main` (2.2.1
+plus unreleased work), which also reads Dalvik bytecode. The MobSF scans
+were not rerun.
 
-| | masa 1.4.1 | MobSF 4.6.9 |
-|---|---|---|
-| Recall on the 14 verified weaknesses | **8/14 (57%)** | **4/14 (29%)** |
-| Precision on the 27 clean apps | **82%** (805/977, every finding labelled) | **70%** (28/40, random sample, ±14 pts) |
-| Total scan time, 32 apps | **500 s** | **5,076 s** |
-| Install size | 84 KB wheel, no dependencies | 0.7 GB compressed Docker image |
-| Issues reported on the 27 clean apps | 1,012 findings (710 medium or higher) | 743 high/warning items |
+| | masa 1.4.1 | masa `main` (2026-12-02) | MobSF 4.6.9 |
+|---|---|---|---|
+| Recall on the 14 verified weaknesses | 8/14 (57%) | **14/14 (100%)** | 4/14 (29%) |
+| Precision on the 27 clean apps | 82% (805/977, every finding labelled) | **89%** (959/1083 labelled; 35 not labelled yet) | 70% (28/40, random sample, ±14 pts) |
+| Total scan time, 32 apps | 500 s | **272 s** | 5,076 s |
+| Install size | 84 KB wheel | 125 KB wheel | 0.7 GB compressed Docker image |
+| Issues reported on the 27 clean apps | 1,012 findings (710 medium or higher) | 1,118 findings (797 medium or higher) | 743 high/warning items |
 
-After this comparison, bytecode analysis (masa 2.0 work, `dexcode.py`)
-took masa's recall to 14/14 on the same apps; the MobSF numbers were not
-rerun.
+masa's figures come from `bench/results/` and the labels in `truth/`
+(`python bench/run.py`, then the 32 apps that have a MobSF report). Scan
+times are on the same laptop; masa's dropped although it now decodes
+bytecode, because 2.1.0 gave every rule literal anchors that skip most
+strings before the regex runs (`CHANGELOG.md`).
 
 The issue counts use different units: masa reports each piece of evidence,
 MobSF one item per rule per app (with the files listed inside).
@@ -27,22 +32,22 @@ The 14 weaknesses are InsecureBankv2's 13 published ones and UnCrackable
 L1's ECB mode, each verified against MobSF's decompiled code
 (`truth/*.json`, `_note`).
 
-| Weakness | masa | MobSF (default) |
-|---|---|---|
-| Exported components | yes (CFG-001) | yes (`explicitly_exported`) |
-| `allowBackup` | yes (CFG-002) | yes (`app_allowbackup`) |
-| `debuggable` | yes (CFG-004) | yes (`app_is_debuggable`) |
-| AES in ECB mode (UnCrackable L1) | yes (CRY-005) | yes (`android_aws_ecb_default`) |
-| Cleartext HTTP | yes (NET-001) | no |
-| External storage | yes (STO-003) | no |
-| No obfuscation | yes (BIN-002) | no rule for it |
-| Old target SDK | yes (SCP-001) | no (`vulnerable_os_version` is about minSdk) |
-| Credentials in logs | no | no |
-| Credentials in SharedPreferences | no | no |
-| Plaintext SQLite | no | no |
-| WebView JavaScript | no | no |
-| Hardcoded IV | no | no |
-| Key from a hardcoded string | no | no |
+| Weakness | masa 1.4.1 | masa `main` | MobSF (default) |
+|---|---|---|---|
+| Exported components | yes (CFG-001) | yes | yes (`explicitly_exported`) |
+| `allowBackup` | yes (CFG-002) | yes | yes (`app_allowbackup`) |
+| `debuggable` | yes (CFG-004) | yes | yes (`app_is_debuggable`) |
+| AES in ECB mode (UnCrackable L1) | yes (CRY-005) | yes | yes (`android_aws_ecb_default`) |
+| Cleartext HTTP | yes (NET-001) | yes | no |
+| External storage | yes (STO-003) | yes | no |
+| No obfuscation | yes (BIN-002) | yes | no rule for it |
+| Old target SDK | yes (SCP-001) | yes | no (`vulnerable_os_version` is about minSdk) |
+| Credentials in logs | no | yes (LOG-001, bytecode) | no |
+| Credentials in SharedPreferences | no | yes (STO-001, bytecode) | no |
+| Plaintext SQLite | no | yes (STO-004, bytecode) | no |
+| WebView JavaScript | no | yes (NET-018, bytecode) | no |
+| Hardcoded IV | no | yes (CRY-006, bytecode) | no |
+| Key from a hardcoded string | no | yes (CRY-008, bytecode) | no |
 
 **MobSF reports nothing from InsecureBankv2's code.** Its jadx
 decompilation succeeds (the classes can be read back through its
@@ -56,8 +61,11 @@ weaknesses therefore measure MobSF's result on this app, not its rules; on
 an app it does analyse, such as UnCrackable L1, it found the expected
 weakness.
 
-masa's six misses are code-level: dex strings alone cannot show that a
-password reaches `Log.d` or that an IV array is all zeros.
+masa 1.4.1's six misses were code-level: dex strings alone cannot show
+that a password reaches `Log.d` or that an IV array is all zeros. Since 2.0
+masa decodes the Dalvik bytecode of the methods that call those APIs and
+follows values within them (`masa/dexcode.py`), which finds all six without
+a decompiler.
 
 ## Precision
 
@@ -90,8 +98,13 @@ certificate. False (12):
   with `maxSdkVersion="18"`); masa lists all twelve.
 - The two tools agree library by library on missing stack canaries
   (e.g. `libsqliteJni.so` on arm64/x86_64 only).
-- MobSF sees code: on the apps it analyses it reports code-level issues
-  (weak hashes and ciphers with their files) that a string scan only infers.
+- MobSF sees decompiled source: on the apps it analyses it reports
+  code-level issues across whole classes, and offers dynamic analysis.
+  masa's bytecode checks follow values within a method and from Intents to
+  a few sinks, not across the whole app.
+- masa says what it did not read: the coverage block lists skipped files
+  and, for Flutter, React Native, Cordova, Capacitor, Xamarin or Unity
+  apps, how much of the framework's code was scanned.
 
 ## Reproducing
 
