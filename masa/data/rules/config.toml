@@ -108,3 +108,14 @@ masvs = "MASVS-PLATFORM-1"
 # no pattern: checked in code (manifest, binary or bytecode)
 description = "A <grant-uri-permission> covers the whole provider (path=\"/\", pathPrefix=\"/\" or pathPattern=\".*\"), so one granted URI can expose every row or file it serves."
 remediation = "Scope grants to a dedicated sub-path such as pathPrefix=\"/shared/\"."
+
+[[rule]]
+id = "CFG-010"
+title = "FileProvider Shares the Root Path"
+severity = "high"
+owasp = "M8"
+cwe = "CWE-552"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (the compiled FileProvider paths XML)
+description = "A FileProvider paths file declares <root-path>, so a content URI the app hands out can name any file the app can read, including its private databases and preferences."
+remediation = "Share only dedicated directories (<files-path>, <cache-path> with a sub-path such as \"shared/\"), never the filesystem root."

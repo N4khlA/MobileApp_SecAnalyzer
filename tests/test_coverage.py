@@ -277,6 +277,20 @@ class TestFallbackScans(_Fixture):
         self.assertFalse(_from_file(result, "assets/www/app.js.map"))
         self.assertTrue(_from_file(result, "assets/www/lost.js.map"))
 
+    def test_file_provider_root_path_in_a_renamed_resource(self):
+        from masa.samples import compile_xml
+        path = os.path.join(self.tmp, "fp.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            # resource shrinking renames res/xml/provider_paths.xml
+            zf.writestr("res/zz.xml", compile_xml(
+                '<paths><root-path name="root" path="/"/></paths>'))
+            zf.writestr("res/xml/ok_paths.xml", compile_xml(
+                '<paths><files-path name="shared" path="shared/"/></paths>'))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertEqual([f.file for f in result.findings
+                          if f.rule.id == "CFG-010"], ["res/zz.xml"])
+
     def test_unrecognised_so_is_scanned_as_strings(self):
         path = os.path.join(self.tmp, "badso.apk")
         shutil.copy(self.apk, path)

@@ -107,6 +107,9 @@ _IV = {"Ljavax/crypto/spec/IvParameterSpec;",
 _KEY = "Ljavax/crypto/spec/SecretKeySpec;"
 _FILE = "Ljava/io/File;"
 _FILTER = "Landroid/content/IntentFilter;"
+_INTENT = "Landroid/content/Intent;"
+_EXPLICIT = {"setPackage", "setComponent", "setClass", "setClassName",
+             "setSelector"}
 _LAUNCH = {"startActivity", "startActivityForResult", "startService",
            "startForegroundService", "sendBroadcast", "bindService"}
 _SQL = {"rawQuery", "execSQL"}
@@ -132,7 +135,9 @@ _SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE | set(_WEB_FILE) |
                {"putString", "setJavaScriptEnabled", "<init>", "loadUrl",
                 "proceed", "getInstance", "authenticate", "createPackageContext",
                 "loadClass", "charAt", "newPlainText", "newHtmlText",
-                "registerReceiver", "addAction", "put"})
+                "registerReceiver", "addAction", "put", "setReadable",
+                "setWritable", "putExtra", "setPackage", "setComponent",
+                "setClass", "setClassName", "setSelector", "setResult"})
 
 
 def _short(desc):
@@ -419,7 +424,8 @@ class Dex:
 def _sink(ref):
     cls, name, shorty, ret = ref
     if name == "<init>":
-        return cls in _IV or cls in (_KEY, _FILE, _FILTER)
+        return cls in _IV or cls in (_KEY, _FILE, _FILTER) or \
+            cls == _INTENT and shorty == "VL"      # new Intent(action)
     if name in _LAUNCH:
         return shorty.startswith(("VL", "ZL", "LL"))
     if name in _SQL:
@@ -454,6 +460,12 @@ def _sink(ref):
         return cls == "Landroid/content/IntentFilter;"
     if name == "put":
         return cls in ("Ljava/util/Map;", "Ljava/util/HashMap;")
+    if name in ("setReadable", "setWritable"):
+        return cls == _FILE and shorty == "ZZZ"    # (flag, ownerOnly)
+    if name == "putExtra" or name in _EXPLICIT:
+        return cls == _INTENT
+    if name == "setResult":
+        return shorty == "VIL"
     return name == "charAt" and cls == "Ljava/lang/String;"
 
 
@@ -812,6 +824,8 @@ class _Checks:
         self.own = True          # in the app's own package
         self.pkg_ctx = None      # method that called createPackageContext
         self.custom_action = None  # (method, action) of an app-defined filter
+        self.bcast = {}          # method -> {"action", "extras", "explicit"}
+        self.app_prefix = ""     # "com.example." for app com.example.app
         self.method = None
         self.entry_ok = True      # current class receives outside Intents
 
@@ -859,6 +873,13 @@ class _Checks:
         # text the user typed, concatenated into raw SQL, is injection too
         return self.tainted(v) or (describe(v) if _find(
             v, lambda x: _typed(x)) is not None else None)
+
+    def incoming_intent(self, v):
+        # the caller's Intent object itself (flags and all), not a fresh
+        # Intent holding a value copied from it
+        if not self.entry_ok or not _is_incoming(v):
+            return None
+        return describe(v)
 
     def nested_intent(self, v):
         if _find(v, lambda x: isinstance(x, Ret) and x[1] in _NESTED) \
@@ -942,7 +963,44 @@ class _Checks:
             if args and isinstance(args[0], Const) and args[0]:
                 self.add("NET-018", "setJavaScriptEnabled(true)")
         elif name in _LAUNCH and args:
+            seen = self.bcast.get(self.method, {})
+            # Context.sendBroadcast(Intent) returns void; LocalBroadcastManager's
+            # (in-process) returns a boolean
+            if name == "sendBroadcast" and ref[2] == "VL" and \
+                    seen.get("action") and seen.get("extras") and \
+                    not seen.get("explicit"):
+                self.add("IPC-007", "sendBroadcast(new Intent(%r) + extras) "
+                         "with no package, component or permission"
+                         % seen["action"])
             self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
+        elif cls == _INTENT and name == "<init>":
+            # the app's own action: launcher shortcuts, badge counters and
+            # other apps' actions are implicit by design
+            action = args[0] if args else None
+            if isinstance(action, Str) and "." in action and \
+                    not action.startswith(("android.", "com.android.")) and \
+                    (not self.app_prefix or action.startswith(self.app_prefix)):
+                self.bcast.setdefault(self.method, {})["action"] = str(action)
+        elif cls == _INTENT and name == "putExtra":
+            self.bcast.setdefault(self.method, {})["extras"] = True
+        elif cls == _INTENT and name in _EXPLICIT:
+            self.bcast.setdefault(self.method, {})["explicit"] = True
+        elif name in ("setReadable", "setWritable"):
+            if len(args) == 2 and all(isinstance(a, Const) for a in args) \
+                    and args[0] and not args[1]:
+                self.add("STO-002", "File.%s(true, false)" % name)
+        elif name == "setResult" and len(args) == 2:
+            data = args[1]
+            # an exported activity passing on what another app returned;
+            # a private one forwards results of activities it chose itself
+            passed_on = self.entry_ok and self.name == "onActivityResult" \
+                and isinstance(data, Param) and int(data) == 2
+            if passed_on:
+                self.add("IPC-008", "setResult(%s, onActivityResult data)"
+                         % describe(args[0]))
+            else:
+                self.track("IPC-008", data, "setResult(code, %s)",
+                           self.incoming_intent)
         elif name in _SQL and args:
             self.track("INP-001", args[0], name + "(%s)", self.tainted_sql,
                        True)
@@ -978,6 +1036,24 @@ def _password_like(s):
     return len(s) >= 6 and " " not in s and \
         re.search(r"[^a-z]", s) is not None and \
         s.lower() not in ("true", "false", "null", "none")
+
+
+_SAME_INTENT = {"putExtra", "putExtras", "addFlags", "setFlags", "setData",
+                "setDataAndType", "setAction", "setType", "replaceExtras"}
+
+
+def _is_incoming(v, depth=0):
+    """getIntent(), or it with extras or flags added (these return the
+    same Intent object)."""
+    if depth > 6:
+        return False
+    if isinstance(v, Phi):
+        return any(_is_incoming(x, depth + 1) for x in v)
+    if not isinstance(v, Ret):
+        return False
+    if v[1] == "getIntent" and not v[3]:
+        return True
+    return v[1] in _SAME_INTENT and _is_incoming(v[2], depth + 1)
 
 
 def _typed(v, depth=0):
@@ -1056,6 +1132,8 @@ def analyze(data, filename, rules, exported=None, app_package=None):
     if not sinks:
         return []
     checks = _Checks(dex, filename, rules, sinks)
+    if app_package:
+        checks.app_prefix = ".".join(app_package.split(".")[:2]) + "."
     targets = sinks
     for _round in range(4):
         probe = _probe(targets)

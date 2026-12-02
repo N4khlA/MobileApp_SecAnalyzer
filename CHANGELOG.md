@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- **Rules for weaknesses no rule covered.** Of the training apps' 19
+  out-of-reach weaknesses, 8 now have a rule and are found:
+  - CFG-010: a FileProvider paths file declares `<root-path>` (OVAA,
+    InsecureShop). Resource files are found by content anywhere under
+    `res/`, since resource shrinking renames them (`res/zz.xml`).
+  - IPC-007: an Intent with one of the app's own actions gets extras and is
+    sent with `sendBroadcast()` without a package, component or permission.
+    Launcher shortcut and badge broadcasts, meant for other apps, are not
+    reported.
+  - IPC-008: `setResult()` returns the incoming Intent of an exported
+    activity, or passes on the data another app returned to
+    `onActivityResult` (a copied value in a fresh Intent is fine).
+  - SEC-012: a hardcoded AWS Cognito identity pool id.
+  - STO-002 from bytecode: `File.setReadable/setWritable(true, false)`.
+  InsecureShop's "intercepted implicit intent" turned out to be the
+  dynamic receiver IPC-006 already finds, so it moved in scope too.
+
+### Fixed
+
+- The network security config of apps whose resources were renamed by
+  shrinking (`res/8G.xml`) was not found when the manifest names it by
+  resource id; it now is, so NET-003/NET-017 report K-9, F-Droid, FairEmail
+  and 15 more apps that allow cleartext or trust user CAs.
+
 ## [2.2.1] - 2026-12-01
 
 OWASP category scores no longer give credit for evidence that matched inside

@@ -753,14 +753,20 @@ def _manifest_checks(result, findings, files):
                                 evidence_type="manifest"))
     if m.network_config:
         ref = m.network_config.split("/")[-1]
-        xml = [(n, _xml_text(d)) for n, d in files.items()
-               if n.endswith(".xml") and "/xml/" in "/" + n]
-        named = [x for x in xml if x[0].endswith("/" + ref + ".xml")
-                 or x[0] == ref + ".xml"]
-        for name, txt in named or [x for x in xml
-                                   if "<network-security-config" in x[1]][:1]:
-            _network_config_checks(txt, name, findings)
+        named = [(n, d) for n, d in files.items()
+                 if n.endswith("/" + ref + ".xml") or n == ref + ".xml"]
+        for name, data in named or _resources_with(
+                files, "network-security-config")[:1]:
+            _network_config_checks(_xml_text(data), name, findings)
             break
+
+    # FileProvider paths (named by the provider's meta-data, often renamed
+    # by resource shrinking: res/zz.xml)
+    for name, data in _resources_with(files, "root-path"):
+        txt = _xml_text(data)
+        if "<paths" in txt and re.search(r"<root-path\b", txt):
+            findings.append(Finding(_rule("CFG-010"), file=name,
+                                    evidence_type="config"))
 
     target = m.target_sdk
     if target is not None:
@@ -837,6 +843,15 @@ def _component_checks(result, findings):
 
 
 NSC_BY_ID = "@resource"
+
+
+def _resources_with(files, word):
+    """XML resources under res/ that mention word (compiled or text);
+    the byte test spares decoding thousands of layouts."""
+    needles = (word.encode(), word.encode("utf-16-le"))
+    return [(n, d) for n, d in files.items()
+            if n.startswith("res/") and n.endswith(".xml")
+            and any(x in d for x in needles)]
 
 
 def _xml_text(data):

@@ -6,15 +6,15 @@ Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
-and ships as a GitHub Action. On a labelled benchmark of 34 real apps its
-findings are 88% precise. Recall is measured on the published weakness
-lists of four training apps: 59% (30/51) of the weaknesses masa has a rule
-for, plus 19 no rule covers.
+and ships as a GitHub Action. On a labelled benchmark of 38 real apps its
+findings are 89% precise. Recall is measured on the published weakness
+lists of four training apps: 97% (57/59) of the weaknesses masa has a rule
+for, plus 11 no rule covers.
 
 What holds it back: apps built with Flutter or Xamarin go almost
-unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and on the
-training apps' published weaknesses masa finds 59% of those it has a rule
-for (see "Recall gaps" below).
+unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and data
+is not yet followed from one component or call into the next (the last two
+recall misses, see "Recall gaps" below).
 
 The direction is to become **the lightweight, CI-native MobSF alternative**: one
 `pip install`, no server, honest about what it did not scan, with numbers
@@ -110,7 +110,8 @@ The goal of v2.0 is to understand code, not just strings.
 
 Each item below was a published weakness of AndroGoat, OVAA, Damn Vulnerable
 Bank or InsecureShop that masa had a rule for but missed (21 of 51, recall
-59%). After the items ticked here, 2 are left (recall 96%).
+59%). After the items ticked here, 2 are left (recall 97%, 57/59, with 8
+more weaknesses moved into scope by the new rules).
 
 - [x] **Resource strings**: `res/values/strings.xml` is compiled into
       `resources.arsc`, which masa skips, so no string resource of a compiled
@@ -132,9 +133,15 @@ Bank or InsecureShop that masa had a rule for but missed (21 of 51, recall
       parameters (LOG-001 needs log summaries across calls).
 - [x] **Secrets as bare strings**: provider-prefixed keys (`sk-...`) and
       credentials put into collections (SEC-006, SEC-009).
-- [ ] **New rules** for weaknesses no rule covers yet: FileProvider
-      `root-path`, implicit broadcasts carrying extras, `setResult` with an
-      incoming Intent, world-readable temp files.
+- [x] **New rules** for weaknesses no rule covered: FileProvider
+      `root-path` (CFG-010), implicit broadcasts carrying extras (IPC-007),
+      `setResult` with a caller's Intent (IPC-008), Cognito identity pool ids
+      (SEC-012), world-readable files from `setReadable(true, false)`
+      (STO-002). Out of reach drops from 19 to 11 documented weaknesses.
+      *Still out: deserialization, memory corruption, implicit activity
+      Intents, file theft via ACTION_PICK, a deep-link login URL, plaintext
+      credentials in app files, keyboard cache, a promo code, known-vulnerable
+      libraries (needs SCA).*
 
 ## v2.x: cross-platform frameworks (pick by demand)
 

@@ -498,6 +498,63 @@ class ApiCallTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["INP-001", "LOG-001"])
 
 
+class IntentDataTest(unittest.TestCase):
+    """Implicit broadcasts with extras, results built from caller data, and
+    world-readable files."""
+    INTENT_INIT = (INTENT, "<init>", "VL", "V")
+    PUT_EXTRA = (INTENT, "putExtra", "LLL", INTENT)
+    SET_PACKAGE = (INTENT, "setPackage", "LL", INTENT)
+    SEND = ("Landroid/content/Context;", "sendBroadcast", "VL", "V")
+
+    def broadcast(self, asm, name, action, explicit=False):
+        code = [("new-instance", 0, INTENT), ("const-string", 1, action)]
+        code += call(self.INTENT_INIT, [0, 1], "direct")
+        code += [("const-string", 1, "password")]
+        code += call(self.PUT_EXTRA, [0, 1, 4])
+        if explicit:
+            code += [("const-string", 1, "com.demo.app")]
+            code += call(self.SET_PACKAGE, [0, 1])
+        code += call(self.SEND, [3, 0]) + [("return-void",)]
+        asm.method(A, name, "VL", 5, code)
+
+    def test_implicit_broadcast_with_extras(self):
+        asm = DexAsm()
+        self.broadcast(asm, "leak", "com.demo.action.CREDENTIALS")
+        self.broadcast(asm, "targeted", "com.demo.action.CREDENTIALS", True)
+        self.broadcast(asm, "system", "android.intent.action.VIEW")
+        self.assertEqual(rules(asm), ["IPC-007"])
+
+    def test_set_result_with_the_incoming_intent(self):
+        set_result = (A, "setResult", "VIL", "V")
+        asm = DexAsm()
+        asm.method(A, "onCreate", "VL", 3, call(GET_INTENT, [1], result=0) +
+                   [("const4", 2, -1)] + call(set_result, [1, 2, 0]) +
+                   [("return-void",)])
+        asm.method(A, "onActivityResult", "VIIL", 5, call(
+            set_result, [1, 3, 4]) + [("return-void",)])
+        asm.method(A, "fresh", "V", 3, [("new-instance", 0, INTENT),
+                                       ("const4", 2, -1)] +
+                   call(set_result, [1, 2, 0]) + [("return-void",)])
+        # a fresh Intent holding a value copied from the incoming one
+        put_int = (INTENT, "putExtra", "LLI", INTENT)
+        get_int = (INTENT, "getIntExtra", "ILI", "I")
+        asm.method(A, "widget", "V", 4, call(GET_INTENT, [3], result=0) +
+                   [("const-string", 1, "id"), ("const4", 2, 0)] +
+                   call(get_int, [0, 1, 2], result=2) +
+                   [("new-instance", 0, INTENT)] +
+                   call(put_int, [0, 1, 2], result=0) + [("const4", 2, -1)] +
+                   call(set_result, [3, 2, 0]) + [("return-void",)])
+        self.assertEqual(rules(asm), ["IPC-008", "IPC-008"])
+
+    def test_world_readable_file(self):
+        readable = (FILE_INIT[0], "setReadable", "ZZZ", "Z")
+        asm = DexAsm()
+        for name, owner_only in (("world", 0), ("owner", 1)):
+            asm.method(A, name, "VL", 3, [("const4", 0, 1), ("const4", 1, owner_only)]
+                       + call(readable, [2, 0, 1], result=0) + [("return-void",)])
+        self.assertEqual(rules(asm), ["STO-002"])
+
+
 class RobustnessTest(unittest.TestCase):
     def test_not_a_dex(self):
         with self.assertRaises(ValueError):

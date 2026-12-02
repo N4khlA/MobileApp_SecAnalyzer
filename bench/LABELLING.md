@@ -118,6 +118,13 @@ only fp is InsecureShop's stackoverflow link in an error message. Unlabelled:
 PRI-005, NAT-009 on the apps' small native helpers, and Damn Vulnerable
 Bank's STO-003.
 
+New rules (2026-12-02): CFG-010, IPC-007, IPC-008, SEC-012 and bytecode
+STO-002 are tp when the code or resource does what the rule says: a
+`<root-path>` in a paths file, a broadcast on the app's own action with
+extras and no target, the caller's Intent passed to `setResult()`, a pool id,
+`setReadable(true, false)`. NET-003/NET-017 newly found in shrunk resources
+(`res/8G.xml`) are tp: each is the app's own config, checked by decoding it.
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

@@ -90,6 +90,13 @@
     "tp": 9,
     "unlabelled": 0
   },
+  "CFG-010": {
+    "fp": 0,
+    "hit": 2,
+    "miss": 0,
+    "tp": 6,
+    "unlabelled": 0
+  },
   "CRY-001": {
     "fp": 0,
     "hit": 0,
@@ -195,6 +202,20 @@
     "tp": 15,
     "unlabelled": 0
   },
+  "IPC-007": {
+    "fp": 0,
+    "hit": 2,
+    "miss": 0,
+    "tp": 9,
+    "unlabelled": 0
+  },
+  "IPC-008": {
+    "fp": 0,
+    "hit": 2,
+    "miss": 0,
+    "tp": 2,
+    "unlabelled": 0
+  },
   "LOG-001": {
     "fp": 0,
     "hit": 4,
@@ -234,7 +255,7 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 2,
+    "tp": 19,
     "unlabelled": 0
   },
   "NET-004": {
@@ -269,7 +290,7 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 2,
+    "tp": 16,
     "unlabelled": 0
   },
   "NET-018": {
@@ -398,11 +419,25 @@
     "tp": 1,
     "unlabelled": 0
   },
+  "SEC-012": {
+    "fp": 0,
+    "hit": 1,
+    "miss": 0,
+    "tp": 1,
+    "unlabelled": 0
+  },
   "STO-001": {
     "fp": 1,
     "hit": 3,
     "miss": 0,
     "tp": 23,
+    "unlabelled": 0
+  },
+  "STO-002": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 3,
     "unlabelled": 0
   },
   "STO-003": {
@@ -422,7 +457,7 @@
   "_documented": {
     "AndroGoat": 23,
     "DamnVulnerableBank": 5,
-    "InsecureShop": 13,
-    "OVAA": 8
+    "InsecureShop": 18,
+    "OVAA": 11
   }
 }

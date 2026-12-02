@@ -92,3 +92,25 @@ remediation = "Pass ContextCompat.RECEIVER_NOT_EXPORTED (or RECEIVER_EXPORTED wi
 [rule.test]
 vulnerable = ['registerReceiver(receiver, new IntentFilter("com.x.SYNC"));']
 safe = ['ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);']
+
+[[rule]]
+id = "IPC-007"
+title = "Implicit Broadcast Carries Data"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-927"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (bytecode)
+description = "An Intent with an app-defined action gets extras and is sent with sendBroadcast() without a target package, component or receiver permission, so any installed app can register for the action and read the extras."
+remediation = "Set the target with setPackage()/setComponent(), pass a signature-level receiver permission to sendBroadcast(), or use an in-process mechanism instead of a broadcast."
+
+[[rule]]
+id = "IPC-008"
+title = "Activity Result Returns an Untrusted Intent"
+severity = "high"
+owasp = "M3"
+cwe = "CWE-926"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (bytecode)
+description = "setResult() returns an Intent the caller controls (the incoming Intent of an exported activity, or the data another app returned to onActivityResult). A caller that sets FLAG_GRANT_READ/WRITE_URI_PERMISSION and a content URI gets access to the app's providers, even non-exported ones."
+remediation = "Build a new result Intent holding only the data the caller needs, and never copy the incoming Intent or its flags into setResult()."

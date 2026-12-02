@@ -8,7 +8,10 @@
     "LOG-001": "Credentials in Log.d in LoginActivity",
     "CRY-008": "Hardcoded AES key in WeakCrypto",
     "SCP-003": "Code execution via createPackageContext of other apps",
-    "CFG-005": "Credentials to a dev endpoint in strings.xml (test_url)"
+    "CFG-005": "Credentials to a dev endpoint in strings.xml (test_url)",
+    "IPC-008": "Access to a non-exported provider via grant_uri_permissions and setResult",
+    "IPC-007": "Insecure broadcast with credentials",
+    "CFG-010": "FileProvider shares the root path"
   },
   "documented": [
     {
@@ -18,8 +21,8 @@
     },
     {
       "weakness": "Access to a non-exported provider via grant_uri_permissions and setResult",
-      "rule": null,
-      "why": "setResult returning an attacker's Intent with URI grant flags; no rule"
+      "rule": "IPC-008",
+      "where": "DeeplinkActivity"
     },
     {
       "weakness": "Weak host validation of the webview deeplink",
@@ -43,8 +46,8 @@
     },
     {
       "weakness": "Insecure broadcast with credentials",
-      "rule": null,
-      "why": "an implicit broadcast carrying credentials; no rule"
+      "rule": "IPC-007",
+      "where": "MainActivity"
     },
     {
       "weakness": "Insecure activity launch with a token",
@@ -93,8 +96,8 @@
     },
     {
       "weakness": "FileProvider shares the root path",
-      "rule": null,
-      "why": "no rule for FileProvider path declarations yet"
+      "rule": "CFG-010",
+      "where": ""
     },
     {
       "weakness": "Credentials to a dev endpoint in strings.xml (test_url)",
@@ -130,6 +133,9 @@
     "faeb37f67776": "tp",
     "b7fcccbc1d01": "tp",
     "370f236a8d1c": "tp",
-    "240584bc82bc": "tp"
+    "240584bc82bc": "tp",
+    "82852e79ed47": "tp",
+    "4bc50dbb6bfe": "tp",
+    "a10071275f05": "tp"
   }
 }

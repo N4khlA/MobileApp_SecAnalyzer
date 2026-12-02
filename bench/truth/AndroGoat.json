@@ -39,7 +39,7 @@
     {
       "weakness": "Insecure data storage: temp files",
       "rule": null,
-      "why": "File.createTempFile then setReadable(true, false): no rule for world-readable files made this way"
+      "why": "credentials written in clear to a temp file inside the app's own directory (setReadable(true) is owner-only); no Android rule for plaintext credentials in files"
     },
     {
       "weakness": "Insecure data storage: SD card",

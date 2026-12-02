@@ -11,7 +11,11 @@
     "NET-004": "Lack of SSL certificate validation (onReceivedSslError proceeds)",
     "NET-013": "Insecure WebView properties (universal file access)",
     "STO-001": "Insecure data storage (credentials in prefs)",
-    "LOG-001": "Insecure logging (credentials)"
+    "LOG-001": "Insecure logging (credentials)",
+    "SEC-012": "AWS Cognito misconfiguration",
+    "CFG-010": "FileProvider shares the root path",
+    "IPC-007": "Implicit intent broadcast with credentials",
+    "IPC-008": "Insecure setResult in an exported activity"
   },
   "documented": [
     {
@@ -61,28 +65,28 @@
     },
     {
       "weakness": "AWS Cognito misconfiguration",
-      "rule": null,
-      "why": "a Cognito identity pool id; no rule"
+      "rule": "SEC-012",
+      "where": ""
     },
     {
       "weakness": "FileProvider shares the root path",
-      "rule": null,
-      "why": "no rule for FileProvider path declarations yet"
+      "rule": "CFG-010",
+      "where": ""
     },
     {
       "weakness": "Implicit intent broadcast with credentials",
-      "rule": null,
-      "why": "an implicit broadcast carrying credentials; no rule"
+      "rule": "IPC-007",
+      "where": "AboutUsActivity"
     },
     {
       "weakness": "Implicit intent intercepted to load a URL",
-      "rule": null,
-      "why": "an implicit Intent whose reply is loaded; no rule"
+      "rule": "IPC-006",
+      "where": "ProductListActivity"
     },
     {
       "weakness": "Insecure setResult in an exported activity",
-      "rule": null,
-      "why": "setResult returning an attacker's Intent; no rule"
+      "rule": "IPC-008",
+      "where": "ResultActivity"
     },
     {
       "weakness": "Insecure content provider",
@@ -149,6 +153,11 @@
     "3a2a467ac571": "tp",
     "61d7c423eee6": "tp",
     "fec83693ec2c": "tp",
-    "5305612f50a3": "tp"
+    "5305612f50a3": "tp",
+    "36fc3c7a4ef9": "tp",
+    "d4b08deefa39": "tp",
+    "8da6415b8321": "tp",
+    "b882e3a45240": "tp",
+    "da6607e2c9f2": "tp"
   }
 }
