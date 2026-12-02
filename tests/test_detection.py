@@ -652,6 +652,24 @@ class TestCleanApps(TempTreeMixin, unittest.TestCase):
         self.assertIs(result.binaries[0]["info"]["encrypted"], True)
         self.assertNotIn("ATH-003", {f.rule.id for f in result.findings})
 
+    def test_ios_evidence_from_app_frameworks_only(self):
+        # Flutter's App.framework holds the app's code, Firebase is a library
+        info = {"CFBundleIdentifier": "com.example.app",
+                "CFBundleExecutable": "Runner", "MinimumOSVersion": "16.0"}
+        fw = "Payload/Runner.app/Frameworks/%s.framework/%s"
+        root = self.make_tree({
+            "Payload/Runner.app/Info.plist": plistlib.dumps(info),
+            "Payload/Runner.app/Runner": _encrypted_macho(b"_main\x00"),
+            fw % ("App", "App"): _encrypted_macho(b"isJailbroken\x00"),
+            fw % ("FirebaseCore", "FirebaseCore"):
+                _encrypted_macho(b"SecItemAdd\x00"),
+        })
+        result = analyze_ipa(root)
+        keys = {p.key for p in result.positives}
+        self.assertIn("root_detection", keys)
+        self.assertNotIn("keychain", keys)
+        self.assertNotIn("BIN-003", {f.rule.id for f in result.findings})
+
 
 class TestManifestModel(unittest.TestCase):
     def test_xml_manifest_exposes_permissions_and_uri_grants(self):
@@ -673,9 +691,8 @@ if __name__ == "__main__":
 
 
 class EvidencePatternTest(unittest.TestCase):
-    """Positive evidence is searched over every string of the app, libraries
-    included, so a pattern must not match inside other words or match a class
-    a library always ships."""
+    """A pattern must not match inside other words or match a class a
+    library always ships (non-code evidence is still searched everywhere)."""
 
     def test_words_not_substrings(self):
         import re
@@ -696,6 +713,8 @@ class EvidencePatternTest(unittest.TestCase):
             (consent, "privacy_policy", True),
             (frida, "Friday", False),
             (frida, "frida-server", True),
+            (apk_mod.EVIDENCE["root_detection"], "/system/app/Superuser.apk",
+             True),
         ]
         for pattern, text, want in cases:
             with self.subTest(text):

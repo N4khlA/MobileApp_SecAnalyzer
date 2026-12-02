@@ -325,6 +325,9 @@ class DexAsm:
                 out += [0x97 | args[0] << 8, args[1] | args[2] << 8]
             elif op == "const-string":
                 out += [0x1a | args[0] << 8, self.string(args[1])]
+            elif op == "const-string/jumbo":
+                i = self.string(args[1])
+                out += [0x1b | args[0] << 8, i & 0xffff, i >> 16]
             elif op == "new-instance":
                 out += [0x22 | args[0] << 8, self.type(args[1])]
             elif op == "new-array":     # dst, size reg, type

@@ -14,10 +14,10 @@
     "unlabelled": 1
   },
   "BIN-003": {
-    "fp": 5,
+    "fp": 3,
     "hit": 0,
     "miss": 0,
-    "tp": 18,
+    "tp": 27,
     "unlabelled": 0
   },
   "BIN-004": {

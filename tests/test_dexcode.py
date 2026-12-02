@@ -555,6 +555,87 @@ class IntentDataTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["STO-002"])
 
 
+EV = [r"AES/GCM|AndroidKeyStore|PBKDF2|SecureRandom"]
+
+
+class OwnCodeTest(unittest.TestCase):
+    """OWASP evidence counts only from what the app's code uses."""
+
+    def refs(self):
+        rnd = ("Ljava/security/SecureRandom;", "nextBytes", "VL", "V")
+        asm = DexAsm()
+        for cls, s in ((A, "AES/GCM/NoPadding"),             # the app
+                       ("Lorg/conscrypt/Gcm;", "AndroidKeyStore"),  # library
+                       ("La/b;", "PBKDF2WithHmacSHA256")):      # R8 output
+            asm.method(cls, "run", "V", 2, [
+                ("const-string", 0, s),
+                ("invoke", "virtual", rnd, [1, 0]), ("return-void",)])
+        return dexcode.own_refs(asm.build(), "com.demo.app", EV)
+
+    def test_app_and_obfuscated_classes_count(self):
+        refs = self.refs()
+        self.assertIn("AES/GCM/NoPadding", refs)
+        self.assertIn("PBKDF2WithHmacSHA256", refs)
+        self.assertIn("java.security.SecureRandom.nextBytes", refs)
+
+    def test_named_library_class_does_not(self):
+        self.assertNotIn("AndroidKeyStore", self.refs())
+
+    def test_library_class_holding_moved_app_code_counts(self):
+        # R8 moved an app method into an androidx class: it calls the app
+        asm = DexAsm()
+        asm.method("Landroidx/core/util/AtomicFile;", "run", "V", 2, [
+            ("const-string", 0, "AndroidKeyStore"),
+            ("invoke", "static", (A, "use", "VL", "V"), [0]),
+            ("return-void",)])
+        self.assertIn("AndroidKeyStore",
+                      dexcode.own_refs(asm.build(), "com.demo.app", EV))
+
+    def test_real_library_packages_do_not_count(self):
+        # kotlin-stdlib's File.isRooted, okio, desugared j$: not R8 output
+        asm = DexAsm()
+        for cls in ("Lkotlin/io/FilesKt;", "Lokio/Path;",
+                    "Lj$/util/Random;"):
+            asm.method(cls, "run", "V", 1, [
+                ("const-string", 0, "AES/GCM/NoPadding"), ("return-void",)])
+        self.assertEqual(
+            dexcode.own_refs(asm.build(), "com.demo.app", EV), set())
+
+    def test_launcher_package_is_app_code(self):
+        # UnCrackable: package owasp.mstg.*, code in sg.vantagepoint.*
+        asm = DexAsm()
+        asm.method("Lsg/vantagepoint/a/c;", "run", "V", 1, [
+            ("const-string", 0, "AndroidKeyStore"), ("return-void",)])
+        dex = asm.build()
+        self.assertEqual(dexcode.own_refs(dex, "owasp.mstg.uncrackable1", EV),
+                         set())
+        self.assertIn("AndroidKeyStore", dexcode.own_refs(
+            dex, "owasp.mstg.uncrackable1", EV,
+            ["sg.vantagepoint.uncrackable1.MainActivity"]))
+
+    def test_jumbo_string_past_64k(self):
+        asm = DexAsm()
+        for i in range(0x10005):
+            asm.string("s%06d" % i)
+        asm.method(A, "run", "V", 1, [
+            ("const-string/jumbo", 0, "PBKDF2WithHmacSHA1"),
+            ("return-void",)])
+        self.assertGreater(asm.strings["PBKDF2WithHmacSHA1"], 0xffff)
+        self.assertIn("PBKDF2WithHmacSHA1",
+                      dexcode.own_refs(asm.build(), "com.demo.app", EV))
+
+    def test_library_only_evidence_is_not_credited(self):
+        from masa.apk import AnalysisResult, credit_evidence
+        result = AnalysisResult()
+        credit_evidence(result, "AndroidKeyStore\nAES/GCM\nhttps://x",
+                        "AES/GCM")
+        keys = {p.key: p.evidence for p in result.positives}
+        self.assertEqual(keys["aead"], "found in app code")
+        self.assertIn("https_only", keys)     # not a code practice
+        self.assertNotIn("keystore", keys)
+        self.assertIn("keystore", result.notes[-1])
+
+
 class RobustnessTest(unittest.TestCase):
     def test_not_a_dex(self):
         with self.assertRaises(ValueError):

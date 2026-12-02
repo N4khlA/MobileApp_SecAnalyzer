@@ -8,12 +8,14 @@ field passed to Log.d. Only methods that call one of the checked APIs are
 decoded, which keeps a large dex to a few seconds.
 """
 
+import bisect
 import re
 import struct
 import sys
 from array import array
 
 from .dex import MAGIC, _uleb128
+from . import scanner
 from .models import Finding
 
 # instruction size in 16-bit units, by opcode (first digit of its format)
@@ -1099,6 +1101,144 @@ def _own(cls, package):
         return True
     prefix = ".".join(package.split(".")[:2]) + "."
     return cls[1:-1].replace("/", ".").startswith(prefix)
+
+
+# const-class .. new-array, filled-new-array(/range)
+_REF_TYPE = {0x1c, 0x1f, 0x20, 0x22, 0x23, 0x24, 0x25}
+
+
+def _app_prefixes(package, launchers=()):
+    """Dotted package prefixes of the app's own code: the first two parts
+    of the manifest package and of its launcher activities (UnCrackable's
+    code is in sg.vantagepoint, its package owasp.mstg)."""
+    package = package or ""
+    out = set()
+    names = [package.split(".")] + [
+        ((package + name) if name.startswith(".") else name).split(".")[:-1]
+        for name in launchers]
+    for parts in names:
+        if len(parts) >= 2 and parts[0] not in ("android", "androidx"):
+            out.add(".".join(parts[:2]) + ".")
+    return tuple(sorted(out))
+
+
+def _third_party(cls, prefixes):
+    """A class plainly from a library: outside the app's prefixes and under
+    a real package name, one with a part of 3+ letters (kotlin.io, okio,
+    j$.util). R8 output (La/b;, Lgk5;) gets the benefit of the doubt, since
+    app code ends up there too."""
+    dotted = cls[1:-1].replace("/", ".")
+    if not prefixes or dotted.startswith(prefixes):
+        return False
+    return any(len(p) >= 3 for p in dotted.split(".")[:-1])
+
+
+def own_refs(data, app_package, patterns, launchers=()):
+    """The strings, types, fields and methods matching any of patterns
+    (regexes) that classes not _third_party use, dotted
+    ("java.security.KeyStore.getInstance"): what the app itself calls, not
+    what its libraries ship. A library-named class that uses the app's own
+    classes counts too: R8 moved app code into it (a library can't know
+    the app). launchers: launcher activity names, whose packages are the
+    app's too. Raises ValueError on a file that is not a dex."""
+    dex = Dex(data)
+    regs = [(re.compile(p), scanner.anchors(p)) for p in patterns]
+    prefixes = _app_prefixes(app_package, launchers)
+
+    def matching(texts):
+        """Indices of texts some pattern matches; its literal anchors are
+        found first in one folded blob, the regex only checks those."""
+        folded = [scanner._fold(t) for t in texts]
+        starts, pos = [], 0
+        for t in folded:
+            starts.append(pos)
+            pos += len(t) + 1
+        blob = "\0".join(folded)
+        out = set()
+        for rx, anchors in regs:
+            if anchors is None:
+                out |= {i for i, t in enumerate(texts) if rx.search(t)}
+                continue
+            cand = set()
+            for a in anchors:
+                at = blob.find(a)
+                while at >= 0:
+                    cand.add(bisect.bisect_right(starts, at) - 1)
+                    at = blob.find(a, at + 1)
+            out |= {i for i in cand if rx.search(texts[i])}
+        return out
+
+    strs = [dex.string(i) for i in range(dex.n_str)]
+    types = [t[1:-1].replace("/", ".") if t.startswith("L") else t
+             for t in (dex.type(i) for i in range(dex.n_type))]
+    fields, meths = [
+        [types[c] + "." + strs[n] for c, _x, n in
+         struct.iter_unpack("<HHI", data[off:off + 8 * count])]
+        for off, count in ((dex.field_off, dex.n_field),
+                           (dex.meth_off, dex.n_meth))]
+    # per ref kind: index -> (dotted text, names the app's code, matches)
+    wanted, refs = set(), []
+    for texts, mine in ((strs, False), (types, True), (fields, True),
+                        (meths, True)):
+        hits = matching(texts)
+        # a const-string/jumbo index past 0xffff shows only its low unit
+        wanted |= {i & 0xffff for i in hits}
+        refs.append({i: (t, mine and t.startswith(prefixes), i in hits)
+                     for i, t in enumerate(texts)
+                     if i in hits or (mine and t.startswith(prefixes))})
+    strs, types, fields, meths = refs
+    if not wanted:
+        return set()
+    found, uses_app, walked = {}, set(), set()
+
+    def walk(cls, ins):
+        pc, n = 0, len(ins)
+        while pc < n:
+            w = ins[pc]
+            op = w & 0xff
+            if op == 0 and w:
+                pc += _payload_len(ins, pc)
+                continue
+            ref = None
+            if op == 0x1a:
+                ref = strs.get(ins[pc + 1])
+            elif op == 0x1b:
+                ref = strs.get(ins[pc + 1] | ins[pc + 2] << 16)
+            elif op in _REF_TYPE:
+                ref = types.get(ins[pc + 1])
+            elif 0x52 <= op <= 0x6d:
+                ref = fields.get(ins[pc + 1])
+            elif 0x6e <= op <= 0x78 and op != 0x73:
+                ref = meths.get(ins[pc + 1])
+            if ref:
+                if ref[1]:
+                    uses_app.add(cls)
+                if ref[2]:
+                    found.setdefault(cls, set()).add(ref[0])
+            pc += _UNITS[op]
+
+    # first the methods holding a wanted index among their code units (a
+    # C-speed set test; a stray match only costs a walk), then the rest of
+    # the library classes holding evidence, to see whether they use the app
+    for second in (False, True):
+        suspects = {c for c in found if c not in uses_app and
+                    _third_party(c, prefixes)} if second else None
+        if second and not suspects:
+            break
+        for cls, _m, _acc, code in dex.methods():
+            if code in walked or (second and cls not in suspects):
+                continue
+            try:
+                ins = dex.insns(code)[2]
+                if not second and wanted.isdisjoint(ins):
+                    continue
+                walked.add(code)
+                walk(cls, ins)
+            except (IndexError, struct.error, ValueError):
+                continue          # truncated or odd method: skip just it
+    return {t for cls, refs in found.items()
+            if not _third_party(cls, prefixes) or cls in uses_app
+            for t in refs}
 
 
 def _outer(cls):

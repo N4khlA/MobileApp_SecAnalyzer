@@ -25,6 +25,25 @@ semantic versioning.
   InsecureShop's "intercepted implicit intent" turned out to be the
   dynamic receiver IPC-006 already finds, so it moved in scope too.
 
+### Changed
+
+- **The OWASP score no longer credits libraries.** Secure random, AEAD,
+  key derivation, keystore/keychain, biometrics, consent and root detection
+  count only when the app's own code uses them: its classes (under its
+  package or its launcher activity's, plus R8's renamed ones, which may
+  hold app code), its `assets/` and `res/` files, and its native libraries
+  other than bundled engines (Conscrypt, Cronet, Flutter, WebRTC, React
+  Native, Hermes, OpenSSL/BoringSSL and the like). kotlin-stdlib's
+  `File.isRooted` no longer passes for root detection, and OkHttp's GCM
+  cipher suites no longer pass for AEAD. On iOS, `Frameworks/` doesn't
+  count, except Flutter's `App.framework` and Unity's
+  `UnityFramework.framework`, which hold the app's own code. Before, androidx's `FingerprintManagerCompat` alone earned the
+  biometrics check and Play services' opt-in strings the consent check in
+  nearly every app. The report names the controls seen only in libraries.
+  R8 sometimes moves app code into a library's class (Aegis's keystore
+  code sits in an androidx class); a library-named class that calls the
+  app's own classes counts as app code, since a library can't know the app.
+
 ### Fixed
 
 - The network security config of apps whose resources were renamed by

@@ -16,7 +16,8 @@ import tempfile
 
 from . import archive, jsbundle, native, scanner
 from . import plist as bplist
-from .apk import AnalysisResult, _dedupe, _rule, biometric_binding_finding
+from .apk import (AnalysisResult, _dedupe, _rule, biometric_binding_finding,
+                  credit_evidence)
 from .coverage import TOO_LARGE, human_size, is_media
 from .models import Finding, PositiveCheck
 from .rules import ALL_RULES
@@ -42,6 +43,10 @@ EVIDENCE = {
 }
 
 ABSENCE_RULES = {"BIN-002": "obfuscation", "BIN-003": "root_detection"}
+
+# frameworks that hold the app's own code: Flutter compiles the app's Dart
+# into App.framework, Unity its C# (IL2CPP) into UnityFramework.framework
+_APP_FRAMEWORK = re.compile(r"/Frameworks/(?:App|UnityFramework)\.framework/")
 
 
 def _load_files(input_path, coverage):
@@ -173,12 +178,15 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                     _plist_checks(result, findings, p, name, extra=True)
 
         # ---- evidence pool ----
-        pool = "\n".join(c for _n, c in text_files)
-        for name, info_struct in binaries:
-            pool += "\n" + "\n".join(info_struct.get("strings", []))
-        for key, pattern in EVIDENCE.items():
-            if re.search(pattern, pool):
-                result.positives.append(PositiveCheck(key, key, "found"))
+        # embedded frameworks are libraries (Firebase calls SecItemAdd too),
+        # except the ones holding the app's own code (_APP_FRAMEWORK)
+        parts = [(n, c) for n, c in text_files] + [
+            (n, "\n".join(i.get("strings", []))) for n, i in binaries]
+        pool = "\n".join(c for _n, c in parts)
+        app_pool = "\n".join(c for n, c in parts
+                              if "/Frameworks/" not in "/" + n
+                              or _APP_FRAMEWORK.search("/" + n))
+        credit_evidence(result, pool, app_pool, EVIDENCE)
 
         for rid, ev_key in ABSENCE_RULES.items():
             if not any(p.key == ev_key for p in result.positives):

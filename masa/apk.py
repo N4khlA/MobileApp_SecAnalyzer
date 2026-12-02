@@ -116,10 +116,11 @@ DANGER_COMBOS = [
       "android.permission.ACCESS_BACKGROUND_LOCATION"]),
 ]
 
-# positive security evidence regexes, searched over every string of the app,
-# libraries included: a pattern must name a practice, not a word that also
-# turns up inside other words ("SPINNING") or a class a library always ships
-# (OkHttp's CertificatePinner exists whether or not anything is pinned)
+# positive security evidence regexes, searched over every string of the app
+# (APP_CODE_KEYS: only the app's own code, see credit_evidence): a pattern
+# must name a practice, not a word that also turns up inside other words
+# ("SPINNING") or a class a library always ships (OkHttp's
+# CertificatePinner exists whether or not anything is pinned)
 PIN_HASH = r"sha(?:1|256)/[A-Za-z0-9+/]{27,43}="
 EVIDENCE = {
     "pinning": (r"(?i)(TrustKit|<pin-set\b|SecTrustSetAnchorCertificates|"
@@ -134,7 +135,8 @@ EVIDENCE = {
     "sqlcipher": r"(?i)(SQLCipher|net\.zetetic)",
     "obfuscation": r"(?i)(minifyEnabled|isMinifyEnabled|\bR8\b|ProGuard|proguard-rules|obfuscate)",
     "root_detection": (r"(?i)(RootBeer|isRooted|detectRoot|rootDetection|"
-                       r"jailbroken|isJailbroken|FridaServer|tamperDetection)"),
+                       r"jailbroken|isJailbroken|FridaServer|tamperDetection|"
+                       r"Superuser\.apk)"),
     "biometric": (r"(?i)(BiometricPrompt|FingerprintManager|LocalAuthentication|"
                   r"LAContext|FaceID|biometricPrompt)"),
     # whole words or camelCase parts: not "nonconsensual", not "adopting"
@@ -146,6 +148,39 @@ EVIDENCE = {
     "screen_protection": (r"FLAG_SECURE|setRecentsScreenshotEnabled\s*\(\s*"
                           r"false|isSecureTextEntry|secureTextEntry"),
 }
+
+# practices credited only when the app's own code shows them: every app
+# bundles libraries (Conscrypt, androidx, Play services) that ship
+# SecureRandom, AES/GCM, fingerprint or opt-in strings whether or not the
+# app uses any of it
+APP_CODE_KEYS = {"secure_random", "aead", "kdf", "keystore", "keychain",
+                 "biometric", "consent", "root_detection"}
+# native engines bundled whole, never the app's own code
+_BUNDLED_SO = re.compile(r"(?i)/lib(?:conscrypt|cronet|flutter|jingle|webrtc|"
+                         r"reactnative|react-native|hermes|jsc|sqlite|ffmpeg|"
+                         r"c\+\+_shared|crypto|ssl|boringssl|sqlcipher|"
+                         r"wolfssl|mbedcrypto|mbedtls)[^/]*\.so$")
+
+
+def credit_evidence(result, full_pool, app_pool, patterns=None):
+    """Add a PositiveCheck per evidence key found (patterns: EVIDENCE by
+    default); APP_CODE_KEYS only count from app_pool, and a note names
+    those seen only in libraries."""
+    library_only = []
+    for key, pattern in (patterns or EVIDENCE).items():
+        if not re.search(pattern, full_pool):
+            continue
+        if key not in APP_CODE_KEYS:
+            result.positives.append(PositiveCheck(key, key, "found"))
+        elif re.search(pattern, app_pool):
+            result.positives.append(PositiveCheck(key, key, "found in app code"))
+        else:
+            library_only.append(key)
+    if library_only:
+        result.notes.append(
+            "not credited in the OWASP score, found only in bundled "
+            "libraries: %s" % ", ".join(library_only))
+
 
 # rules that are evidence-based (emit when evidence NOT found)
 _SHORT_CLASS = re.compile(r"^L(?:[\w$]+/)+[a-z]{1,2};$")
@@ -672,21 +707,36 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         # ---- evidence / positive checks ----
         all_text = "\n".join(c for _n, c in text_files) + "\n" + \
             "\n".join(c for _n, c in decompiled_extra)
-        all_strings = []
+        all_strings, app_code = [], []
+        launchers = [c["name"] for c in result.manifest.components
+                     if LAUNCHER[1] in c.get("categories", [])]
         for name, blob in dex_blobs:
-            all_strings.extend(dex.dex_strings(blob) or
-                               dex.extract_naive(blob, 5))
+            strings = dex.dex_strings(blob) or dex.extract_naive(blob, 5)
+            all_strings.extend(strings)
+            try:
+                app_code.extend(dexcode.own_refs(
+                    blob, result.manifest.package,
+                    [EVIDENCE[k] for k in APP_CODE_KEYS if k in EVIDENCE],
+                    launchers))
+            except (ValueError, IndexError, struct.error):
+                app_code.extend(strings)     # can't tell: all of it counts
         for name, blob in so_blobs:
-            all_strings.extend(native.extract_strings(blob))
+            strings = native.extract_strings(blob)
+            all_strings.extend(strings)
+            if not _BUNDLED_SO.search("/" + name):
+                app_code.extend(strings)
         xml_resources = [_xml_text(d) for n, d in files.items()
                          if n.startswith("res/xml/") and n.endswith(".xml")
                          and axml.looks_like_axml(d)]
         evidence_pool = all_text + "\n" + "\n".join(all_strings) + "\n" + \
             "\n".join(xml_resources)
-
-        for key, pattern in EVIDENCE.items():
-            if re.search(pattern, evidence_pool):
-                result.positives.append(PositiveCheck(key, key, "found"))
+        # in a built APK, jar leftovers at the root and META-INF come from
+        # libraries; a source tree's text files are the app's code
+        app_pool = "\n".join(
+            [c for n, c in text_files
+             if not dex_blobs or n.startswith(("assets/", "res/"))] +
+            app_code + xml_resources)
+        credit_evidence(result, evidence_pool, app_pool)
         # R8/ProGuard leaves 1-2 letter class names (Lsg/vantagepoint/a/a;)
         if not any(p.key == "obfuscation" for p in result.positives) and sum(
                 1 for s in all_strings if _SHORT_CLASS.match(s)) >= 3:
