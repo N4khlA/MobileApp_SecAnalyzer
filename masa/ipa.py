@@ -14,7 +14,7 @@ import shutil
 import struct
 import tempfile
 
-from . import archive, jsbundle, native, scanner
+from . import archive, framework, jsbundle, native, scanner
 from . import plist as bplist
 from .apk import (AnalysisResult, _dedupe, _rule, biometric_binding_finding,
                   credit_evidence)
@@ -123,6 +123,7 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
 
         # ---- Info.plist / config checks ----
         _plist_checks(result, findings, info, plist_path)
+        result.coverage.frameworks = framework.detect(files)
 
         # ---- text files ----
         text_files = []

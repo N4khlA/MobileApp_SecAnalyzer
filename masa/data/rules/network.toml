@@ -255,3 +255,20 @@ remediation = "Enable JavaScript only for WebViews that load trusted HTTPS conte
 [rule.test]
 vulnerable = ['web.getSettings().setJavaScriptEnabled(true);']
 safe = ['web.getSettings().setJavaScriptEnabled(false);']
+
+[[rule]]
+id = "NET-019"
+title = "Capacitor Allows Cleartext or Mixed Content"
+severity = "medium"
+owasp = "M5"
+cwe = "CWE-319"
+masvs = "MASVS-NETWORK-1"
+pattern = '''"(?:cleartext|allowMixedContent)"\s*:\s*true'''
+targets = ["config"]
+description = "capacitor.config.json turns on cleartext traffic (server.cleartext) or lets HTTPS pages load HTTP content (android.allowMixedContent), so the web layer's traffic can be read and altered on the network."
+remediation = "Leave cleartext and allowMixedContent off in release builds and serve everything over HTTPS."
+
+[rule.test]
+vulnerable = ['{"server": {"cleartext": true}}', '{"android": {"allowMixedContent": true}}']
+safe = ['{"server": {"cleartext": false}}']
+file = "capacitor.config.json"

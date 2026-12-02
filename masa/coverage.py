@@ -38,6 +38,8 @@ class Coverage:
         self.files_seen = 0
         self.skipped: List[Dict[str, str]] = []
         self.degraded: List[Dict[str, str]] = []
+        # cross-platform frameworks (masa.framework.detect): {name, detail}
+        self.frameworks: List[Dict[str, str]] = []
 
     def skip(self, path: str, reason: str, detail: str) -> None:
         self.skipped.append({"file": path, "reason": reason, "detail": detail})
@@ -56,6 +58,7 @@ class Coverage:
             "files_skipped": len(self.skipped),
             "skipped": list(self.skipped),
             "degraded": list(self.degraded),
+            "frameworks": list(self.frameworks),
         }
 
 

@@ -22,7 +22,8 @@ from masa import ipa as ipa_mod  # noqa: E402
 from masa.apk import analyze_apk  # noqa: E402
 from masa.cli import EXIT_ERROR, EXIT_GATE, EXIT_OK, gate, main  # noqa: E402
 from masa.ipa import analyze_ipa  # noqa: E402
-from masa.report import build_report, build_sarif, console_summary  # noqa: E402
+from masa.report import (build_report, build_sarif,  # noqa: E402
+                         console_summary, coverage_lines)
 from masa.report import _html, _md  # noqa: E402
 from masa.samples import build_apk, build_ipa, make_hermes  # noqa: E402
 
@@ -291,6 +292,46 @@ class TestFallbackScans(_Fixture):
         self.assertEqual([f.file for f in result.findings
                           if f.rule.id == "CFG-010"], ["res/zz.xml"])
 
+    def test_cordova_app_config_is_checked_and_reported(self):
+        from masa.samples import compile_xml
+        path = os.path.join(self.tmp, "cordova.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("assets/www/cordova.js", b"var cordova = {};")
+            # aapt compiles config.xml: no namespace on these attributes
+            zf.writestr("res/xml/config.xml", compile_xml(
+                '<widget><access origin="*"/>'
+                '<allow-navigation href="*"/></widget>'))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        ids = {f.rule.id: f.file for f in result.findings}
+        self.assertEqual(ids.get("CFG-011"), "res/xml/config.xml")
+        self.assertEqual(ids.get("CFG-012"), "res/xml/config.xml")
+        data = build_report(result)
+        self.assertEqual([fw["name"] for fw in data["coverage"]["frameworks"]],
+                         ["Cordova"])
+        for text in ("\n".join(coverage_lines(data)), _md(data), _html(data)):
+            self.assertIn("Framework: Cordova", text)
+        self.assertEqual(build_sarif(data)["runs"][0]["properties"]
+                         ["coverage"]["frameworks"], ["Cordova"])
+
+    def test_capacitor_config_is_checked(self):
+        path = os.path.join(self.tmp, "cap.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("assets/public/cordova.js", b"")
+            zf.writestr("assets/capacitor.config.json", json.dumps({
+                "server": {"cleartext": True},
+                "android": {"webContentsDebuggingEnabled": True}}))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        ids = {f.rule.id for f in result.findings}
+        self.assertTrue({"NET-019", "CFG-013"} <= ids)
+        self.assertEqual([fw["name"] for fw in result.coverage.frameworks],
+                         ["Capacitor"])
+
+    def test_native_app_names_no_framework(self):
+        result = _quiet(analyze_apk, self.apk, use_decompiler=False)
+        self.assertEqual(build_report(result)["coverage"]["frameworks"], [])
+
     def test_unrecognised_so_is_scanned_as_strings(self):
         path = os.path.join(self.tmp, "badso.apk")
         shutil.copy(self.apk, path)
@@ -473,3 +514,35 @@ class TestHumanSize(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFrameworks(unittest.TestCase):
+    def test_detect_by_shipped_files(self):
+        from masa.framework import detect
+        cases = {
+            "Flutter": ["lib/arm64-v8a/libapp.so",
+                        "lib/arm64-v8a/libflutter.so"],
+            "React Native": ["assets/index.android.bundle"],
+            "Cordova": ["assets/www/cordova.js", "res/xml/config.xml"],
+            "Xamarin/.NET": ["lib/arm64-v8a/libmonodroid.so"],
+            "Unity": ["lib/arm64-v8a/libil2cpp.so"],
+            # Capacitor ships cordova.js for its plugin layer
+            "Capacitor": ["assets/capacitor.config.json",
+                          "assets/public/cordova.js"],
+        }
+        for name, paths in cases.items():
+            with self.subTest(name):
+                self.assertEqual([f["name"] for f in detect(paths)], [name])
+        ios = ["Payload/R.app/Frameworks/Flutter.framework/Flutter"]
+        self.assertEqual([f["name"] for f in detect(ios)], ["Flutter"])
+        self.assertEqual(detect(["classes.dex", "res/xml/config.xml"]), [])
+
+    def test_dart_snapshot_skips_c_hardening_checks(self):
+        from masa.native import is_dart_aot
+        snap = ["_kDartVMSnapshotData", "_kDartIsolateSnapshotInstructions"]
+        self.assertTrue(is_dart_aot(snap, []))
+        # the Flutter engine names the symbols to load them, and imports libc
+        self.assertFalse(is_dart_aot(snap, ["malloc", "free"]))
+        self.assertFalse(is_dart_aot(["main"], []))
+        self.assertTrue(is_dart_aot(snap))              # Mach-O: no imports
+        self.assertFalse(is_dart_aot(snap + ["_malloc"]))

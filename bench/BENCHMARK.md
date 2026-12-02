@@ -5,7 +5,7 @@ masa 2.2.1, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 97% (60/62) |
-| Precision (labelled findings) | 89% (1223/1372) |
+| Precision (labelled findings) | 89% (1223/1371) |
 | Findings not labelled yet | 69 |
 | Documented weaknesses found (training apps) | 97% (57/59), and 11 more no rule covers |
 
@@ -18,39 +18,39 @@ masa 2.2.1, scanned without a decompiler (dex and binary strings, resources, man
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| AndroGoat | vulnerable | 36 | complete | 6.2 |
-| OVAA | vulnerable | 32 | complete | 5.0 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
+| AndroGoat | vulnerable | 36 | complete | 6.6 |
+| OVAA | vulnerable | 32 | complete | 5.1 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
 | InsecureShop | vulnerable | 45 | complete | 4.0 |
-| de.danoeh.antennapod | clean | 44 | complete | 8.0 |
+| de.danoeh.antennapod | clean | 44 | complete | 8.2 |
 | org.schabi.newpipe | clean | 64 | complete | 11.5 |
-| org.tasks | clean | 75 | complete | 19.0 |
-| eu.faircode.email | clean | 85 | complete | 32.6 |
-| com.fsck.k9 | clean | 43 | complete | 10.6 |
+| org.tasks | clean | 75 | complete | 19.2 |
+| eu.faircode.email | clean | 85 | complete | 32.8 |
+| com.fsck.k9 | clean | 43 | complete | 10.9 |
 | org.fossify.notes | clean | 20 | complete | 5.1 |
-| com.github.libretube | clean | 65 | complete | 5.9 |
+| com.github.libretube | clean | 65 | complete | 6.0 |
 | com.beemdevelopment.aegis | clean | 9 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 13.6 |
-| org.connectbot | clean | 21 | complete | 6.8 |
-| eu.siacs.conversations | clean | 61 | complete | 9.2 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.0 |
+| org.connectbot | clean | 21 | complete | 6.9 |
+| eu.siacs.conversations | clean | 61 | complete | 9.5 |
 | eu.faircode.netguard | clean | 19 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 45 | complete | 11.4 |
-| org.fdroid.fdroid | clean | 49 | complete | 13.4 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 7.6 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.1 |
-| com.amaze.filemanager | clean | 52 | complete | 9.5 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 28.6 |
+| at.bitfire.davdroid | clean | 45 | complete | 11.5 |
+| org.fdroid.fdroid | clean | 49 | complete | 13.6 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 7.8 |
+| me.zhanghai.android.files | clean | 31 | complete | 6.3 |
+| com.amaze.filemanager | clean | 52 | complete | 9.6 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 29.0 |
 | org.quantumbadger.redreader | clean | 32 | complete | 5.8 |
-| com.aurora.store | clean | 26 | complete | 6.9 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.5 |
+| com.aurora.store | clean | 26 | complete | 7.0 |
+| de.dennisguse.opentracks | clean | 43 | complete | 9.9 |
 | org.joinmastodon.android | clean | 18 | complete | 2.3 |
-| org.fossify.messages | clean | 26 | complete | 5.2 |
-| dev.imranr.obtainium.fdroid | clean | 73 | complete | 10.2 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.4 |
-| com.github.gotify | clean | 16 | complete | 7.2 |
+| org.fossify.messages | clean | 26 | complete | 5.3 |
+| dev.imranr.obtainium.fdroid | clean | 72 | complete | 10.2 |
+| org.jellyfin.mobile | clean | 14 | complete | 6.6 |
+| com.github.gotify | clean | 16 | complete | 7.3 |
 | org.isoron.uhabits | clean | 22 | complete | 4.9 |
-| com.standardnotes | clean | 41 | complete | 54.9 |
-| org.jitsi.meet | clean | 35 | complete | 28.0 |
+| com.standardnotes | clean | 41 | complete | 57.7 |
+| org.jitsi.meet | clean | 35 | complete | 27.9 |
 
 ## Documented weaknesses
 
@@ -125,7 +125,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
 | LOG-001 | Sensitive Data Written to Logs | 80% (4/5) | 100% (5/5) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (3/3) | 0 |
-| NAT-009 | No Stack Canary in Native Binary | - | 91% (10/11) | 16 |
+| NAT-009 | No Stack Canary in Native Binary | - | 100% (10/10) | 16 |
 | NET-001 | Cleartext HTTP URL | 100% (2/2) | 36% (42/116) | 2 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (9/9) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (19/19) | 0 |

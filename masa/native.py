@@ -236,8 +236,11 @@ def analyze_binary(data, filename):
                                         file=filename,
                                         evidence_type="binary",
                                         extra={"binary_protection": "exec_stack"}))
-            _hardening_findings(info.get("strings", []), filename, findings,
-                                check_arc=False)
+            info["dart_aot"] = is_dart_aot(info.get("strings", []),
+                                           info["imports"])
+            if not info["dart_aot"]:
+                _hardening_findings(info.get("strings", []), filename,
+                                    findings, check_arc=False)
             # a library that implements DES exports DES_*; one that uses it
             # imports DES_* from a crypto library
             for name in info["imports"]:
@@ -261,17 +264,32 @@ def _macho_findings(info, filename, findings):
         findings.append(Finding(_STRUCTURAL_RULES["not_encrypted"],
                                 file=filename, evidence_type="binary",
                                 extra={"binary_protection": "not_encrypted"}))
-    _hardening_findings(info.get("strings", []), filename, findings,
-                        check_arc=True)
+    if not is_dart_aot(info.get("strings", [])):
+        _hardening_findings(info.get("strings", []), filename, findings,
+                            check_arc=True)
 
 
 def _has_symbol(strings, name):
     return any(name in s for s in strings)
 
 
+def is_dart_aot(strings, imports=None):
+    """A Flutter AOT snapshot (libapp.so, App.framework/App): Dart's own
+    compiler wrote it, exporting _kDart*Snapshot* symbols and importing
+    nothing. The Flutter engine names those symbols too, to load them, but
+    imports libc (Mach-O has no import list here: _malloc stands in)."""
+    if not any("kDart" in s and "Snapshot" in s for s in strings):
+        return False
+    if imports is not None:
+        return not imports
+    return "_malloc" not in strings
+
+
 def _hardening_findings(strings, filename, findings, check_arc):
     """Compiler hardening is visible through imported symbol names:
-    -fstack-protector imports __stack_chk_fail, ARC imports objc_release."""
+    -fstack-protector imports __stack_chk_fail, ARC imports objc_release.
+    Neither applies to Dart AOT code (is_dart_aot), which no C compiler
+    produced."""
     if not _has_symbol(strings, "__stack_chk_fail") and \
             not _has_symbol(strings, "__stack_chk_guard"):
         findings.append(Finding(_STRUCTURAL_RULES["no_canary"],

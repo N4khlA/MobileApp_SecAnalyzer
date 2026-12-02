@@ -38,7 +38,7 @@ CHECKS = {
             ["NET-009"])],
     "M5": [("M5-1", "No cleartext communication", 5, "absent",
             ["NET-001", "NET-002", "NET-003", "NET-007", "NET-011",
-             "NET-016"]),
+             "NET-016", "NET-019"]),
            ("M5-2", "No TLS validation bypass", 6, "absent",
             ["NET-004", "NET-005", "NET-006", "NET-017"]),
            ("M5-3", "Certificate pinning implemented", 4, "evidence",
@@ -75,7 +75,8 @@ CHECKS = {
             ["ATH-003"])],
     "M4": [("M4-1", "No SQL injection risk", 4, "absent", ["INP-001"]),
            ("M4-2", "No dangerous WebView bridges / file access", 4, "absent",
-            ["INP-003", "NET-012", "NET-013", "NET-014"]),
+            ["INP-003", "NET-012", "NET-013", "NET-014", "CFG-011",
+             "CFG-012"]),
            ("M4-3", "No path traversal patterns", 2, "absent", ["INP-002"])],
     "M6": [("M6-1", "No PII / credential logging", 4, "absent",
             ["LOG-001", "LOG-002"]),
@@ -90,7 +91,7 @@ CHECKS = {
     "M7": [("M7-1", "Code obfuscation / hardening applied", 3, "evidence",
             ["obfuscation"]),
            ("M7-2", "Not debuggable (release build)", 4, "absent",
-            ["CFG-004"]),
+            ["CFG-004", "CFG-013"]),
            ("M7-3", "Native/binary protections sound", 4, "absent",
             ["NAT-001", "NAT-003", "NAT-006", "NAT-007", "NAT-008",
              "NAT-009", "NAT-010", "BIN-004"]),
@@ -205,6 +206,8 @@ def coverage_lines(data: Dict[str, Any], limit: int = 5) -> List[str]:
     if cov["degraded"]:
         lines.append("Fallback scan: %d file(s) scanned as raw strings" %
                      len(cov["degraded"]))
+    for fw in cov.get("frameworks", []):
+        lines.append("Framework: %s (%s)" % (fw["name"], fw["detail"]))
     return lines
 
 
@@ -476,6 +479,8 @@ def build_sarif(data):
                     "complete": cov["complete"],
                     "filesSeen": cov["files_seen"],
                     "filesSkipped": cov["files_skipped"],
+                    "frameworks": [fw["name"] for fw in
+                                   cov.get("frameworks", [])],
                 },
             },
         }],
@@ -498,9 +503,14 @@ def _md_table_cell(text):
 
 def _md_coverage(data):
     cov = data.get("coverage") or _coverage.empty()
-    if cov["complete"] and not cov["degraded"]:
+    frameworks = cov.get("frameworks", [])
+    if cov["complete"] and not cov["degraded"] and not frameworks:
         return []
-    out = []
+    out = ["**Framework: %s.** %s." % (fw["name"], fw["detail"][0].upper() +
+                                      fw["detail"][1:])
+           for fw in frameworks]
+    if out:
+        out.append("")
     if not cov["complete"]:
         out += ["> **Incomplete scan.** %d of %d files could not be analysed, "
                 "so findings in them are missing from this report." %
@@ -661,7 +671,11 @@ def _html_coverage(data):
                         for i in cov["degraded"])
         parts.append("<section><h3>Fallback scans</h3><ul>%s</ul></section>"
                      % items)
-    return "\n".join(parts)
+    head = ["<p><b>Framework: %s.</b> %s.</p>"
+            % (_esc(fw["name"]), _esc(fw["detail"][0].upper() +
+                                      fw["detail"][1:]))
+            for fw in cov.get("frameworks", [])]
+    return "\n".join(head + parts)
 
 
 def _html(data):

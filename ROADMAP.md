@@ -1,6 +1,7 @@
 # masa roadmap
 
-Where masa is today (v2.2.1, on PyPI as `masa-scan`): 101 rules, the
+Where masa is today (v2.2.1 on PyPI as `masa-scan`, plus unreleased work
+on `main`): 109 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
@@ -11,8 +12,10 @@ findings are 89% precise. Recall is measured on the published weakness
 lists of four training apps: 97% (57/59) of the weaknesses masa has a rule
 for, plus 11 no rule covers.
 
-What holds it back: apps built with Flutter or Xamarin go almost
-unanalysed (React Native bundles are scanned, Hermes ones as strings only), iOS code is still read as strings only, and data
+What holds it back: apps built with Flutter, Xamarin or Unity are read as
+strings only (the report's coverage block now names the framework and says
+so; React Native bundles are scanned, Hermes ones as strings only), iOS code
+is still read as strings only, and data
 is not yet followed from one component or call into the next (the last two
 recall misses, see "Recall gaps" below).
 
@@ -156,13 +159,22 @@ self-contained module.
       with raw strings as the fallback. Checked on Standard Notes (F-Droid,
       Hermes v96): all 15,626 strings read. *Not done: the `AsyncStorage`
       rule (minified bundles keep no `AsyncStorage` name to match).*
-- [ ] **Flutter**: extract strings from `libapp.so` and check for `badCertificateCallback`
-      returning true and `shared_preferences` holding secrets.
+- [~] **Flutter**: strings from `libapp.so` are scanned like any native
+      library's (Obtainium: its store APIs, external storage), and the Dart
+      snapshot is spared the C hardening checks (no false NAT-009).
+      *Not done: `badCertificateCallback` returning true and
+      `shared_preferences` holding secrets, which need the snapshot's code,
+      not its strings.*
 - [ ] **Xamarin/.NET MAUI**: strings from the `assemblies/*.dll` and `assemblies.blob`
       stores.
-- [ ] **Cordova/Capacitor**: `www/` plus `config.xml` `<access origin="*">`.
-- [ ] Report the detected framework in the coverage block, so the report says
-      "Flutter app: Dart code scanned as strings only" instead of looking clean.
+- [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
+      (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
+      checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),
+      WebView debugging (CFG-013) and cleartext or mixed content (NET-019).
+      *No Cordova or Capacitor app in the benchmark yet.*
+- [x] Report the detected framework in the coverage block (Flutter, React
+      Native, Cordova, Capacitor, Xamarin/.NET, Unity), so the report says
+      how much of the app's code was read instead of looking clean.
 
 ## Later / optional
 

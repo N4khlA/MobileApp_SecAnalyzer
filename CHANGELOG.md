@@ -24,6 +24,19 @@ semantic versioning.
   - STO-002 from bytecode: `File.setReadable/setWritable(true, false)`.
   InsecureShop's "intercepted implicit intent" turned out to be the
   dynamic receiver IPC-006 already finds, so it moved in scope too.
+- **Cross-platform apps.** The coverage block (console, Markdown, HTML,
+  JSON, SARIF) names the framework an app is built with (Flutter, React
+  Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code
+  masa reads: a Flutter app's Dart code in `libapp.so` is scanned for
+  strings, not analysed.
+  - Cordova and Capacitor configs are checked: CFG-011 (the WebView may
+    navigate to any origin, which then reaches the native plugins),
+    CFG-012 (`<access origin="*">`), CFG-013 (WebView remote debugging on
+    in the shipped build) and NET-019 (Capacitor allows cleartext or mixed
+    content). An APK's compiled `res/xml/config.xml` is decoded for them.
+  - A Flutter AOT snapshot (`libapp.so`, `App.framework/App`) is no longer
+    reported for a missing stack canary (NAT-009) or ARC (NAT-010): no C
+    compiler produced it.
 
 ### Changed
 

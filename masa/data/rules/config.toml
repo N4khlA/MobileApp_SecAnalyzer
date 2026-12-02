@@ -119,3 +119,57 @@ masvs = "MASVS-PLATFORM-1"
 # no pattern: checked in code (the compiled FileProvider paths XML)
 description = "A FileProvider paths file declares <root-path>, so a content URI the app hands out can name any file the app can read, including its private databases and preferences."
 remediation = "Share only dedicated directories (<files-path>, <cache-path> with a sub-path such as \"shared/\"), never the filesystem root."
+
+[[rule]]
+id = "CFG-011"
+title = "Hybrid App WebView Navigates to Any Origin"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-942"
+masvs = "MASVS-PLATFORM-2"
+pattern = '''(?i)<allow-navigation\b[^>]*?\s(?:\w*:)?href\s*=\s*["'](?:\*|(?:https?|\*)://\*(?:/\*?)?)["']|"allowNavigation"\s*:\s*\[[^\]]*"\*"'''
+targets = ["config"]
+description = "Cordova's <allow-navigation href=\"*\"> or Capacitor's allowNavigation [\"*\"] lets the app's WebView load any site, and a page loaded there can call the app's native plugins (files, contacts, camera)."
+remediation = "List only the app's own origins in <allow-navigation> / allowNavigation; open other links in the system browser."
+
+[rule.test]
+vulnerable = ['<allow-navigation href="*" />',
+              '<allow-navigation :href="https://*/*"/>',
+              '{"server": {"allowNavigation": ["api.example.com", "*"]}}']
+safe = ['<allow-navigation href="https://app.example.com/*" />',
+        '{"server": {"allowNavigation": ["*.example.com"]}}']
+file = "config.xml"
+
+[[rule]]
+id = "CFG-012"
+title = "Cordova Network Access Open to Any Origin"
+severity = "low"
+owasp = "M8"
+cwe = "CWE-942"
+masvs = "MASVS-NETWORK-1"
+pattern = '''(?i)<access\b[^>]*?\s(?:\w*:)?origin\s*=\s*["']\*["']'''
+targets = ["config"]
+description = "<access origin=\"*\"> in Cordova's config.xml lets the web app send requests to any host; Cordova's project template ships it, so it is often left in by default."
+remediation = "Replace it with <access> entries for the hosts the app needs, and set a Content-Security-Policy in index.html."
+
+[rule.test]
+vulnerable = ['<access origin="*" />', '<access :origin="*"/>']
+safe = ['<access origin="https://api.example.com" />']
+file = "config.xml"
+
+[[rule]]
+id = "CFG-013"
+title = "WebView Remote Debugging Enabled"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-489"
+masvs = "MASVS-RESILIENCE-4"
+pattern = '''"webContentsDebuggingEnabled"\s*:\s*true|setWebContentsDebuggingEnabled\s*\(\s*true\b'''
+targets = ["config", "sources"]
+description = "WebView remote debugging is on in the shipped build (Capacitor's webContentsDebuggingEnabled, or WebView.setWebContentsDebuggingEnabled(true)): anyone with USB access can inspect and script the app's web content through chrome://inspect."
+remediation = "Enable WebView debugging only in debug builds (Capacitor's default when the option is left out)."
+
+[rule.test]
+vulnerable = ['{"android": {"webContentsDebuggingEnabled": true}}']
+safe = ['{"android": {"webContentsDebuggingEnabled": false}}']
+file = "capacitor.config.json"

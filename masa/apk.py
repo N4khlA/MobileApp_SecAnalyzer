@@ -18,7 +18,8 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import archive, arsc, axml, decompile, dex, dexcode, jsbundle, native, scanner
+from . import (archive, arsc, axml, decompile, dex, dexcode, framework,
+               jsbundle, native, scanner)
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
@@ -568,6 +569,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             raise ValueError("AndroidManifest.xml not found in input")
         manifest_raw = files[manifest_path]
         result.manifest_path = manifest_path
+        result.coverage.frameworks = framework.detect(files)
         result.manifest = parse_manifest_bytes(manifest_raw)
         result.app_name = result.manifest.package
         result.summary = {
@@ -601,6 +603,10 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 hermes_blobs.append((name, data))
             elif low.endswith(".arsc"):
                 arsc_blobs.append((name, data))
+            elif low == "res/xml/config.xml" and axml.looks_like_axml(data):
+                # Cordova's config.xml, compiled: its <access> and
+                # <allow-navigation> rules are text rules
+                text_files.append((name, _xml_text(data)))
             elif scanner.is_text_ext(low):
                 if len(data) > limit:
                     _skip_large(result, name, len(data))
