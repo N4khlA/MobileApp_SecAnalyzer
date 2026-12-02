@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       # ~495 MB of apps; the key changes only when the corpus does
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: bench/apps
           key: bench-apps-${{ hashFiles('bench/corpus.json') }}
