@@ -5,11 +5,10 @@ Both tools scanned the same 32 pinned apps (`corpus.json`). MobSF v4.6.9
 default settings), which decompiles every app with jadx, ran on
 2026-11-28/29; its raw reports come from `bench/mobsf.py` and are not
 committed. masa ran without a decompiler, first as 1.4.1 (the original
-comparison, dex strings only) and again on 2026-12-02 from `main` (2.2.1
-plus unreleased work), which also reads Dalvik bytecode. The MobSF scans
+comparison, dex strings only) and again on 2026-12-02 as 2.3.0, which also reads Dalvik bytecode. The MobSF scans
 were not rerun.
 
-| | masa 1.4.1 | masa `main` (2026-12-02) | MobSF 4.6.9 |
+| | masa 1.4.1 | masa 2.3.0 | MobSF 4.6.9 |
 |---|---|---|---|
 | Recall on the 14 verified weaknesses | 8/14 (57%) | **14/14 (100%)** | 4/14 (29%) |
 | Precision on the 27 clean apps | 82% (805/977, every finding labelled) | **89%** (959/1083 labelled; 35 not labelled yet) | 70% (28/40, random sample, ±14 pts) |
@@ -32,7 +31,7 @@ The 14 weaknesses are InsecureBankv2's 13 published ones and UnCrackable
 L1's ECB mode, each verified against MobSF's decompiled code
 (`truth/*.json`, `_note`).
 
-| Weakness | masa 1.4.1 | masa `main` | MobSF (default) |
+| Weakness | masa 1.4.1 | masa 2.3.0 | MobSF (default) |
 |---|---|---|---|
 | Exported components | yes (CFG-001) | yes | yes (`explicitly_exported`) |
 | `allowBackup` | yes (CFG-002) | yes | yes (`app_allowbackup`) |

@@ -4,7 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.3.0] - 2026-12-02
+
+Bundled libraries no longer earn an app OWASP credit, cross-platform apps
+say which framework they use and how much of it masa reads, and 8 new rules
+cover FileProvider root paths, implicit broadcasts, `setResult()`, Cognito
+ids and Cordova/Capacitor configs. On the benchmark: precision 89%, recall
+97% (60/62), BIN-003 precision 78% -> 90%.
 
 ### Added
 
