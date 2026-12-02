@@ -2,28 +2,36 @@
 
 Both tools scanned the same 32 pinned apps (`corpus.json`). MobSF v4.6.9
 (Docker image `opensecurity/mobile-security-framework-mobsf:latest`,
-default settings), which decompiles every app with jadx, ran on
-2026-11-28/29; its raw reports come from `bench/mobsf.py` and are not
-committed. masa ran without a decompiler, first as 1.4.1 (the original
-comparison, dex strings only) and again on 2026-12-02 as 2.3.0, which also reads Dalvik bytecode. The MobSF scans
-were not rerun.
+still the latest on 2026-12-02, default settings), which decompiles every
+app with jadx, ran on 2026-11-28/29 and again on 2026-12-02; its raw
+reports come from `bench/mobsf.py` and are not committed. masa ran without
+a decompiler, first as 1.4.1 (the original comparison, dex strings only)
+and again on 2026-12-02 as 2.3.0, which also reads Dalvik bytecode.
+
+MobSF's rerun reproduced the first: the same findings on every app except
+two "App Link assetlinks.json file not found" items (FairEmail,
+Conversations), which depend on fetching those hosts at scan time. The
+precision sample below was drawn from the first run and still describes
+the second.
 
 | | masa 1.4.1 | masa 2.3.0 | MobSF 4.6.9 |
 |---|---|---|---|
 | Recall on the 14 verified weaknesses | 8/14 (57%) | **14/14 (100%)** | 4/14 (29%) |
 | Precision on the 27 clean apps | 82% (805/977, every finding labelled) | **89%** (959/1083 labelled; 35 not labelled yet) | 70% (28/40, random sample, ±14 pts) |
-| Total scan time, 32 apps | 500 s | **272 s** | 5,076 s |
+| Total scan time, 32 apps | 500 s | **268 s** | 5,076 s (rerun: 5,639 s) |
 | Install size | 84 KB wheel | 125 KB wheel | 0.7 GB compressed Docker image |
-| Issues reported on the 27 clean apps | 1,012 findings (710 medium or higher) | 1,118 findings (797 medium or higher) | 743 high/warning items |
+| Issues reported on the 27 clean apps | 1,012 findings (710 medium or higher) | 1,118 findings (797 medium or higher) | 743 high/warning items (rerun: 745) |
 
 masa's figures come from `bench/results/` and the labels in `truth/`
 (`python bench/run.py`, then the 32 apps that have a MobSF report). Scan
-times are on the same laptop; masa's dropped although it now decodes
+times are on the same laptop (MobSF's rerun shared it with other work for
+part of the time); masa's dropped although it now decodes
 bytecode, because 2.1.0 gave every rule literal anchors that skip most
 strings before the regex runs (`CHANGELOG.md`).
 
 The issue counts use different units: masa reports each piece of evidence,
-MobSF one item per rule per app (with the files listed inside).
+MobSF one item per rule per app (with the files listed inside); MobSF's
+count is the high and warning items of its `appsec` scorecard.
 
 ## Recall
 
@@ -87,6 +95,32 @@ certificate. False (12):
 - A content provider reported "not Protected" although it declares
   `readPermission` and `writePermission`.
 
+## A Cordova app: Acode
+
+Acode 1.13.5 (F-Droid build, `com.foxdebug.acode`), a Cordova code
+editor, was added to the benchmark on 2026-12-02 and scanned by both tools.
+masa took 61 s and reported 69 findings (49 tp, 17 fp, 3 unlabelled,
+`truth/com.foxdebug.acode.json`); MobSF took 907 s and reported 55
+high/warning items.
+
+- Both read the compiled `config.xml` and report `<access origin="*">` and
+  `<allow-navigation href="https://*/*">` (masa CFG-012 and CFG-011; MobSF
+  has its own Cordova rules). masa also reports the `http://*/*`
+  navigation entry. masa finds the file by content: resource shrinking
+  renamed it `res/ZW.xml`.
+- Both report the cleartext settings in the manifest and the network
+  security config and the missing backup rules. On components, MobSF
+  reports StrandHogg 2.0 for the main activity and each of its 16
+  launcher-icon aliases, and the 16 aliases as not protected; masa reports
+  the exported main activity once (CFG-001).
+- masa's bytecode checks name the WebView settings Cordova turns on
+  (`setAllowFileAccess`, `setAllowUniversalAccessFromFileURLs`,
+  `setJavaScriptEnabled`) and the exec plugin's `loadLibrary(path)`. Its
+  one false critical, NET-004 on Cordova's `onReceivedSslError`, is a
+  `proceed()` that runs only in debuggable builds.
+- MobSF's JavaScript rules flag `eval`, `postMessage('*')` and `innerHTML`
+  sinks in the web app, which masa has no rules for.
+
 ## Where each tool is ahead
 
 - masa reads strings in Flutter's compiled Dart code (`libapp.so`): it found
@@ -108,10 +142,10 @@ certificate. False (12):
 ## Reproducing
 
     openssl rand -hex 32 > ~/.mobsf_key && chmod 600 ~/.mobsf_key
-    sudo docker run -d --name mobsf -p 127.0.0.1:8000:8000 \
+    docker run -d --name mobsf -p 127.0.0.1:8000:8000 \
         -e MOBSF_API_KEY="$(cat ~/.mobsf_key)" \
         opensecurity/mobile-security-framework-mobsf:latest
-    python bench/mobsf.py          # ~85 min for the 32 apps
+    python bench/mobsf.py          # ~85-95 min for the 32 apps
 
 The no-skip check: remove `'com/android/', ` from `SKIP_CLASS_PATH` inside
 the container, restart it, and run

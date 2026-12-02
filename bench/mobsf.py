@@ -49,9 +49,12 @@ def scan(path, key):
     with open(path, "rb") as fh:
         up = _call("upload", key, files={"file": (os.path.basename(path), fh.read())})
     start = time.monotonic()
-    _call("scan", key, data={"hash": up["hash"], "re_scan": "1"})
+    report = _call("scan", key, data={"hash": up["hash"], "re_scan": "1"})
     seconds = round(time.monotonic() - start, 1)
-    report = _call("report_json", key, data={"hash": up["hash"]})
+    # the scan answers with the report; on 2026-12-02 MobSF 4.6.9 then
+    # returned "Report not Found" from report_json for the same hash
+    if "title" not in report:
+        report = _call("report_json", key, data={"hash": up["hash"]})
     report["_bench"] = {"seconds": seconds, "hash": up["hash"]}
     return report
 
