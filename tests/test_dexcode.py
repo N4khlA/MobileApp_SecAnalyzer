@@ -613,6 +613,24 @@ class OwnCodeTest(unittest.TestCase):
             dex, "owasp.mstg.uncrackable1", EV,
             ["sg.vantagepoint.uncrackable1.MainActivity"]))
 
+    def test_code_host_prefix_keeps_the_owner(self):
+        pp = dexcode.package_prefix
+        self.assertEqual(pp("com.example.app".split(".")), "com.example.")
+        self.assertEqual(pp("io.github.alice.app".split(".")),
+                         "io.github.alice.")
+        self.assertEqual(pp("com.github.gotify".split(".")),
+                         "com.github.gotify.")
+        self.assertEqual(pp(["app"]), "")
+        # Glide (com.github.bumptech) is not part of com.github.gotify
+        asm = DexAsm()
+        for cls in ("Lcom/github/bumptech/glide/a;",
+                    "Lcom/github/gotify/Main;"):
+            asm.method(cls, "run", "V", 1, [
+                ("const-string", 0, "AndroidKeyStore" if "gotify" in cls
+                 else "AES/GCM/NoPadding"), ("return-void",)])
+        self.assertEqual(dexcode.own_refs(asm.build(), "com.github.gotify", EV),
+                         {"AndroidKeyStore"})
+
     def test_jumbo_string_past_64k(self):
         asm = DexAsm()
         for i in range(0x10005):

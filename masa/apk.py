@@ -717,6 +717,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         all_strings, app_code = [], []
         launchers = [c["name"] for c in result.manifest.components
                      if LAUNCHER[1] in c.get("categories", [])]
+        prefixes = dexcode._app_prefixes(result.manifest.package, launchers)
+        zip_input = zipfile.is_zipfile(input_path)
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob) or dex.extract_naive(blob, 5)
             all_strings.extend(strings)
@@ -737,11 +739,9 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                          and axml.looks_like_axml(d)]
         evidence_pool = all_text + "\n" + "\n".join(all_strings) + "\n" + \
             "\n".join(xml_resources)
-        # in a built APK, jar leftovers at the root and META-INF come from
-        # libraries; a source tree's text files are the app's code
         app_pool = "\n".join(
             [c for n, c in text_files
-             if not dex_blobs or n.startswith(("assets/", "res/"))] +
+             if _app_text(n, zip_input, dex_blobs, prefixes)] +
             app_code + xml_resources)
         credit_evidence(result, evidence_pool, app_pool)
         # R8/ProGuard leaves 1-2 letter class names (Lsg/vantagepoint/a/a;)
@@ -909,6 +909,32 @@ def _resources_with(files, word):
     return [(n, d) for n, d in files.items()
             if n.startswith("res/") and n.endswith(".xml")
             and any(x in d for x in needles)]
+
+
+# folders of vendored code in a source tree
+_VENDORED = re.compile(r"(?i)(?:^|/)(?:node_modules|bower_components|Pods|"
+                       r"Carthage|vendor|third_party|thirdparty)/")
+_SOURCE_ROOTS = ("java", "kotlin", "src")
+
+
+def _app_text(name, zip_input, dex_blobs, prefixes):
+    """Whether a text file is the app's own code, for the OWASP evidence.
+    In a built APK only assets/ and res/ are (jar leftovers at the root and
+    META-INF come from libraries). In a directory, vendored folders are not,
+    and a .java/.kt/.smali file is judged by the package its path names,
+    like a class in the dex (apktool's smali/ holds the libraries too)."""
+    if zip_input:
+        return not dex_blobs or name.startswith(("assets/", "res/"))
+    if _VENDORED.search(name):
+        return False
+    if not name.endswith((".java", ".kt", ".smali")):
+        return True
+    parts = name.replace("\\", "/").split("/")
+    roots = [i for i, p in enumerate(parts[:-1])
+             if p in _SOURCE_ROOTS or p.startswith("smali")]
+    package = parts[roots[-1] + 1:-1] if roots else parts[:-1]
+    cls = "L%s;" % "/".join(package + [parts[-1].rsplit(".", 1)[0]])
+    return not dexcode._third_party(cls, prefixes)
 
 
 _CORDOVA_NEEDLES = [(w.encode(), w.encode("utf-16-le"))

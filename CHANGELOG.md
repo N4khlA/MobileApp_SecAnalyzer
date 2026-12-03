@@ -21,6 +21,20 @@ semantic versioning.
     matches in the corpus, about half are fixed markup and the rest can't be
     told apart from attacker data by a string scan.
 
+### Fixed
+
+- Apps under a code host's package (`io.github.alice.app`,
+  `com.github.gotify`) no longer count every library under the same host
+  as their own code: the owner prefix keeps a third part there
+  (`io.github.alice.`), so Glide (`com.github.bumptech`) is a library of
+  `com.github.gotify`. Used by the OWASP evidence, CRY-002 and IPC-007.
+- A source tree that also holds a built `.dex` (`app/build/...`) keeps its
+  sources as the app's own code for the OWASP evidence: `.java`/`.kt`/
+  `.smali` files are judged by the package their path names, and vendored
+  folders (`node_modules`, `Pods`, `vendor`, `third_party`) don't count.
+  Before, any dex made masa count only `assets/` and `res/`. The same rule
+  stops an apktool `smali/` folder from counting its libraries.
+
 ## [2.3.1] - 2026-12-02
 
 Cordova apps whose resources were shrunk get their config checked.

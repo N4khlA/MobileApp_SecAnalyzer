@@ -1094,13 +1094,27 @@ def _probe(indices):
                                 for m in sorted(indices) if m < 0x10000))
 
 
+# second parts that name a code host, not an owner: io.github.alice.app is
+# alice's, and io.github.bob.lib is not
+_CODE_HOSTS = {"github", "gitlab", "bitbucket", "codeberg", "sourceforge",
+               "gitee", "sr", "sourcehut"}
+
+
+def package_prefix(parts):
+    """The dotted prefix that marks a package's owner: its first two parts
+    (com.example.app -> "com.example."), three under a code host
+    (io.github.alice.app -> "io.github.alice."). "" when too short."""
+    n = 3 if len(parts) > 2 and parts[1].lower() in _CODE_HOSTS else 2
+    return ".".join(parts[:n]) + "." if len(parts) >= n else ""
+
+
 def _own(cls, package):
-    """Whether a class is in the app's own code: under the first two parts
-    of its package (com.example.app -> com.example)."""
+    """Whether a class is in the app's own code: under its package's owner
+    prefix (package_prefix)."""
     if not package:
         return True
-    prefix = ".".join(package.split(".")[:2]) + "."
-    return cls[1:-1].replace("/", ".").startswith(prefix)
+    return cls[1:-1].replace("/", ".").startswith(
+        package_prefix(package.split(".")))
 
 
 # const-class .. new-array, filled-new-array(/range)
@@ -1108,17 +1122,18 @@ _REF_TYPE = {0x1c, 0x1f, 0x20, 0x22, 0x23, 0x24, 0x25}
 
 
 def _app_prefixes(package, launchers=()):
-    """Dotted package prefixes of the app's own code: the first two parts
-    of the manifest package and of its launcher activities (UnCrackable's
-    code is in sg.vantagepoint, its package owasp.mstg)."""
+    """Dotted package prefixes of the app's own code: the owner prefix
+    (package_prefix) of the manifest package and of its launcher activities
+    (UnCrackable's code is in sg.vantagepoint, its package owasp.mstg)."""
     package = package or ""
     out = set()
     names = [package.split(".")] + [
         ((package + name) if name.startswith(".") else name).split(".")[:-1]
         for name in launchers]
     for parts in names:
-        if len(parts) >= 2 and parts[0] not in ("android", "androidx"):
-            out.add(".".join(parts[:2]) + ".")
+        prefix = package_prefix(parts)
+        if prefix and parts[0] not in ("android", "androidx"):
+            out.add(prefix)
     return tuple(sorted(out))
 
 
@@ -1273,7 +1288,7 @@ def analyze(data, filename, rules, exported=None, app_package=None):
         return []
     checks = _Checks(dex, filename, rules, sinks)
     if app_package:
-        checks.app_prefix = ".".join(app_package.split(".")[:2]) + "."
+        checks.app_prefix = package_prefix(app_package.split("."))
     targets = sinks
     for _round in range(4):
         probe = _probe(targets)

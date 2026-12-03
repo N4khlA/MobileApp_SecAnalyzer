@@ -719,3 +719,27 @@ class EvidencePatternTest(unittest.TestCase):
         for pattern, text, want in cases:
             with self.subTest(text):
                 self.assertEqual(bool(re.search(pattern, text)), want)
+
+
+class SourceTreeEvidenceTest(TempTreeMixin, unittest.TestCase):
+    """In a source tree that also holds a built dex, the app's sources count
+    as its code; vendored libraries and other packages don't."""
+
+    def test_sources_judged_by_package(self):
+        from masa.samples import DexAsm
+        asm = DexAsm()
+        asm.method("Lcom/example/app/Main;", "run", "V", 1, [("return-void",)])
+        java = "app/src/main/java/"
+        root = self.make_tree({
+            "AndroidManifest.xml": manifest(""),
+            "app/build/intermediates/classes.dex": asm.build(),
+            java + "com/example/app/Vault.java":
+                'KeyStore ks = KeyStore.getInstance("AndroidKeyStore");',
+            java + "org/vendored/Kdf.java": 'f = "PBKDF2WithHmacSHA256";',
+            "node_modules/bio/index.js": "new BiometricPrompt(a, b, c);",
+        })
+        result = analyze_apk(root, use_decompiler=False)
+        keys = {p.key for p in result.positives}
+        self.assertIn("keystore", keys)
+        self.assertNotIn("kdf", keys)
+        self.assertNotIn("biometric", keys)
