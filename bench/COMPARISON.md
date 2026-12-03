@@ -116,8 +116,9 @@ high/warning items.
 - masa's bytecode checks name the WebView settings Cordova turns on
   (`setAllowFileAccess`, `setAllowUniversalAccessFromFileURLs`,
   `setJavaScriptEnabled`) and the exec plugin's `loadLibrary(path)`. Its
-  one false critical, NET-004 on Cordova's `onReceivedSslError`, is a
-  `proceed()` that runs only in debuggable builds.
+  one false critical, NET-004 on Cordova's `onReceivedSslError`, was a
+  `proceed()` that runs only in debuggable builds; since 2026-12-03 masa
+  recognises that guard and no longer reports it.
 - MobSF's JavaScript rules flag `eval`, `postMessage('*')` and `innerHTML`
   sinks in the web app. masa had no JavaScript rules then; it now has
   INP-005 (code built at run time) and INP-006 (`postMessage` to another

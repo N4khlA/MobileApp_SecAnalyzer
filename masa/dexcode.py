@@ -750,6 +750,37 @@ def _load(stored, cls, name, static):
     return f if v is None else Phi((f, v))
 
 
+_APP_FLAGS = ("Landroid/content/pm/ApplicationInfo;", "flags")
+_FLAG_DEBUGGABLE = 2
+
+
+def _debug_only(dex, ins):
+    """Whether a method tests for a debug build: it masks
+    ApplicationInfo.flags with FLAG_DEBUGGABLE (Cordova's
+    onReceivedSslError proceeds only then), or reads BuildConfig.DEBUG.
+    Coarse on purpose: the test anywhere in the method is enough."""
+    flags = masked = debug = False
+    pc = 0
+    while pc < len(ins):
+        w = ins[pc]
+        op = w & 0xFF
+        if op == 0 and w in (0x100, 0x200, 0x300):
+            pc += _payload_len(ins, pc)
+            continue
+        if 0x52 <= op <= 0x58 and dex.field(ins[pc + 1]) == _APP_FLAGS:
+            flags = True
+        elif op == 0xdd and (ins[pc + 1] >> 8) & 0xFF == _FLAG_DEBUGGABLE:
+            masked = True                      # and-int/lit8
+        elif op == 0xd5 and ins[pc + 1] == _FLAG_DEBUGGABLE:
+            masked = True                      # and-int/lit16
+        elif 0x60 <= op <= 0x66:
+            cls, name = dex.field(ins[pc + 1])
+            debug = debug or (name == "DEBUG" and
+                              cls.endswith("/BuildConfig;"))
+        pc += _UNITS[op]
+    return (flags and masked) or debug
+
+
 def _xor_after(ins, m, window=3):
     """Whether a call to method ref m is followed, within a few
     instructions, by an xor-int: a character used as a key, not an
@@ -907,7 +938,8 @@ class _Checks:
             if args and isinstance(args[0], Const) and args[0]:
                 self.add(_WEB_FILE[name], "%s(true)" % name)
         elif name == "proceed":
-            self.add("NET-004", "SslErrorHandler.proceed()")
+            if not _debug_only(self.dex, self.dex.insns(self.code)[2]):
+                self.add("NET-004", "SslErrorHandler.proceed()")
         elif name == "getInstance":
             # libraries hash with MD5 for cache keys and checksums (Okio's
             # ByteString.md5()); the app's own code choosing MD5 is the claim

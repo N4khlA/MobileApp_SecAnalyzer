@@ -390,6 +390,23 @@ class ApiCallTest(unittest.TestCase):
             [("return-void",)])
         self.assertEqual(rules(asm), ["NET-004"])
 
+    def test_ssl_error_proceed_in_debug_builds_only(self):
+        # Cordova's SystemWebViewClient: proceed() only when
+        # (getApplicationInfo().flags & FLAG_DEBUGGABLE) != 0
+        flags = ("Landroid/content/pm/ApplicationInfo;", "flags", "I")
+        proceed = call(("Landroid/webkit/SslErrorHandler;", "proceed",
+                        "V", "V"), [2])
+        asm = DexAsm()
+        asm.method(A, "onReceivedSslError", "VLLL", 4, [
+            ("iget", 0, 3, flags), ("and-lit8", 0, 0, 2),
+            ("if-eqz", 0, "cancel")] + proceed + [
+            ("label", "cancel"), ("return-void",)])
+        debug = ("Lcom/demo/app/BuildConfig;", "DEBUG", "Z")
+        asm.method("Lcom/demo/B;", "onReceivedSslError", "VLLL", 4, [
+            ("sget", 0, debug), ("if-eqz", 0, "cancel")] + proceed + [
+            ("label", "cancel"), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
     def test_md5_in_the_apps_own_code_only(self):
         md5 = ("Ljava/security/MessageDigest;", "getInstance", "LL",
                "Ljava/security/MessageDigest;")

@@ -24,6 +24,12 @@ semantic versioning.
 
 ### Fixed
 
+- NET-004 no longer reports a `SslErrorHandler.proceed()` that only runs in
+  debug builds: the method masks `ApplicationInfo.flags` with
+  `FLAG_DEBUGGABLE` or reads `BuildConfig.DEBUG`. Cordova's
+  `SystemWebViewClient` does this, so every Cordova and Capacitor app got
+  a false critical (Acode, Logseq); NET-004's precision on the benchmark
+  goes from 67% to 100%.
 - INP-005 treats `new Function(...)` with only string literals as constant
   even when a literal holds escapes, as in PixiJS's unsafe-eval probe
   (`"return param1[param2] \x3d\x3d\x3d param3;"`).

@@ -1,5 +1,5 @@
 {
-  "_note": "Logseq 0.10.15 (F-Droid build), a Capacitor app (assets/capacitor.config.json, web app in assets/public, plus Capacitor's compiled Cordova config res/ZW.xml with <access origin=\"*\">). The Capacitor config sets no cleartext, mixed content or WebView debugging. NET-004 is fp: Cordova's onReceivedSslError proceeds only when FLAG_DEBUGGABLE. INP-005 eval(q) is Logseq's custom.js feature (evals a file from the user's graph). CFG-005 tp: librsapi.so carries the api-dev.logseq.com sync backend next to production; fp: logseq-connectivity-testing-prod, a production connectivity-check bucket. Unlabelled: NAT-009 on the Rust librsapi.so (Rust code does not use C stack protectors; whether any linked C needed one is not visible), PRI-005.",
+  "_note": "Logseq 0.10.15 (F-Droid build), a Capacitor app (assets/capacitor.config.json, web app in assets/public, plus Capacitor's compiled Cordova config res/ZW.xml with <access origin=\"*\">). The Capacitor config sets no cleartext, mixed content or WebView debugging. NET-004 was fp before masa recognised the guard (2026-12-03): Cordova's onReceivedSslError proceeds only when FLAG_DEBUGGABLE. INP-005 eval(q) is Logseq's custom.js feature (evals a file from the user's graph). CFG-005 tp: librsapi.so carries the api-dev.logseq.com sync backend next to production; fp: logseq-connectivity-testing-prod, a production connectivity-check bucket. Unlabelled: NAT-009 on the Rust librsapi.so (Rust code does not use C stack protectors; whether any linked C needed one is not visible), PRI-005.",
   "expected": {},
   "labels": {
     "7a85b137a865": "tp",
@@ -62,7 +62,6 @@
     "4ee2e39bd367": "fp",
     "2b24cbb8fba0": "fp",
     "6da8db009128": "fp",
-    "9754f0138e2f": "fp",
     "dadb0ead5467": "fp",
     "724c8bfdd607": "fp",
     "1c9c9be80301": "fp",

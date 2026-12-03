@@ -1,5 +1,5 @@
 {
-  "_note": "Acode 1.13.5 (F-Droid build), a Cordova code editor. Its compiled config.xml is res/ZW.xml (renamed by resource shrinking): <access origin=\"*\">, <allow-navigation href=\"http(s)://*/*\">. NET-004 is fp: Cordova's SystemWebViewClient.onReceivedSslError calls proceed() only when ApplicationInfo.flags & FLAG_DEBUGGABLE, and this build is not debuggable. CFG-005: Authenticator sets the auth cookie for dev.acode.app as well as acode.app. Unlabelled: PRI-005, two URL normalisations that prefix http:// to user-entered links.",
+  "_note": "Acode 1.13.5 (F-Droid build), a Cordova code editor. Its compiled config.xml is res/ZW.xml (renamed by resource shrinking): <access origin=\"*\">, <allow-navigation href=\"http(s)://*/*\">. NET-004 was fp before masa recognised the guard (2026-12-03): Cordova's SystemWebViewClient.onReceivedSslError calls proceed() only when ApplicationInfo.flags & FLAG_DEBUGGABLE, and this build is not debuggable. CFG-005: Authenticator sets the auth cookie for dev.acode.app as well as acode.app. Unlabelled: PRI-005, two URL normalisations that prefix http:// to user-entered links.",
   "expected": {},
   "labels": {
     "20154126d572": "tp",
@@ -62,7 +62,6 @@
     "bbead4219588": "fp",
     "4ba4603b4106": "fp",
     "8f6d0cc104c1": "fp",
-    "7011c92f5e1e": "fp",
     "a64d1abc3450": "fp",
     "ddc7634c89a4": "fp",
     "5fda298e56d4": "fp",

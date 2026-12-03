@@ -132,7 +132,7 @@ editor, same criteria (49 tp, 17 fp, 3 unlabelled), plus:
 |---|---|---|
 | CFG-011, CFG-012 | the compiled `config.xml` (here `res/ZW.xml`, renamed by resource shrinking) has `<allow-navigation href="http(s)://*/*">` / `<access origin="*">` | — |
 | NET-001 | the in-app preview of the user's local server (`http://${host}:${port}`) | SVG namespaces (Inkscape, Creative Commons), JSON-schema ids, an attribution link in an SVG comment, CLDR doc links |
-| NET-004 | — | Cordova's `SystemWebViewClient.onReceivedSslError`: `proceed()` only when `ApplicationInfo.flags & FLAG_DEBUGGABLE` (checked in the bytecode), and the build is not debuggable |
+| NET-004 | — | Cordova's `SystemWebViewClient.onReceivedSslError`: `proceed()` only when `ApplicationInfo.flags & FLAG_DEBUGGABLE` (checked in the bytecode), and the build is not debuggable. Since 2026-12-03 masa recognises that guard and no longer reports it |
 | CRY-006 | — | a minified JS variable named `iv` holding "Canceled" |
 | NET-007, NET-014 | — | doc comments in `cordova.js` |
 | SCP-003 | the exec plugin's `Executor.loadLibrary(path)`, which loads a native library from any path | — |
@@ -149,7 +149,7 @@ criteria (48 tp, 19 fp, 5 unlabelled), plus:
 | CFG-012 | the compiled Cordova config Capacitor ships (`res/ZW.xml`) has `<access origin="*">` (Capacitor enforces no network allow-list either) | — |
 | INP-005 | PixiJS's generated uniform-sync functions; `eval` of the user's `custom.js` | — |
 | INP-006 | Excalidraw's and reveal.js's messages to embedded iframes | — |
-| NET-004 | — | Cordova's `onReceivedSslError`, debuggable builds only (as in Acode) |
+| NET-004 | — | Cordova's `onReceivedSslError`, debuggable builds only (as in Acode; no longer reported since 2026-12-03) |
 | LOG-001, CRY-007 | — | Mixpanel logging its public project token; a "decrypt-pwd failed, salt:" error message |
 | SEC-009, SEC-010, PRI-002 | — | German UI strings ("Passwort"), "Your username:", a Mixpanel icon name |
 
