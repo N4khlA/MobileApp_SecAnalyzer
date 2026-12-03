@@ -4,7 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.4.0] - 2026-12-03
+
+JavaScript rules for hybrid apps and React Native bundles, no more false
+critical on every Cordova and Capacitor app, and library code under a code
+host's package no longer passes for the app's own. The benchmark has 40
+apps, with a Capacitor app (Logseq): precision 88%, recall 97% (60/62).
 
 ### Added
 
