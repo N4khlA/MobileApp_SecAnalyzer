@@ -64,7 +64,7 @@ severity = "low"
 owasp = "M4"
 cwe = "CWE-95"
 masvs = "MASVS-CODE-4"
-pattern = '''(?<![\w.$])(?<!function )eval\s*\(\s*(?![\s)'"`])|\bnew\s+Function\s*\(\s*(?!(?:(?:"[^"\\]*"|'[^'\\]*')\s*,\s*)*(?:"[^"\\]*"|'[^'\\]*')?\s*\))|\bset(?:Timeout|Interval)\s*\(\s*['"`]'''
+pattern = '''(?<![\w.$])(?<!function )eval\s*\(\s*(?![\s)'"`])|\bnew\s+Function\s*\(\s*(?!(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*,\s*)*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')?\s*\))|\bset(?:Timeout|Interval)\s*\(\s*['"`]'''
 targets = ["sources"]
 description = "The app's JavaScript (a hybrid app's web layer, a React Native bundle) runs code built at run time: eval() of a non-literal, new Function() with a non-literal body, or setTimeout/setInterval with a string. If any part of that string comes from a page, a message or stored data, it runs with the app's privileges, including Cordova or Capacitor plugins."
 remediation = "Parse data with JSON.parse instead of eval, pass functions to setTimeout/setInterval, and set a Content-Security-Policy without 'unsafe-eval'."
@@ -76,6 +76,7 @@ vulnerable = ['eval(message.slice(1));',
               'setTimeout("refresh()", 1000);']
 safe = ['try { return this || new Function("return this")() } catch (e) {}',
         'declare function eval(x: string): any;',
+        'f = new Function("a", "b", "return a \x3d\x3d\x3d b;");',
         'setTimeout(refresh, 1000); obj.eval(x); var y = JSON.parse(s);']
 file = "app.js"
 

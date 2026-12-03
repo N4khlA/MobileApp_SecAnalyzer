@@ -17,7 +17,7 @@
     "fp": 3,
     "hit": 0,
     "miss": 0,
-    "tp": 27,
+    "tp": 28,
     "unlabelled": 0
   },
   "BIN-004": {
@@ -45,14 +45,14 @@
     "fp": 0,
     "hit": 3,
     "miss": 0,
-    "tp": 246,
+    "tp": 247,
     "unlabelled": 0
   },
   "CFG-002": {
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 30,
+    "tp": 31,
     "unlabelled": 0
   },
   "CFG-003": {
@@ -70,10 +70,10 @@
     "unlabelled": 0
   },
   "CFG-005": {
-    "fp": 4,
+    "fp": 7,
     "hit": 1,
     "miss": 0,
-    "tp": 6,
+    "tp": 10,
     "unlabelled": 0
   },
   "CFG-006": {
@@ -108,7 +108,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 1,
+    "tp": 2,
     "unlabelled": 0
   },
   "CRY-001": {
@@ -153,6 +153,13 @@
     "tp": 18,
     "unlabelled": 0
   },
+  "CRY-007": {
+    "fp": 1,
+    "hit": 0,
+    "miss": 0,
+    "tp": 0,
+    "unlabelled": 0
+  },
   "CRY-008": {
     "fp": 0,
     "hit": 2,
@@ -189,7 +196,7 @@
     "unlabelled": 0
   },
   "INP-002": {
-    "fp": 0,
+    "fp": 1,
     "hit": 2,
     "miss": 0,
     "tp": 10,
@@ -206,14 +213,14 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 4,
+    "tp": 7,
     "unlabelled": 0
   },
   "INP-006": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 2,
+    "tp": 4,
     "unlabelled": 0
   },
   "IPC-001": {
@@ -245,7 +252,7 @@
     "unlabelled": 0
   },
   "LOG-001": {
-    "fp": 0,
+    "fp": 1,
     "hit": 4,
     "miss": 1,
     "tp": 5,
@@ -263,10 +270,10 @@
     "hit": 0,
     "miss": 0,
     "tp": 10,
-    "unlabelled": 16
+    "unlabelled": 20
   },
   "NET-001": {
-    "fp": 83,
+    "fp": 89,
     "hit": 2,
     "miss": 0,
     "tp": 44,
@@ -287,7 +294,7 @@
     "unlabelled": 0
   },
   "NET-004": {
-    "fp": 1,
+    "fp": 2,
     "hit": 1,
     "miss": 0,
     "tp": 4,
@@ -304,21 +311,21 @@
     "fp": 51,
     "hit": 0,
     "miss": 0,
-    "tp": 205,
+    "tp": 222,
     "unlabelled": 0
   },
   "NET-012": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 6,
+    "tp": 7,
     "unlabelled": 0
   },
   "NET-013": {
     "fp": 0,
     "hit": 3,
     "miss": 0,
-    "tp": 6,
+    "tp": 7,
     "unlabelled": 0
   },
   "NET-014": {
@@ -339,14 +346,14 @@
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 25,
+    "tp": 27,
     "unlabelled": 0
   },
   "PERM-001": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 82,
+    "tp": 88,
     "unlabelled": 0
   },
   "PERM-002": {
@@ -367,7 +374,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 28,
+    "tp": 29,
     "unlabelled": 0
   },
   "PRI-001": {
@@ -378,7 +385,7 @@
     "unlabelled": 0
   },
   "PRI-002": {
-    "fp": 0,
+    "fp": 1,
     "hit": 0,
     "miss": 0,
     "tp": 1,
@@ -396,7 +403,7 @@
     "hit": 0,
     "miss": 0,
     "tp": 0,
-    "unlabelled": 33
+    "unlabelled": 34
   },
   "SCP-001": {
     "fp": 0,
@@ -437,7 +444,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 2,
+    "tp": 5,
     "unlabelled": 0
   },
   "SEC-006": {
@@ -448,24 +455,31 @@
     "unlabelled": 0
   },
   "SEC-009": {
-    "fp": 0,
+    "fp": 2,
     "hit": 1,
     "miss": 0,
     "tp": 2,
+    "unlabelled": 0
+  },
+  "SEC-010": {
+    "fp": 3,
+    "hit": 0,
+    "miss": 0,
+    "tp": 0,
     "unlabelled": 0
   },
   "SEC-011": {
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 1,
+    "tp": 4,
     "unlabelled": 0
   },
   "SEC-012": {
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 1,
+    "tp": 2,
     "unlabelled": 0
   },
   "STO-001": {
@@ -486,7 +500,7 @@
     "fp": 3,
     "hit": 2,
     "miss": 0,
-    "tp": 105,
+    "tp": 109,
     "unlabelled": 14
   },
   "STO-004": {

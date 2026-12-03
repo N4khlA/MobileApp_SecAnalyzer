@@ -140,6 +140,22 @@ editor, same criteria (49 tp, 17 fp, 3 unlabelled), plus:
 Unlabelled: PRI-005, and two URL normalisations that prefix `http://` to a
 user-entered link (whether a fetch follows is not visible).
 
+Capacitor app (2026-12-03): Logseq 0.10.15, the F-Droid build, same
+criteria (48 tp, 19 fp, 5 unlabelled), plus:
+
+| Rule | tp when | fp when |
+|---|---|---|
+| CFG-005 | the `api-dev.logseq.com` sync backend compiled into `librsapi.so` next to production | `logseq-connectivity-testing-prod`, a production connectivity-check bucket |
+| CFG-012 | the compiled Cordova config Capacitor ships (`res/ZW.xml`) has `<access origin="*">` (Capacitor enforces no network allow-list either) | — |
+| INP-005 | PixiJS's generated uniform-sync functions; `eval` of the user's `custom.js` | — |
+| INP-006 | Excalidraw's and reveal.js's messages to embedded iframes | — |
+| NET-004 | — | Cordova's `onReceivedSslError`, debuggable builds only (as in Acode) |
+| LOG-001, CRY-007 | — | Mixpanel logging its public project token; a "decrypt-pwd failed, salt:" error message |
+| SEC-009, SEC-010, PRI-002 | — | German UI strings ("Passwort"), "Your username:", a Mixpanel icon name |
+
+Unlabelled: NAT-009 on the Rust `librsapi.so` (Rust does not use C stack
+protectors; whether any linked C needed one is not visible), PRI-005.
+
 JavaScript rules (2026-12-02), INP-005 and INP-006, fire only in Standard
 Notes' bundled web app (6 findings, all tp). INP-005 is tp when the code
 really is built from data: i18n plural rules compiled with `new Function`,

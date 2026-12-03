@@ -232,5 +232,11 @@
     "kind": "clean",
     "url": "https://f-droid.org/repo/com.foxdebug.acode_1011.apk",
     "sha256": "a9556f51e33f86c2c51846c98e3de3cca3d0e2e48221867dfe160df1a589c24b"
+  },
+  {
+    "name": "com.logseq.app",
+    "kind": "clean",
+    "url": "https://f-droid.org/repo/com.logseq.app_90.apk",
+    "sha256": "9cb9834d1da46447dc69f9517fb9cbcad06d5f67852c0a217274d40f862d7be1"
   }
 ]

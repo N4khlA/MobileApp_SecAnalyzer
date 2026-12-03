@@ -20,8 +20,13 @@ semantic versioning.
     findings, all true). Assignments to `innerHTML` were left out: of 192
     matches in the corpus, about half are fixed markup and the rest can't be
     told apart from attacker data by a string scan.
+- The benchmark has a Capacitor app, Logseq 0.10.15 (40 apps).
 
 ### Fixed
+
+- INP-005 treats `new Function(...)` with only string literals as constant
+  even when a literal holds escapes, as in PixiJS's unsafe-eval probe
+  (`"return param1[param2] \x3d\x3d\x3d param3;"`).
 
 - Apps under a code host's package (`io.github.alice.app`,
   `com.github.gotify`) no longer count every library under the same host

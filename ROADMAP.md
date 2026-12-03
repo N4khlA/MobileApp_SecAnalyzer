@@ -6,8 +6,8 @@ Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
-and ships as a GitHub Action. On a labelled benchmark of 39 real apps its
-findings are 89% precise. Recall is measured on the published weakness
+and ships as a GitHub Action. On a labelled benchmark of 40 real apps its
+findings are 88% precise. Recall is measured on the published weakness
 lists of four training apps: 97% (57/59) of the weaknesses masa has a rule
 for, plus 11 no rule covers.
 
@@ -171,7 +171,8 @@ self-contained module.
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),
       WebView debugging (CFG-013) and cleartext or mixed content (NET-019).
       Acode (F-Droid, Cordova) is in the benchmark: its renamed, compiled
-      config (`res/ZW.xml`) is found by content. *No Capacitor app yet.*
+      config (`res/ZW.xml`) is found by content. Logseq (F-Droid,
+      Capacitor) is in it too: detected as Capacitor, its config checked.
 - [x] Report the detected framework in the coverage block (Flutter, React
       Native, Cordova, Capacitor, Xamarin/.NET, Unity), so the report says
       how much of the app's code was read instead of looking clean.
