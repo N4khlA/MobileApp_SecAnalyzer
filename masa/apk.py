@@ -635,6 +635,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             findings[:] = [f for f in findings
                            if not (f.rule.id in ("CFG-011", "CFG-012") and
                                    (f.file or "").startswith("res/"))]
+        findings.extend(hybrid_csp_findings(files, result.coverage.frameworks))
 
         # ---- dex string tables ----
         dex_ok = 0
@@ -966,6 +967,31 @@ def _app_text(name, built, dex_blobs, prefixes):
     package = parts[root + 1:-1] if root is not None else parts[:-1]
     cls = "L%s;" % "/".join(package + [parts[-1].rsplit(".", 1)[0]])
     return not dexcode._third_party(cls, prefixes)
+
+
+# the web app's entry page: Cordova serves www/, Capacitor public/
+_WEB_ROOT = {"Cordova": "www", "Capacitor": "public"}
+_WEB_INDEX = re.compile(r"(?:^|/)(www|public)/index\.html$")
+_CSP_META = re.compile(r"""(?i)<meta\b[^>]{0,300}?http-equiv\s*=\s*["']?"""
+                       r"content-security-policy")
+
+
+def hybrid_csp_findings(files, frameworks):
+    """CFG-014: a Cordova or Capacitor web app whose entry page sets no
+    Content-Security-Policy. The shallowest www/ or public/index.html is
+    the entry page (plugins ship their own index.html deeper down)."""
+    roots = {_WEB_ROOT[f["name"]] for f in frameworks if f["name"] in _WEB_ROOT}
+    out = []
+    for root in sorted(roots):
+        pages = [n for n in files if (m := _WEB_INDEX.search(n)) and
+                 m.group(1) == root]
+        if not pages:
+            continue
+        name = min(pages, key=lambda n: (n.count("/"), n))
+        if not _CSP_META.search(scanner.decode_text(files[name][:262144])):
+            out.append(Finding(_rule("CFG-014"), file=name,
+                               evidence_type="config"))
+    return out
 
 
 _CORDOVA_NEEDLES = [(w.encode(), w.encode("utf-16-le"))

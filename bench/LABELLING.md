@@ -177,6 +177,13 @@ and this build is `com.standardnotes`. Logseq's CFG-012 is no longer
 reported (Capacitor's generated `config.xml`), nor Obtainium's NAT-007 (a
 Dart snapshot has no relocations for RELRO to protect).
 
+More hybrid checks (2026-12-04): CFG-014 fires on Acode and Logseq, both tp:
+neither entry page (`assets/www/index.html`, `assets/public/index.html`)
+sets a Content-Security-Policy, by `<meta>` or otherwise. CFG-015, CFG-016,
+CFG-017 and LOG-003 fire on no benchmark app (Acode's `<allow-intent>`
+entries are Cordova's per-scheme template; neither Capacitor config sets
+`server.url` or `loggingBehavior: "production"`).
+
 ## Review (2026-11-29)
 
 The labels above were all judged by one labeller (Claude). To estimate their

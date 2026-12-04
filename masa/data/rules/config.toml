@@ -176,3 +176,72 @@ remediation = "Enable WebView debugging only in debug builds (Capacitor's defaul
 vulnerable = ['{"android": {"webContentsDebuggingEnabled": true}}']
 safe = ['{"android": {"webContentsDebuggingEnabled": false}}']
 file = "capacitor.config.json"
+
+[[rule]]
+id = "CFG-014"
+title = "Hybrid App Web Layer Without a Content-Security-Policy"
+severity = "medium"
+owasp = "M4"
+cwe = "CWE-1021"
+masvs = "MASVS-PLATFORM-2"
+# no pattern: checked in code (the web app's index.html in a Cordova or
+# Capacitor app)
+description = "The web app of a Cordova or Capacitor app (www/ or public/index.html) sets no Content-Security-Policy, so any script that gets into a page (an injected note, a loaded file, a navigation) runs with the app's native plugins: files, camera, contacts, whatever the app installed."
+remediation = "Add a <meta http-equiv=\"Content-Security-Policy\"> to index.html that allows scripts only from 'self' (no 'unsafe-eval', no 'unsafe-inline' for scripts) and lists the hosts the app talks to in connect-src."
+
+[[rule]]
+id = "CFG-015"
+title = "Cordova Lets Web Content Launch Any Intent"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-939"
+masvs = "MASVS-PLATFORM-1"
+pattern = '''(?i)<allow-intent\b[^<>]{0,500}?\s(?:\w*:)?href\s*=\s*["']\*["']'''
+targets = ["config"]
+description = "<allow-intent href=\"*\"> in Cordova's config.xml lets any link or script in the web app hand any URL to the system, whatever its scheme (intent:, custom app schemes, market:), so injected content can drive other apps on the device. Cordova's template lists only http, https, tel, sms, mailto, geo and market."
+remediation = "List only the schemes the app needs in <allow-intent>, as Cordova's project template does."
+
+[rule.test]
+vulnerable = ['<allow-intent href="*" />', '<allow-intent :href="*"/>']
+safe = ['<allow-intent href="https://*/*" />', '<allow-intent href="tel:*" />']
+file = "config.xml"
+
+[[rule]]
+id = "CFG-016"
+title = "Capacitor Loads Its App From a Remote Server"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-829"
+masvs = "MASVS-PLATFORM-2"
+pattern = '''"server"\s*:\s*\{[^{}]{0,2000}?"url"\s*:\s*"https?://(?!localhost[:/"]|127\.0\.0\.1[:/"])'''
+pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
+targets = ["config"]
+description = "capacitor.config.json sets server.url, so the app's WebView loads its pages from that host instead of the files in the APK, and whatever that host serves can call every Capacitor plugin. Capacitor documents server.url for live reload during development; a LAN address here is a dev setting left in the release."
+remediation = "Remove server.url from release builds and ship the web app inside the package; if remote pages are needed, open them outside the Capacitor bridge."
+
+[rule.test]
+vulnerable = ['{"appId": "com.x", "server": {"url": "http://192.168.1.20:8100", "cleartext": true}}',
+              '{"appId": "com.x", "server": {"androidScheme": "https", "url": "https://app.example.com"}}']
+safe = ['{"appId": "com.x", "server": {"androidScheme": "https"}}',
+        '{"appId": "com.x", "server": {"url": "http://localhost:3000"}}',
+        '{"server": {"url": "https://api.example.com"}}']
+file = "capacitor.config.json"
+
+[[rule]]
+id = "CFG-017"
+title = "Cordova Serves Its Web App From file://"
+severity = "medium"
+owasp = "M8"
+cwe = "CWE-552"
+masvs = "MASVS-PLATFORM-2"
+pattern = '''(?i)<preference\b[^<>]{0,300}?(?:\w*:)?name\s*=\s*["']AndroidInsecureFileModeEnabled["'][^<>]{0,300}?(?:\w*:)?value\s*=\s*["']true["']'''
+targets = ["config"]
+description = "AndroidInsecureFileModeEnabled turns off cordova-android's https://localhost origin and loads the web app from file://, where any script in it can read the app's local files through XMLHttpRequest and file URLs."
+remediation = "Remove the preference (cordova-android 10+ serves the app from https://localhost) and migrate any data stored under the file:// origin."
+
+[rule.test]
+vulnerable = ['<preference name="AndroidInsecureFileModeEnabled" value="true" />',
+              '<preference :name="AndroidInsecureFileModeEnabled" :value="true"/>']
+safe = ['<preference name="AndroidInsecureFileModeEnabled" value="false" />',
+        '<preference name="AndroidLaunchMode" value="singleTask" />']
+file = "config.xml"

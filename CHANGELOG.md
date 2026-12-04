@@ -7,7 +7,25 @@ semantic versioning.
 ## [Unreleased]
 
 Fixes from a code review of 2.3.0 to 2.4.0 (two independent reviews,
-every finding reproduced before it was fixed).
+every finding reproduced before it was fixed), and five more checks for
+Cordova and Capacitor apps.
+
+### Added
+
+- **More Cordova and Capacitor checks**, covering the gaps named by a
+  mobile-pentest checklist and the reviews:
+  - CFG-014: the web app's entry page (`www/` or `public/index.html`) sets
+    no Content-Security-Policy, the main defence that keeps injected script
+    away from the native plugins. Both hybrid apps in the benchmark (Acode,
+    Logseq) have none.
+  - CFG-015: Cordova `<allow-intent href="*">` (any scheme, not the
+    template's http/https/tel/sms/mailto/geo/market).
+  - CFG-016: Capacitor `server.url` pointing at a remote or LAN host, which
+    gives that host's pages every plugin (often live reload left in).
+  - CFG-017: Cordova `AndroidInsecureFileModeEnabled`, which serves the web
+    app from `file://` again.
+  - LOG-003: Capacitor `loggingBehavior: "production"`, which logs plugin
+    calls and their arguments in release builds.
 
 ### Fixed
 

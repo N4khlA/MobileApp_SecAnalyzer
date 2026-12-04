@@ -34,3 +34,21 @@ vulnerable = ['Log.d("Sync", "started");']
 safe = ['Log.i("Sync", "started");',
         "var h=p.parseFingerprint(l);n.default.debug('x')",
         'function print() { __p += __j.call(arguments, "") }; log.debug(x)']
+
+[[rule]]
+id = "LOG-003"
+title = "Capacitor Logs Plugin Calls in Release Builds"
+severity = "low"
+owasp = "M6"
+cwe = "CWE-532"
+masvs = "MASVS-STORAGE-2"
+pattern = '''"loggingBehavior"\s*:\s*"production"'''
+pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
+targets = ["config"]
+description = "capacitor.config.json sets loggingBehavior to \"production\", so the app writes every plugin call, with its arguments and results, to the system log in release builds too. Anything passed through a plugin (tokens, file contents, form data) can end up in logcat."
+remediation = "Use the default \"debug\" (or \"none\"), so release builds don't log plugin calls."
+
+[rule.test]
+vulnerable = ['{"appId": "com.x", "loggingBehavior": "production"}']
+safe = ['{"appId": "com.x", "loggingBehavior": "debug"}', '{"loggingBehavior": "production"}']
+file = "capacitor.config.json"

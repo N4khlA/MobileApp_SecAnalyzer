@@ -1,6 +1,6 @@
 # masa roadmap
 
-Where masa is today (v2.4.0, on PyPI as `masa-scan`): 111 rules, the
+Where masa is today (v2.4.0 on PyPI as `masa-scan`, plus `main`): 116 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,

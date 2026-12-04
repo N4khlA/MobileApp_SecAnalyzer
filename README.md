@@ -22,7 +22,7 @@ It automatically evaluates application binaries and source code against the **OW
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **React Native Bundles**: a plain JavaScript bundle (`index.android.bundle`, `main.jsbundle`) is scanned as source up to 64 MiB, with snippets cut around the match on minified lines and translation tables recognised as such. A Hermes bytecode bundle is recognised by its magic bytes and its string table is scanned (noted in the coverage block, since its code isn't analysed).
-- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, WebView debugging and cleartext; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
+- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, `<allow-intent href="*">`, WebView debugging, cleartext, a remote `server.url`, `file://` mode and release logging, and the web app's `index.html` for a missing Content-Security-Policy; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
 - **Binary Hardening**: PIE, RELRO, NX stack and stack canaries on ELF; encryption, stack canaries and ARC on Mach-O; APK signature scheme (v1-only / Janus).
 - **OWASP Mobile Top 10 Compliance**: Scores app posture across all 10 categories (M1-M10) with positive security control detection (Keystore, Keychain, AEAD ciphers, Biometrics, Pinning). Code-level controls are credited only when the app's own code uses them, not when a bundled library merely ships them; the report notes the ones seen only in libraries.
@@ -233,7 +233,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **88%** (1,330/1,513) |
+| Precision (findings that are true) | **88%** (1,332/1,515) |
 | Documented weaknesses found, one by one (four training apps) | **97%** (57/59) |
 | ... and documented weaknesses no masa rule covers | 11 more |
 | Recall per app and rule (all vulnerable apps) | 97% (60/62) |

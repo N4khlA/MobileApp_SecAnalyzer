@@ -16,7 +16,14 @@ import tempfile
 
 from . import archive, framework, jsbundle, native, scanner
 from . import plist as bplist
-from .apk import AnalysisResult, _dedupe, _rule, biometric_binding_finding, credit_evidence
+from .apk import (
+    AnalysisResult,
+    _dedupe,
+    _rule,
+    biometric_binding_finding,
+    credit_evidence,
+    hybrid_csp_findings,
+)
 from .coverage import TOO_LARGE, human_size, is_media
 from .models import Finding, PositiveCheck
 from .rules import ALL_RULES
@@ -160,6 +167,7 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                     text_files.append((name, scanner.decode_text(data)))
 
         scanner_.scan_all(text_files, findings)
+        findings.extend(hybrid_csp_findings(files, result.coverage.frameworks))
         result.binaries = [{"file": n, "info": i} for n, i in binaries]
 
         # ---- provisioning profile / entitlements ----

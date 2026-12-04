@@ -315,6 +315,30 @@ class TestFallbackScans(_Fixture):
         self.assertEqual(build_sarif(data)["runs"][0]["properties"]
                          ["coverage"]["frameworks"], ["Cordova"])
 
+    def test_hybrid_web_app_without_csp(self):
+        path = os.path.join(self.tmp, "csp.apk")
+        shutil.copy(self.apk, path)
+        page = b"<html><head><title>x</title></head><body></body></html>"
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("assets/www/cordova.js", b"")
+            zf.writestr("assets/www/index.html", page)
+            # a plugin's own page is not the app's entry page
+            zf.writestr("assets/www/plugins/p/www/index.html", page)
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertEqual([f.file for f in result.findings
+                          if f.rule.id == "CFG-014"], ["assets/www/index.html"])
+
+    def test_hybrid_web_app_with_csp(self):
+        path = os.path.join(self.tmp, "csp-ok.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("assets/capacitor.config.json", b'{"appId": "x"}')
+            zf.writestr("assets/public/index.html", (
+                b'<html><head><meta http-equiv="Content-Security-Policy" '
+                b"content=\"default-src 'self'\"></head></html>"))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertNotIn("CFG-014", {f.rule.id for f in result.findings})
+
     def test_cordova_config_without_access_is_checked(self):
         from masa.samples import compile_xml
         path = os.path.join(self.tmp, "nav.apk")
