@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
-## [Unreleased]
+## [2.5.0] - 2026-12-04
 
 Fixes from a code review of 2.3.0 to 2.4.0 (two independent reviews,
 every finding reproduced before it was fixed), and five more checks for
