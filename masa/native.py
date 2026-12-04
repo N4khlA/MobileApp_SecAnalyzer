@@ -50,9 +50,25 @@ _WEAK_IMPORT = re.compile(r"(?i)(?<![A-Za-z0-9])(?:MD4|MD5|DES|RC4|SHA-?1|3DES)"
                           r"(?![A-Za-z0-9])")
 
 
+def _dart_elf(data):
+    """Exports _kDart*Snapshot* and imports nothing, from a parsed .dynsym
+    (never from "couldn't parse")."""
+    syms = elf_dynsym(data)
+    return bool(syms) and not syms[0] and any(
+        "kDart" in n and "Snapshot" in n for n in syms[1])
+
+
 def elf_imports(data):
     """Names of undefined dynamic symbols (.dynsym entries with st_shndx 0):
     what the library calls in other libraries, not what it implements."""
+    syms = elf_dynsym(data)
+    return syms[0] if syms else set()
+
+
+def elf_dynsym(data):
+    """(imports, exports) from the dynamic symbol table: undefined and
+    defined names. None when there is no .dynsym or it can't be read, so a
+    caller can tell "imports nothing" from "couldn't tell"."""
     try:
         is64 = data[4] == 2
         e = "<" if data[5] == 1 else ">"
@@ -72,11 +88,12 @@ def elf_imports(data):
                 (_n, typ, _f, _a, off, size, link, _i, _al,
                  entsize) = struct.unpack_from(e + "IIIIIIIIII", data, o)
             secs.append((typ, off, size, link, entsize))
-        names = set()
+        names, defined, seen = set(), set(), False
         for typ, off, size, link, entsize in secs:
             if typ != SHT_DYNSYM or not entsize or link >= len(secs):
                 continue
             stroff, strsize = secs[link][1], secs[link][2]
+            seen = True
             for j in range(1, size // entsize):
                 so = off + j * entsize
                 if is64:
@@ -85,14 +102,15 @@ def elf_imports(data):
                 else:
                     st_name, _v, _s, _info, _other, shndx = struct.unpack_from(
                         e + "IIIBBH", data, so)
-                if shndx == 0 and 0 < st_name < strsize:
+                if 0 < st_name < strsize:
                     start = stroff + st_name
                     end = data.find(b"\0", start, stroff + strsize)
-                    names.add(data[start:end if end >= 0 else stroff + strsize]
-                              .decode("ascii", "replace"))
-        return names
+                    name = data[start:end if end >= 0 else stroff + strsize] \
+                        .decode("ascii", "replace")
+                    (names if shndx == 0 else defined).add(name)
+        return (names, defined) if seen else None
     except (struct.error, IndexError):
-        return set()
+        return None
 
 
 def elf_info(data):
@@ -221,12 +239,15 @@ def analyze_binary(data, filename):
     if data.startswith(b"\x7fELF"):
         info = elf_info(data)
         if info is not None:
+            # a Flutter AOT snapshot (libapp.so): no C compiler made it and
+            # it has no relocations, so canary and RELRO checks don't apply
+            info["dart_aot"] = _dart_elf(data)
             if not info["pie"]:
                 findings.append(Finding(_STRUCTURAL_RULES["non_pie"],
                                         file=filename,
                                         evidence_type="binary",
                                         extra={"binary_protection": "non_pie"}))
-            if not info["relro"]:
+            if not info["relro"] and not info["dart_aot"]:
                 findings.append(Finding(_STRUCTURAL_RULES["no_relro"],
                                         file=filename,
                                         evidence_type="binary",
@@ -236,8 +257,6 @@ def analyze_binary(data, filename):
                                         file=filename,
                                         evidence_type="binary",
                                         extra={"binary_protection": "exec_stack"}))
-            info["dart_aot"] = is_dart_aot(info.get("strings", []),
-                                           info["imports"])
             if not info["dart_aot"]:
                 _hardening_findings(info.get("strings", []), filename,
                                     findings, check_arc=False)

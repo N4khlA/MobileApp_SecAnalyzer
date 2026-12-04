@@ -11,7 +11,7 @@ from typing import Dict, Iterable, List
 # name, file path regex (matched on "/" + lowercased path), what masa reads
 _FRAMEWORKS = [
     ("Flutter",
-     r"/libflutter\.so$|/libapp\.so$|/flutter\.framework/|/flutter_assets/",
+     r"/libflutter\.so$|/flutter\.framework/|/flutter_assets/",
      "the app's Dart code is compiled into libapp.so (App.framework on "
      "iOS): its strings are scanned, its logic is not analysed"),
     ("React Native",

@@ -315,13 +315,23 @@ class TestFallbackScans(_Fixture):
         self.assertEqual(build_sarif(data)["runs"][0]["properties"]
                          ["coverage"]["frameworks"], ["Cordova"])
 
+    def test_cordova_config_without_access_is_checked(self):
+        from masa.samples import compile_xml
+        path = os.path.join(self.tmp, "nav.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("res/a1.xml", compile_xml(
+                '<widget><allow-navigation href="*"/></widget>'))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertIn("CFG-011", {f.rule.id for f in result.findings})
+
     def test_capacitor_config_is_checked(self):
         path = os.path.join(self.tmp, "cap.apk")
         shutil.copy(self.apk, path)
         with zipfile.ZipFile(path, "a") as zf:
             zf.writestr("assets/public/cordova.js", b"")
             zf.writestr("assets/capacitor.config.json", json.dumps({
-                "server": {"cleartext": True},
+                "appId": "com.example.app", "server": {"cleartext": True},
                 "android": {"webContentsDebuggingEnabled": True}}))
         result = _quiet(analyze_apk, path, use_decompiler=False)
         ids = {f.rule.id for f in result.findings}
@@ -513,8 +523,6 @@ class TestHumanSize(unittest.TestCase):
         self.assertEqual(coverage.human_size(3 * 1024 ** 3), "3 GiB")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestFrameworks(unittest.TestCase):
@@ -547,3 +555,7 @@ class TestFrameworks(unittest.TestCase):
         self.assertFalse(is_dart_aot(["main"], []))
         self.assertTrue(is_dart_aot(snap))              # Mach-O: no imports
         self.assertFalse(is_dart_aot(snap + ["_malloc"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

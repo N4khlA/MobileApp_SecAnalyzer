@@ -99,7 +99,7 @@ certificate. False (12):
 
 Acode 1.13.5 (F-Droid build, `com.foxdebug.acode`), a Cordova code
 editor, was added to the benchmark on 2026-12-02 and scanned by both tools.
-masa took 61 s and reported 69 findings (49 tp, 17 fp, 3 unlabelled,
+masa took 61 s and reported 69 findings (now 50 tp, 16 fp, 3 unlabelled,
 `truth/com.foxdebug.acode.json`); MobSF took 907 s and reported 55
 high/warning items.
 

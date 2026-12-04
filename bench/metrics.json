@@ -108,7 +108,14 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 2,
+    "tp": 1,
+    "unlabelled": 0
+  },
+  "CFG-013": {
+    "fp": 1,
+    "hit": 0,
+    "miss": 0,
+    "tp": 0,
     "unlabelled": 0
   },
   "CRY-001": {
@@ -213,7 +220,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 7,
+    "tp": 9,
     "unlabelled": 0
   },
   "INP-006": {
@@ -262,7 +269,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 3,
+    "tp": 2,
     "unlabelled": 0
   },
   "NAT-009": {

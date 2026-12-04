@@ -126,7 +126,8 @@ extras and no target, the caller's Intent passed to `setResult()`, a pool id,
 (`res/8G.xml`) are tp: each is the app's own config, checked by decoding it.
 
 Cordova app (2026-12-02): Acode 1.13.5, the F-Droid build of a Cordova code
-editor, same criteria (49 tp, 17 fp, 3 unlabelled), plus:
+editor, same criteria (now 50 tp, 16 fp, 3 unlabelled: NET-004 is no
+longer reported, INP-005 was added), plus:
 
 | Rule | tp when | fp when |
 |---|---|---|
@@ -141,7 +142,8 @@ Unlabelled: PRI-005, and two URL normalisations that prefix `http://` to a
 user-entered link (whether a fetch follows is not visible).
 
 Capacitor app (2026-12-03): Logseq 0.10.15, the F-Droid build, same
-criteria (48 tp, 19 fp, 5 unlabelled), plus:
+criteria (now 51 tp, 18 fp, 5 unlabelled over 74 findings, 70 distinct
+fingerprints: some evidence repeats in one file), plus:
 
 | Rule | tp when | fp when |
 |---|---|---|
@@ -156,14 +158,24 @@ criteria (48 tp, 19 fp, 5 unlabelled), plus:
 Unlabelled: NAT-009 on the Rust `librsapi.so` (Rust does not use C stack
 protectors; whether any linked C needed one is not visible), PRI-005.
 
-JavaScript rules (2026-12-02), INP-005 and INP-006, fire only in Standard
-Notes' bundled web app (6 findings, all tp). INP-005 is tp when the code
+JavaScript rules (2026-12-02), INP-005 and INP-006, first fired only in
+Standard Notes' bundled web app (6 findings, all tp), then in Logseq (5), and
+after the review fixes also in Acode (its console's `window.eval(t)` of what
+the user types) and Jitsi Meet (`eval` of the config text it fetches from
+its server): 13, all tp. INP-005 is tp when the code
 really is built from data: i18n plural rules compiled with `new Function`,
 kendo's `new Function("return "+t)`, d3's row parser, a `setImmediate`
 polyfill that turns a string into a function. INP-006 is tp when a message
 goes to another window with `"*"`: the editor iframe (`this.window`) and the
 parent window. Constant code (`new Function("return this")`) and posting to
 the app's own window are excluded by the patterns, not labelled fp.
+
+Review fixes (2026-12-03): CFG-013 now reads the bytecode and fires once,
+on Standard Notes' `MainApplication.onCreate`. It is fp: the call runs only
+when the package name equals `com.standardnotes.dev`, a development flavour,
+and this build is `com.standardnotes`. Logseq's CFG-012 is no longer
+reported (Capacitor's generated `config.xml`), nor Obtainium's NAT-007 (a
+Dart snapshot has no relocations for RELRO to protect).
 
 ## Review (2026-11-29)
 

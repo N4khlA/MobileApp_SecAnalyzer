@@ -135,7 +135,8 @@ _BIOMETRIC = {"Landroidx/biometric/BiometricPrompt;": "VL",       # no CryptoObj
               _FRAMEWORK_BIOMETRIC: "VLLL"}
 _SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE | set(_WEB_FILE) |
                {"putString", "setJavaScriptEnabled", "<init>", "loadUrl",
-                "proceed", "getInstance", "authenticate", "createPackageContext",
+                "proceed", "setWebContentsDebuggingEnabled",
+                "getInstance", "authenticate", "createPackageContext",
                 "loadClass", "charAt", "newPlainText", "newHtmlText",
                 "registerReceiver", "addAction", "put", "setReadable",
                 "setWritable", "putExtra", "setPackage", "setComponent",
@@ -446,6 +447,8 @@ def _sink(ref):
         return shorty == "VZ"
     if name == "proceed":
         return cls == "Landroid/webkit/SslErrorHandler;"
+    if name == "setWebContentsDebuggingEnabled":
+        return cls == "Landroid/webkit/WebView;" and shorty == "VZ"
     if name == "getInstance":
         return cls == "Ljava/security/MessageDigest;"
     if name == "authenticate":
@@ -751,34 +754,53 @@ def _load(stored, cls, name, static):
 
 
 _APP_FLAGS = ("Landroid/content/pm/ApplicationInfo;", "flags")
+_PROCEED = ("Landroid/webkit/SslErrorHandler;", "proceed")
+_REMOTE_DEBUG = ("Landroid/webkit/WebView;", "setWebContentsDebuggingEnabled")
 _FLAG_DEBUGGABLE = 2
 
 
-def _debug_only(dex, ins):
-    """Whether a method tests for a debug build: it masks
-    ApplicationInfo.flags with FLAG_DEBUGGABLE (Cordova's
-    onReceivedSslError proceeds only then), or reads BuildConfig.DEBUG.
-    Coarse on purpose: the test anywhere in the method is enough."""
-    flags = masked = debug = False
+def _debug_only(dex, ins, target):
+    """Whether every call to target (a (class, name) method) in a method
+    sits in the branch taken when ApplicationInfo.flags & FLAG_DEBUGGABLE
+    is set: Cordova's onReceivedSslError proceeds, and its WebView engine
+    enables remote debugging, only then. The register holding flags is
+    followed into an and-int with 2 and the if-eqz/if-nez that tests it.
+    BuildConfig.DEBUG is not a guard here: release builds inline it, so a
+    remaining read means a debug build, where the call does run."""
+    flags, masked, regions, calls = set(), set(), [], []
     pc = 0
-    while pc < len(ins):
-        w = ins[pc]
-        op = w & 0xFF
-        if op == 0 and w in (0x100, 0x200, 0x300):
-            pc += _payload_len(ins, pc)
-            continue
-        if 0x52 <= op <= 0x58 and dex.field(ins[pc + 1]) == _APP_FLAGS:
-            flags = True
-        elif op == 0xdd and (ins[pc + 1] >> 8) & 0xFF == _FLAG_DEBUGGABLE:
-            masked = True                      # and-int/lit8
-        elif op == 0xd5 and ins[pc + 1] == _FLAG_DEBUGGABLE:
-            masked = True                      # and-int/lit16
-        elif 0x60 <= op <= 0x66:
-            cls, name = dex.field(ins[pc + 1])
-            debug = debug or (name == "DEBUG" and
-                              cls.endswith("/BuildConfig;"))
-        pc += _UNITS[op]
-    return (flags and masked) or debug
+    try:
+        while pc < len(ins):
+            w = ins[pc]
+            op = w & 0xFF
+            if op == 0 and w in (0x100, 0x200, 0x300):
+                pc += _payload_len(ins, pc)
+                continue
+            if 0x52 <= op <= 0x58 and dex.field(ins[pc + 1]) == _APP_FLAGS:
+                flags.add((w >> 8) & 0xF)            # iget vA, vB, flags
+            elif op == 0xdd:                          # and-int/lit8 vAA, vBB
+                src, lit = ins[pc + 1] & 0xFF, (ins[pc + 1] >> 8) & 0xFF
+                if src in flags and lit == _FLAG_DEBUGGABLE:
+                    masked.add((w >> 8) & 0xFF)
+            elif op == 0xd5:                          # and-int/lit16 vA, vB
+                if (w >> 12) & 0xF in flags and \
+                        ins[pc + 1] == _FLAG_DEBUGGABLE:
+                    masked.add((w >> 8) & 0xF)
+            elif op in (0x38, 0x39) and (w >> 8) & 0xFF in masked:
+                off = ins[pc + 1] - 0x10000 if ins[pc + 1] & 0x8000 \
+                    else ins[pc + 1]
+                if op == 0x38 and off > 0:        # if-eqz: skips the block
+                    regions.append((pc + 2, pc + off))
+                elif op == 0x39 and off > 0:      # if-nez: jumps into it
+                    regions.append((pc + off, pc + off + 32))
+            elif 0x6e <= op <= 0x78 and op != 0x73 and \
+                    dex.method(ins[pc + 1])[:2] == target:
+                calls.append(pc)
+            pc += _UNITS[op]
+    except (IndexError, struct.error, ValueError):
+        return False
+    return bool(calls) and all(any(a <= c < b for a, b in regions)
+                               for c in calls)
 
 
 def _xor_after(ins, m, window=3):
@@ -855,6 +877,7 @@ class _Checks:
         self.name = ""           # current method's name
         self.code = 0            # its code offset
         self.own = True          # in the app's own package
+        self.debuggable = False  # android:debuggable="true": debug paths run
         self.pkg_ctx = None      # method that called createPackageContext
         self.custom_action = None  # (method, action) of an app-defined filter
         self.bcast = {}          # method -> {"action", "extras", "explicit"}
@@ -938,8 +961,17 @@ class _Checks:
             if args and isinstance(args[0], Const) and args[0]:
                 self.add(_WEB_FILE[name], "%s(true)" % name)
         elif name == "proceed":
-            if not _debug_only(self.dex, self.dex.insns(self.code)[2]):
+            if self.debuggable or not _debug_only(
+                    self.dex, self.dex.insns(self.code)[2], _PROCEED):
                 self.add("NET-004", "SslErrorHandler.proceed()")
+        elif name == "setWebContentsDebuggingEnabled":
+            # the app's own call: Cordova's engine makes it for debuggable
+            # builds only, and other libraries' calls are theirs to explain
+            if self.own and args and isinstance(args[0], Const) and \
+                    args[0] and (self.debuggable or not _debug_only(
+                        self.dex, self.dex.insns(self.code)[2], _REMOTE_DEBUG)):
+                self.add("CFG-013",
+                         "WebView.setWebContentsDebuggingEnabled(true)")
         elif name == "getInstance":
             # libraries hash with MD5 for cache keys and checksums (Okio's
             # ByteString.md5()); the app's own code choosing MD5 is the claim
@@ -1129,14 +1161,16 @@ def _probe(indices):
 # second parts that name a code host, not an owner: io.github.alice.app is
 # alice's, and io.github.bob.lib is not
 _CODE_HOSTS = {"github", "gitlab", "bitbucket", "codeberg", "sourceforge",
-               "gitee", "sr", "sourcehut"}
+               "gitee", "sourcehut"}
 
 
 def package_prefix(parts):
     """The dotted prefix that marks a package's owner: its first two parts
     (com.example.app -> "com.example."), three under a code host
     (io.github.alice.app -> "io.github.alice."). "" when too short."""
-    n = 3 if len(parts) > 2 and parts[1].lower() in _CODE_HOSTS else 2
+    host = len(parts) > 2 and (parts[1].lower() in _CODE_HOSTS or
+                               parts[:2] == ["ht", "sr"])     # sourcehut
+    n = 3 if host else 2
     return ".".join(parts[:n]) + "." if len(parts) >= n else ""
 
 
@@ -1303,7 +1337,8 @@ def _seed(name, shorty, kind):
     return None
 
 
-def analyze(data, filename, rules, exported=None, app_package=None):
+def analyze(data, filename, rules, exported=None, app_package=None,
+            debuggable=False):
     """Findings from the bytecode of one dex file. rules maps rule id to
     the Rule objects findings should carry; exported maps the class
     descriptors of exported components to their kind ("activity",
@@ -1319,6 +1354,7 @@ def analyze(data, filename, rules, exported=None, app_package=None):
     if not sinks:
         return []
     checks = _Checks(dex, filename, rules, sinks)
+    checks.debuggable = debuggable
     if app_package:
         checks.app_prefix = package_prefix(app_package.split("."))
     targets = sinks

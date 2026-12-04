@@ -64,7 +64,8 @@ severity = "low"
 owasp = "M4"
 cwe = "CWE-95"
 masvs = "MASVS-CODE-4"
-pattern = '''(?<![\w.$])(?<!function )eval\s*\(\s*(?![\s)'"`])|\bnew\s+Function\s*\(\s*(?!(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*,\s*)*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')?\s*\))|\bset(?:Timeout|Interval)\s*\(\s*['"`]'''
+pattern = '''(?:(?<![\w.$])|(?<=\bwindow\.)|(?<=\bself\.)|(?<=\bglobalThis\.))(?<!function )eval\s*\(\s*(?!\))(?!(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\$]|\\.|\$(?!\{))*`)\s*\))(?![^()]{0,200}\)\s*\{)|\bnew\s+Function\s*\(\s*(?!(?:(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*,\s*)*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')?\s*\))|\bset(?:Timeout|Interval)\s*\(\s*['"`]'''
+pattern-not = '''^\s*(?://|/?\*)'''
 targets = ["sources"]
 description = "The app's JavaScript (a hybrid app's web layer, a React Native bundle) runs code built at run time: eval() of a non-literal, new Function() with a non-literal body, or setTimeout/setInterval with a string. If any part of that string comes from a page, a message or stored data, it runs with the app's privileges, including Cordova or Capacitor plugins."
 remediation = "Parse data with JSON.parse instead of eval, pass functions to setTimeout/setInterval, and set a Content-Security-Policy without 'unsafe-eval'."
@@ -73,11 +74,17 @@ remediation = "Parse data with JSON.parse instead of eval, pass functions to set
 vulnerable = ['eval(message.slice(1));',
               'return new Function("return " + t)();',
               't = new Function("n", "args", body);',
-              'setTimeout("refresh()", 1000);']
+              'setTimeout("refresh()", 1000);',
+              'var o = eval("(" + xhr.responseText + ")");',
+              'window.eval(code);',
+              'eval(`${src}`);']
 safe = ['try { return this || new Function("return this")() } catch (e) {}',
         'declare function eval(x: string): any;',
         'f = new Function("a", "b", "return a \x3d\x3d\x3d b;");',
-        'setTimeout(refresh, 1000); obj.eval(x); var y = JSON.parse(s);']
+        'setTimeout(refresh, 1000); obj.eval(x); var y = JSON.parse(s);',
+        'class Calc { eval(expr) { return this.run(expr); } }',
+        '// eval(x) would be faster here',
+        'eval("1 + 1"); eval(`2 * 3`);']
 file = "app.js"
 
 [[rule]]
@@ -87,7 +94,7 @@ severity = "medium"
 owasp = "M4"
 cwe = "CWE-923"
 masvs = "MASVS-PLATFORM-2"
-pattern = '''(?:\b(?:parent|opener|top)|\.contentWindow|\.window|\bframes\[[^\]]+\])\.postMessage\s*\((?:[^()]|\([^()]*\))*?,\s*['"`]\*['"`]'''
+pattern = '''(?:\b(?:parent|opener|top)|\.contentWindow|\.window|\.source|\bframes\[[^\]]{1,40}\])\.postMessage\s*\((?:[^()]|\((?:[^()]|\([^()]{0,300}\)){0,300}\)){0,600}?,\s*['"`]\*['"`]'''
 targets = ["sources"]
 description = "The app's JavaScript posts a message to another window (a parent, opener or iframe) with target origin \"*\", so whatever page is loaded in that window receives it, including a page an attacker navigated it to."
 remediation = "Pass the receiving page's exact origin as postMessage's second argument, and check event.origin on the receiving side."
@@ -95,7 +102,9 @@ remediation = "Pass the receiving page's exact origin as postMessage's second ar
 [rule.test]
 vulnerable = ['window.parent.postMessage({mountedAuthView: true}, "*");',
               'this.window.postMessage(JSON.stringify(e), "*");',
-              "frame.contentWindow.postMessage(note, '*');"]
+              "frame.contentWindow.postMessage(note, '*');",
+              'parent.postMessage(JSON.stringify({a: f(x)}), "*");',
+              'window.addEventListener("message", e => e.source.postMessage(reply, "*"));']
 safe = ['t.postMessage("", "*");',
         'window.postMessage(n + e, "*");',
         'window.parent.postMessage(data, "https://app.example.com");']

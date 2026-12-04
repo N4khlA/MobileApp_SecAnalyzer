@@ -390,22 +390,56 @@ class ApiCallTest(unittest.TestCase):
             [("return-void",)])
         self.assertEqual(rules(asm), ["NET-004"])
 
+    FLAGS = ("Landroid/content/pm/ApplicationInfo;", "flags", "I")
+    PROCEED = ("Landroid/webkit/SslErrorHandler;", "proceed", "V", "V")
+    LOG = ("Landroid/util/Log;", "d", "ILL", "I")
+
+    def guarded(self, body, after=()):
+        """iget flags; and 2; if-eqz skip; body; skip: after"""
+        return ([("iget", 0, 3, self.FLAGS), ("and-lit8", 0, 0, 2),
+                 ("if-eqz", 0, "skip")] + body +
+                [("label", "skip")] + list(after) + [("return-void",)])
+
     def test_ssl_error_proceed_in_debug_builds_only(self):
         # Cordova's SystemWebViewClient: proceed() only when
         # (getApplicationInfo().flags & FLAG_DEBUGGABLE) != 0
-        flags = ("Landroid/content/pm/ApplicationInfo;", "flags", "I")
-        proceed = call(("Landroid/webkit/SslErrorHandler;", "proceed",
-                        "V", "V"), [2])
         asm = DexAsm()
-        asm.method(A, "onReceivedSslError", "VLLL", 4, [
-            ("iget", 0, 3, flags), ("and-lit8", 0, 0, 2),
-            ("if-eqz", 0, "cancel")] + proceed + [
-            ("label", "cancel"), ("return-void",)])
+        asm.method(A, "onReceivedSslError", "VLLL", 4,
+                   self.guarded(call(self.PROCEED, [2])))
+        self.assertEqual(rules(asm), [])
+        # a debuggable build takes that branch: report it
+        self.assertEqual(
+            [f.rule.id for f in dexcode.analyze(
+                asm.build(), "classes.dex", BY_ID, debuggable=True)],
+            ["NET-004"])
+
+    def test_ssl_error_proceed_outside_the_guard(self):
+        # the flag test guards only a log line; proceed() always runs
+        asm = DexAsm()
+        asm.method(A, "onReceivedSslError", "VLLL", 4, self.guarded(
+            [("const-string", 1, "t")] + call(self.LOG, [1, 1], "static"),
+            after=call(self.PROCEED, [2])))
+        # BuildConfig.DEBUG survives only in debug builds, where it runs
         debug = ("Lcom/demo/app/BuildConfig;", "DEBUG", "Z")
         asm.method("Lcom/demo/B;", "onReceivedSslError", "VLLL", 4, [
-            ("sget", 0, debug), ("if-eqz", 0, "cancel")] + proceed + [
-            ("label", "cancel"), ("return-void",)])
-        self.assertEqual(rules(asm), [])
+            ("sget", 0, debug), ("if-eqz", 0, "skip")] +
+            call(self.PROCEED, [2]) + [("label", "skip"), ("return-void",)])
+        self.assertEqual(rules(asm), ["NET-004", "NET-004"])
+
+    def test_remote_debugging_in_the_apps_own_code(self):
+        debug_on = [("const4", 0, 1)] + call(
+            ("Landroid/webkit/WebView;", "setWebContentsDebuggingEnabled",
+             "VZ", "V"), [0], "static")
+        asm = DexAsm()
+        asm.method("Lcom/demo/app/Main;", "onCreate", "VL", 2,
+                   debug_on + [("return-void",)])
+        # Cordova's engine, a library, enables it for debuggable builds
+        asm.method("Lorg/apache/cordova/engine/SystemWebViewEngine;",
+                   "enableRemoteDebugging", "V", 2,
+                   debug_on + [("return-void",)])
+        found = [f.rule.id for f in dexcode.analyze(
+            asm.build(), "classes.dex", BY_ID, app_package="com.demo.app")]
+        self.assertEqual(found, ["CFG-013"])
 
     def test_md5_in_the_apps_own_code_only(self):
         md5 = ("Ljava/security/MessageDigest;", "getInstance", "LL",

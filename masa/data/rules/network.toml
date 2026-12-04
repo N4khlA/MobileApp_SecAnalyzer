@@ -83,13 +83,17 @@ severity = "critical"
 owasp = "M5"
 cwe = "CWE-295"
 masvs = "MASVS-NETWORK-1"
-pattern = '(?i)(?:checkServerTrusted\s*\(\s*[^)]*\)\s*\{\s*\}|TrustManager\[\]\s*\{|trustAllCerts|TrustAllCerts|trustAllCertificates|allowAllCertificates|setAllowsAnyHTTPSCertificate|kCFStreamSSLAllowsAnyRoot|SecPolicySetTrust)|(?:onReceivedSslError[^}]*proceed\s*\(\s*\))'
+pattern = '(?i)(?:checkServerTrusted\s*\(\s*[^)]*\)\s*\{\s*\}|TrustManager\[\]\s*\{|trustAllCerts|TrustAllCerts|trustAllCertificates|allowAllCertificates|setAllowsAnyHTTPSCertificate|kCFStreamSSLAllowsAnyRoot|SecPolicySetTrust)|(?:onReceivedSslError(?:(?!FLAG_DEBUGGABLE|\.flags\s*&\s*2\b)[^}]){0,800}?proceed\s*\(\s*\))'
 description = "The app accepts any TLS certificate, making man-in-the-middle attack trivial (public Wi-Fi, DNS spoofing)."
 remediation = "Validate certificates against the system trust store and pin public keys."
 
 [rule.test]
-vulnerable = ['TrustManager[] trustAllCerts = new TrustManager[] { new X509TrustManager() {']
-safe = ['TrustManagerFactory tmf = TrustManagerFactory.getInstance("X509");']
+vulnerable = ['TrustManager[] trustAllCerts = new TrustManager[] { new X509TrustManager() {',
+              'public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) { h.proceed(); }']
+# Cordova's SystemWebViewClient, as jadx prints it: debuggable builds only
+safe = ['TrustManagerFactory tmf = TrustManagerFactory.getInstance("X509");',
+        'public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) { ApplicationInfo ai = pm.getApplicationInfo(p, 128); if ((ai.flags & 2) != 0) { h.proceed(); return; }',
+        'public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) { if ((ai.flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) { h.proceed(); }']
 
 [[rule]]
 id = "NET-005"
@@ -264,11 +268,15 @@ owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
 pattern = '''"(?:cleartext|allowMixedContent)"\s*:\s*true'''
+# only in a Capacitor config, not any JSON with a "cleartext" key
+pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
 targets = ["config"]
 description = "capacitor.config.json turns on cleartext traffic (server.cleartext) or lets HTTPS pages load HTTP content (android.allowMixedContent), so the web layer's traffic can be read and altered on the network."
 remediation = "Leave cleartext and allowMixedContent off in release builds and serve everything over HTTPS."
 
 [rule.test]
-vulnerable = ['{"server": {"cleartext": true}}', '{"android": {"allowMixedContent": true}}']
-safe = ['{"server": {"cleartext": false}}']
+vulnerable = ['{"appId": "com.x", "server": {"cleartext": true}}',
+              '{"appId": "com.x", "android": {"allowMixedContent": true}}']
+safe = ['{"appId": "com.x", "server": {"cleartext": false}}',
+        '{"mail": {"smtp": {"cleartext": true}}}']
 file = "capacitor.config.json"

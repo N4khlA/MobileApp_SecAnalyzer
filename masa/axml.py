@@ -46,7 +46,9 @@ class Attribute:
         if self.dtype == TYPE_INT_HEX:
             return "0x%08x" % self.data
         if self.dtype == TYPE_FLOAT:
-            return struct.unpack("<f", struct.pack("<I", self.data))[0]
+            # data may have been read signed: keep the 32 bits either way
+            return struct.unpack("<f", struct.pack("<I",
+                                                   self.data & 0xFFFFFFFF))[0]
         return self.raw
 
     def to_dict(self):

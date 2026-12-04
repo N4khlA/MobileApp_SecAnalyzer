@@ -11,13 +11,14 @@ _TEXT_EXTS: Set[str] = {
     "java", "kt", "kts", "smali", "swift", "m", "mm", "h", "cpp", "cc", "c",
     "js", "ts", "json", "xml", "yml", "yaml", "properties", "gradle", "plist",
     "config", "cfg", "ini", "txt", "md", "html", "htm", "css", "sh", "py",
-    "rb", "php", "proto", "toml",
+    "rb", "php", "proto", "toml", "mjs", "cjs",
 }
 
 
 _KINDS_BY_EXT: Dict[str, str] = {}
 for _kind, _exts in {
     "source": ("java", "kt", "kts", "smali", "swift", "js", "jsx", "ts", "tsx",
+               "mjs", "cjs",
                "bundle", "jsbundle",
                "dart", "py", "rb", "php", "sh"),
     "native_source": ("c", "cc", "cpp", "cxx", "h", "hpp", "m", "mm"),

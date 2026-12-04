@@ -392,7 +392,10 @@ def _manifest_from_axml(root):
             info.features.append(name)
     info.custom_permissions = _parse_custom_permissions(m)
     for q in m.findall("queries"):
-        info.queries.append(q.to_xml())
+        try:
+            info.queries.append(q.to_xml())
+        except RecursionError:      # absurdly nested: skip, don't crash
+            continue
     app = m.find("application")
     if app is not None:
         for key in ("allowBackup", "debuggable", "usesCleartextTraffic",
@@ -625,6 +628,13 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                            result.manifest.dump_xml()))
 
         scanner_.scan_all(text_files, findings)
+        if any(fw["name"] == "Capacitor" for fw in result.coverage.frameworks):
+            # Capacitor regenerates its Cordova config.xml on every sync and
+            # enforces neither <access> nor <allow-navigation>: its own
+            # allowNavigation (capacitor.config.json) is what counts
+            findings[:] = [f for f in findings
+                           if not (f.rule.id in ("CFG-011", "CFG-012") and
+                                   (f.file or "").startswith("res/"))]
 
         # ---- dex string tables ----
         dex_ok = 0
@@ -640,7 +650,9 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 try:
                     findings.extend(dexcode.analyze(
                         blob, name, BY_ID, exported_classes,
-                        result.manifest.package))
+                        result.manifest.package,
+                        debuggable=bool(_bval(
+                            result.manifest.app.get("debuggable")))))
                 except (ValueError, IndexError, struct.error) as exc:
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)
@@ -741,7 +753,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             "\n".join(xml_resources)
         app_pool = "\n".join(
             [c for n, c in text_files
-             if _app_text(n, zip_input, dex_blobs, prefixes)] +
+             if _app_text(n, zip_input or result.manifest.is_axml,
+                          dex_blobs, prefixes)] +
             app_code + xml_resources)
         credit_evidence(result, evidence_pool, app_pool)
         # R8/ProGuard leaves 1-2 letter class names (Lsg/vantagepoint/a/a;)
@@ -911,50 +924,71 @@ def _resources_with(files, word):
             and any(x in d for x in needles)]
 
 
-# folders of vendored code in a source tree
+# folders of vendored code in a source tree, and of what an unpacked or
+# decoded APK keeps from its libraries (signatures, apktool's leftovers)
 _VENDORED = re.compile(r"(?i)(?:^|/)(?:node_modules|bower_components|Pods|"
                        r"Carthage|vendor|third_party|thirdparty)/")
-_SOURCE_ROOTS = ("java", "kotlin", "src")
+_PACKAGING = ("META-INF/", "unknown/", "original/", "kotlin/")
 
 
-def _app_text(name, zip_input, dex_blobs, prefixes):
+def _source_root(parts):
+    """Index of the folder a class path starts after: apktool's smali*/ or
+    jadx's sources/ first, then java/ or kotlin/ in a src/<set>/ folder,
+    then a bare src/ (Eclipse). None when the path names no root."""
+    for i, p in enumerate(parts):
+        if p.startswith("smali") or p == "sources":
+            return i
+    for i, p in enumerate(parts):
+        if p in ("java", "kotlin") and i >= 2 and parts[i - 2] == "src":
+            return i
+    return parts.index("src") if "src" in parts else None
+
+
+def _app_text(name, built, dex_blobs, prefixes):
     """Whether a text file is the app's own code, for the OWASP evidence.
-    In a built APK only assets/ and res/ are (jar leftovers at the root and
-    META-INF come from libraries). In a directory, vendored folders are not,
-    and a .java/.kt/.smali file is judged by the package its path names,
-    like a class in the dex (apktool's smali/ holds the libraries too)."""
-    if zip_input:
+    In a built APK, zipped or unpacked, only assets/ and res/ are (jar
+    leftovers at the root and META-INF come from libraries). In a source
+    tree or a decoded APK, packaging and vendored folders are not, and a
+    .java/.kt/.smali file is judged by the package its path names, like a
+    class in the dex (apktool's smali/ holds the libraries too)."""
+    if built:
         return not dex_blobs or name.startswith(("assets/", "res/"))
-    if _VENDORED.search(name):
+    name = name.replace("\\", "/")
+    if name.startswith(_PACKAGING):
         return False
+    parts = name.split("/")
     if not name.endswith((".java", ".kt", ".smali")):
-        return True
-    parts = name.replace("\\", "/").split("/")
-    roots = [i for i, p in enumerate(parts[:-1])
-             if p in _SOURCE_ROOTS or p.startswith("smali")]
-    package = parts[roots[-1] + 1:-1] if roots else parts[:-1]
+        return not _VENDORED.search(name)
+    root = _source_root(parts[:-1])
+    above = parts[:root] if root is not None else parts[:-1]
+    if _VENDORED.search("/".join(above) + "/"):
+        return False
+    package = parts[root + 1:-1] if root is not None else parts[:-1]
     cls = "L%s;" % "/".join(package + [parts[-1].rsplit(".", 1)[0]])
     return not dexcode._third_party(cls, prefixes)
 
 
 _CORDOVA_NEEDLES = [(w.encode(), w.encode("utf-16-le"))
-                    for w in ("widget", "origin")]
+                    for w in ("widget",)]
+_CORDOVA_RULES = [(w.encode(), w.encode("utf-16-le"))
+                  for w in ("origin", "href")]
 
 
 def _cordova_config(data):
     """Cordova's compiled config.xml as text (root <widget>), else None.
     The byte test spares parsing every layout."""
     if not axml.looks_like_axml(data) or not all(
-            a in data or b in data for a, b in _CORDOVA_NEEDLES):
+            a in data or b in data for a, b in _CORDOVA_NEEDLES) or not any(
+            a in data or b in data for a, b in _CORDOVA_RULES):
         return None
     try:
         doc = axml.parse(data)
-    except (ValueError, IndexError, struct.error):
-        return None
-    roots = [c for c in doc.children if getattr(c, "name", None)]
-    if not roots or roots[0].name != "widget":
-        return None
-    return doc.to_xml()
+        roots = [c for c in doc.children if getattr(c, "name", None)]
+        if not roots or roots[0].name != "widget":
+            return None
+        return doc.to_xml()
+    except (ValueError, IndexError, struct.error, RecursionError):
+        return None         # hostile or broken resource: not a config
 
 
 def _xml_text(data):
@@ -962,7 +996,7 @@ def _xml_text(data):
     if axml.looks_like_axml(data):
         try:
             return axml.parse(data).to_xml()
-        except (ValueError, IndexError, struct.error):
+        except (ValueError, IndexError, struct.error, RecursionError):
             return ""
     return scanner.decode_text(data)
 

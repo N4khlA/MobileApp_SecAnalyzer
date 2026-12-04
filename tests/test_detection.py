@@ -686,8 +686,6 @@ class TestManifestModel(unittest.TestCase):
         self.assertEqual(prov["uri_grants"], [{"path": "/"}])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class EvidencePatternTest(unittest.TestCase):
@@ -743,3 +741,24 @@ class SourceTreeEvidenceTest(TempTreeMixin, unittest.TestCase):
         self.assertIn("keystore", keys)
         self.assertNotIn("kdf", keys)
         self.assertNotIn("biometric", keys)
+
+
+class UnpackedApkEvidenceTest(TempTreeMixin, unittest.TestCase):
+    def test_unpacked_apk_counts_like_the_apk(self):
+        # an APK unzipped into a folder: its manifest is still compiled, so
+        # library leftovers (META-INF, root jars) don't pass for app code
+        from masa.samples import DexAsm, compile_xml
+        asm = DexAsm()
+        asm.method("Lcom/example/app/Main;", "run", "V", 1,
+                   [("return-void",)])
+        root = self.make_tree({
+            "AndroidManifest.xml": compile_xml(manifest("")),
+            "classes.dex": asm.build(),
+            "META-INF/com/scottyab/rootbeer.properties": "RootBeer isRooted",
+        })
+        result = analyze_apk(root, use_decompiler=False)
+        self.assertNotIn("root_detection", {p.key for p in result.positives})
+
+
+if __name__ == "__main__":
+    unittest.main()

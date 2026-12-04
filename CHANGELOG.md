@@ -4,6 +4,65 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+Fixes from a code review of 2.3.0 to 2.4.0 (two independent reviews,
+every finding reproduced before it was fixed).
+
+### Fixed
+
+- **A crafted APK could crash masa.** A compiled `res/*.xml` with a
+  `<widget>` root and a negative float attribute, or about a thousand
+  nested elements, made the Cordova config check raise; so could deeply
+  nested `<queries>` in the manifest. Float attributes now decode for any
+  bit pattern, and broken resources are skipped.
+- **Slow patterns on hostile input.** CFG-011 and CFG-012 could take
+  quadratic time on a file with many `<allow-navigation` / `<access`
+  openings and no closing `>` (72 s on 300 KB, hours at the 8 MiB limit);
+  NET-004's `onReceivedSslError ... proceed()` form had the same flaw
+  (60 s on 556 KB). All are now bounded: under 1 s on the same input.
+- **NET-004's debug-build guard was too coarse.** A FLAG_DEBUGGABLE test
+  anywhere in the method hid every `proceed()`, and a `BuildConfig.DEBUG`
+  read hid it in exactly the builds where it runs. Now a `proceed()` is
+  skipped only when it sits in the branch taken after
+  `ApplicationInfo.flags & FLAG_DEBUGGABLE`, never for
+  `android:debuggable="true"`. The text form (decompiled or source code)
+  skips the same guard, so a jadx run no longer brings the Cordova false
+  critical back.
+- **CFG-013 now finds `WebView.setWebContentsDebuggingEnabled(true)` in
+  the bytecode** (the app's own code, outside a debuggable-only branch).
+  Its text form checks only config files, so Cordova's engine, which
+  enables debugging for debuggable builds, is not reported from decompiled
+  code.
+- **Rule misses on real code:**
+  - CFG-011 found a compiled Cordova config only if it also had an
+    `<access>` element.
+  - CFG-012 missed `origin="https://*/*"`.
+  - INP-005 missed `eval("(" + json + ")")`, `` eval(`${code}`) `` and
+    `window.eval(x)`; object methods named `eval` and commented-out calls
+    are no longer reported.
+  - INP-006 missed nested arguments (`JSON.stringify({a: f(x)})`) and
+    replies to the sender (`e.source.postMessage(reply, "*")`).
+  - `.mjs` and `.cjs` files were not scanned as JavaScript.
+- **Capacitor:** CFG-011 and CFG-012 are no longer reported from the
+  `config.xml` Capacitor generates (it enforces neither element and
+  regenerates the file on every sync); `capacitor.config.json` is checked.
+  NET-019 only fires inside a Capacitor config.
+- **App code in folders:**
+  - An unpacked APK folder counted `META-INF` and other library leftovers
+    as app code (a 2.4.0 regression); it now counts like the APK.
+  - jadx's `sources/` folder is a source root, a `kotlin` folder inside a
+    package is not, and an app package named `vendor` is not vendored code.
+  - `sr` only marks a code host in `ht.sr.*` (sourcehut), not `com.sr.*`.
+- **Flutter:** a Dart snapshot is recognised from its parsed dynamic symbol
+  table (exports `_kDart*Snapshot*`, imports nothing), not from a failed
+  parse; it is also spared NAT-007, since it has no relocations to protect.
+  `libapp.so` alone no longer marks an app as Flutter.
+
+Not changed: which OWASP check each new rule counts under. Moving CFG-011
+and CFG-012 to an M8 check, as one review suggested, would shift every
+hybrid app's score.
+
 ## [2.4.0] - 2026-12-03
 
 JavaScript rules for hybrid apps and React Native bundles, no more false
@@ -21,8 +80,8 @@ apps, with a Capacitor app (Logseq): precision 88%, recall 97% (60/62).
   - INP-006: `postMessage` to another window (parent, opener, an iframe)
     with target origin `"*"`. Posting to the app's own window, the
     `setImmediate` trick in libsodium and VS Code, is not reported.
-  - On the benchmark both fire only in Standard Notes' bundled web app (6
-    findings, all true). Assignments to `innerHTML` were left out: of 192
+  - On the benchmark both fire in Standard Notes' bundled web app (6
+    findings, all true) and in Logseq (5 more, all true). Assignments to `innerHTML` were left out: of 192
     matches in the corpus, about half are fixed markup and the rest can't be
     told apart from attacker data by a string scan.
 - The benchmark has a Capacitor app, Logseq 0.10.15 (40 apps).

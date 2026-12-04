@@ -233,7 +233,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **88%** (1,330/1,512) |
+| Precision (findings that are true) | **88%** (1,330/1,513) |
 | Documented weaknesses found, one by one (four training apps) | **97%** (57/59) |
 | ... and documented weaknesses no masa rule covers | 11 more |
 | Recall per app and rule (all vulnerable apps) | 97% (60/62) |
@@ -255,7 +255,7 @@ Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a
 comparison with MobSF on the same apps is in
 [bench/COMPARISON.md](bench/COMPARISON.md): on the 14 verified weaknesses
 masa finds 14 and MobSF 4, precision on the clean apps is 89% vs 70%
-(MobSF's sampled), and masa scans the 32 apps in 272 s vs 5,076 s. masa
+(MobSF's sampled), and masa scans the 32 apps in 268 s vs 5,076 s. masa
 1.4.1, before bytecode analysis, found 8 of the 14; the six it missed
 (credentials in logs and SharedPreferences, plaintext SQLite, WebView
 JavaScript, a hardcoded IV and key) are now found from the bytecode. On the
