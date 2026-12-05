@@ -55,6 +55,9 @@ def scan(path, key):
     # returned "Report not Found" from report_json for the same hash
     if "title" not in report:
         report = _call("report_json", key, data={"hash": up["hash"]})
+    if "title" not in report:     # neither answer is a report: say so
+        raise ValueError("no report for %s: %s" % (
+            os.path.basename(path), str(report)[:200]))
     report["_bench"] = {"seconds": seconds, "hash": up["hash"]}
     return report
 

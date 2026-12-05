@@ -606,11 +606,11 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             elif low.endswith(".arsc"):
                 arsc_blobs.append((name, data))
             elif low.startswith("res/") and low.endswith(".xml") and \
-                    _cordova_config(data):
+                    (cordova := _cordova_config(data)):
                 # Cordova's config.xml, compiled (and renamed by resource
                 # shrinking, res/ZW.xml): its <access> and
                 # <allow-navigation> rules are text rules
-                text_files.append((name, _cordova_config(data)))
+                text_files.append((name, cordova))
             elif scanner.is_text_ext(low):
                 if len(data) > limit:
                     _skip_large(result, name, len(data))
@@ -731,7 +731,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         launchers = [c["name"] for c in result.manifest.components
                      if LAUNCHER[1] in c.get("categories", [])]
         prefixes = dexcode._app_prefixes(result.manifest.package, launchers)
-        zip_input = zipfile.is_zipfile(input_path)
+        zip_input = is_zip_input
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob) or dex.extract_naive(blob, 5)
             all_strings.extend(strings)
