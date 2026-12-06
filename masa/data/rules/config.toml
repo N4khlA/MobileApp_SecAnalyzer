@@ -128,6 +128,7 @@ owasp = "M8"
 cwe = "CWE-942"
 masvs = "MASVS-PLATFORM-2"
 pattern = '''(?i)<allow-navigation\b[^<>]{0,500}?\s(?:\w*:)?href\s*=\s*["'](?:\*|(?:https?|\*)://\*(?:/\*?)?)["']|"allowNavigation"\s*:\s*\[[^\]]{0,2000}?"\*"'''
+pattern-not = '''<!--'''
 targets = ["config"]
 description = "Cordova's <allow-navigation href=\"*\"> or Capacitor's allowNavigation [\"*\"] lets the app's WebView load any site, and a page loaded there can call the app's native plugins (files, contacts, camera)."
 remediation = "List only the app's own origins in <allow-navigation> / allowNavigation; open other links in the system browser."
@@ -148,6 +149,7 @@ owasp = "M8"
 cwe = "CWE-942"
 masvs = "MASVS-NETWORK-1"
 pattern = '''(?i)<access\b[^<>]{0,500}?\s(?:\w*:)?origin\s*=\s*["'](?:\*|(?:https?|\*)://\*(?:/\*?)?)["']'''
+pattern-not = '''<!--'''
 targets = ["config"]
 description = "<access origin=\"*\"> in Cordova's config.xml lets the web app send requests to any host; Cordova's project template ships it, so it is often left in by default."
 remediation = "Replace it with <access> entries for the hosts the app needs, and set a Content-Security-Policy in index.html."
@@ -155,7 +157,8 @@ remediation = "Replace it with <access> entries for the hosts the app needs, and
 [rule.test]
 vulnerable = ['<access origin="*" />', '<access :origin="*"/>',
               '<access origin="https://*/*" />']
-safe = ['<access origin="https://api.example.com" />']
+safe = ['<access origin="https://api.example.com" />',
+        '<!-- <access origin="*" /> -->']
 file = "config.xml"
 
 [[rule]]
@@ -197,6 +200,7 @@ owasp = "M8"
 cwe = "CWE-939"
 masvs = "MASVS-PLATFORM-1"
 pattern = '''(?i)<allow-intent\b[^<>]{0,500}?\s(?:\w*:)?href\s*=\s*["']\*["']'''
+pattern-not = '''<!--'''
 targets = ["config"]
 description = "<allow-intent href=\"*\"> in Cordova's config.xml lets any link or script in the web app hand any URL to the system, whatever its scheme (intent:, custom app schemes, market:), so injected content can drive other apps on the device. Cordova's template lists only http, https, tel, sms, mailto, geo and market."
 remediation = "List only the schemes the app needs in <allow-intent>, as Cordova's project template does."
@@ -235,6 +239,7 @@ owasp = "M8"
 cwe = "CWE-552"
 masvs = "MASVS-PLATFORM-2"
 pattern = '''(?i)<preference\b[^<>]{0,300}?(?:\w*:)?name\s*=\s*["']AndroidInsecureFileModeEnabled["'][^<>]{0,300}?(?:\w*:)?value\s*=\s*["']true["']'''
+pattern-not = '''<!--'''
 targets = ["config"]
 description = "AndroidInsecureFileModeEnabled turns off cordova-android's https://localhost origin and loads the web app from file://, where any script in it can read the app's local files through XMLHttpRequest and file URLs."
 remediation = "Remove the preference (cordova-android 10+ serves the app from https://localhost) and migrate any data stored under the file:// origin."

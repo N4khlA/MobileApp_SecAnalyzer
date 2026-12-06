@@ -671,6 +671,25 @@ class TestCleanApps(TempTreeMixin, unittest.TestCase):
         self.assertNotIn("BIN-003", {f.rule.id for f in result.findings})
 
 
+class TestHybridIos(TempTreeMixin, unittest.TestCase):
+    def test_capacitor_ios_bundle(self):
+        info = {"CFBundleIdentifier": "com.example.app",
+                "CFBundleExecutable": "App", "MinimumOSVersion": "16.0"}
+        app = "Payload/App.app/"
+        root = self.make_tree({
+            app + "Info.plist": plistlib.dumps(info),
+            app + "App": _encrypted_macho(b"_main\x00"),
+            app + "capacitor.config.json": '{"appId": "com.example.app", '
+                                           '"loggingBehavior": "production"}',
+            app + "public/index.html": "<html><head></head></html>",
+        })
+        result = analyze_ipa(root)
+        self.assertEqual([f["name"] for f in result.coverage.frameworks],
+                         ["Capacitor"])
+        ids = {f.rule.id for f in result.findings}
+        self.assertTrue({"CFG-014", "LOG-003"} <= ids)
+
+
 class TestManifestModel(unittest.TestCase):
     def test_xml_manifest_exposes_permissions_and_uri_grants(self):
         info = parse_manifest_bytes(manifest(

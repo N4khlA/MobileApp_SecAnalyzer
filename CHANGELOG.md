@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- CFG-011, CFG-012, CFG-015 and CFG-017 skip commented-out entries
+  (`<!-- <access origin="*"/> -->`) in an uncompiled `config.xml`.
+- Tests the review asked for: the NET-004 guard compiled as
+  `and-int/lit16`, a Flutter snapshot end to end with the symbol names
+  current Flutter uses (`_kDartSnapshotText`), and a Capacitor iOS bundle
+  (framework detection, CFG-014, LOG-003).
+
 ## [2.5.0] - 2026-12-04
 
 Fixes from a code review of 2.3.0 to 2.4.0 (two independent reviews,

@@ -413,6 +413,15 @@ class ApiCallTest(unittest.TestCase):
                 asm.build(), "classes.dex", BY_ID, debuggable=True)],
             ["NET-004"])
 
+    def test_ssl_error_proceed_guard_with_lit16_mask(self):
+        # the same guard compiled as and-int/lit16
+        asm = DexAsm()
+        asm.method(A, "onReceivedSslError", "VLLL", 4, [
+            ("iget", 0, 3, self.FLAGS), ("and-lit16", 0, 0, 2),
+            ("if-eqz", 0, "skip")] + call(self.PROCEED, [2]) + [
+            ("label", "skip"), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
     def test_ssl_error_proceed_outside_the_guard(self):
         # the flag test guards only a log line; proceed() always runs
         asm = DexAsm()

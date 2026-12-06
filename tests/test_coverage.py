@@ -570,6 +570,23 @@ class TestFrameworks(unittest.TestCase):
         self.assertEqual([f["name"] for f in detect(ios)], ["Flutter"])
         self.assertEqual(detect(["classes.dex", "res/xml/config.xml"]), [])
 
+    def test_dart_snapshot_end_to_end(self):
+        from masa.native import analyze_binary
+        from masa.samples import make_elf64
+        names = ["_kDartSnapshotText", "_kDartSnapshotData"]   # Flutter 3.x
+        info, found = analyze_binary(make_elf64(b"\0" * 64, exports=names),
+                                     "lib/arm64-v8a/libapp.so")
+        self.assertTrue(info["dart_aot"])
+        # canary and RELRO checks don't apply (the helper's ELF still has an
+        # executable stack, so NAT-008 stays)
+        self.assertFalse({"NAT-007", "NAT-009"} & {f.rule.id for f in found})
+        # the engine names the same symbols but imports libc: still C code
+        info, found = analyze_binary(
+            make_elf64(b"\0" * 64, imports=["malloc"], exports=names),
+            "lib/arm64-v8a/libflutter.so")
+        self.assertFalse(info["dart_aot"])
+        self.assertIn("NAT-009", {f.rule.id for f in found})
+
     def test_dart_snapshot_skips_c_hardening_checks(self):
         from masa.native import is_dart_aot
         snap = ["_kDartVMSnapshotData", "_kDartIsolateSnapshotInstructions"]

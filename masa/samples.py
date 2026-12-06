@@ -351,6 +351,8 @@ class DexAsm:
                 out += [self._INVOKE[args[0]] | regs[4] << 8 |
                         len(args[2]) << 12, self.mref(args[1]),
                         regs[0] | regs[1] << 4 | regs[2] << 8 | regs[3] << 12]
+            elif op == "and-lit16":     # and-int/lit16 dst, src, literal
+                out += [0xd5 | args[0] << 8 | args[1] << 12, args[2] & 0xffff]
             elif op == "and-lit8":      # and-int/lit8 dst, src, literal
                 out += [0xdd | args[0] << 8, args[1] | (args[2] & 0xff) << 8]
             elif op == "move-result":
