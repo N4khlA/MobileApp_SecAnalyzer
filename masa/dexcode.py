@@ -80,6 +80,21 @@ class Param(int):             # the method's own parameter number k
     pass
 
 
+class Type(str):              # a class constant (const-class)
+    pass
+
+
+class Obj(tuple):             # new X() of a class whose toString() reads
+    pass                      # a secret field: (class descriptor, field)
+
+
+class NewIntent:
+    """A new Intent; target is the class of new Intent(ctx, X.class)."""
+
+    def __init__(self):
+        self.target = None
+
+
 class Source(str):            # data an exported component was sent
     pass
 
@@ -217,6 +232,15 @@ _SANITIZER = re.compile(r"(?i)saniti[sz]|validat|escape|canonical|"
 def _is_source(v):
     return isinstance(v, Source) or (
         isinstance(v, Ret) and v[1] == "getIntent" and not v[3])
+
+
+def _forwarded_read(v, keys):
+    """getIntent().get*Extra(key) for a key an exported component forwarded
+    to this one with attacker data (keys)."""
+    return isinstance(v, Ret) and v[0] == _INTENT and \
+        v[1].startswith("get") and v[1].endswith("Extra") and \
+        _is_source(v[2]) and bool(v[3]) and isinstance(v[3][0], Str) and \
+        str(v[3][0]) in keys
 
 
 def _params_in(v):
@@ -428,7 +452,7 @@ def _sink(ref):
     cls, name, shorty, ret = ref
     if name == "<init>":
         return cls in _IV or cls in (_KEY, _FILE, _FILTER) or \
-            cls == _INTENT and shorty == "VL"      # new Intent(action)
+            cls == _INTENT and shorty in ("VL", "VLL")  # (action), (ctx, X.class)
     if name in _LAUNCH:
         return shorty.startswith(("VL", "ZL", "LL"))
     if name in _SQL:
@@ -679,10 +703,16 @@ def _step(dex, ins, pc, regs, last, on_call, puts, stored=None):
         regs[aa] = Const(_s32(ins[pc + 1] | ins[pc + 2] << 16))
     elif op == 0x1a:
         regs[aa] = Str(dex.string(ins[pc + 1]))
+    elif op == 0x1c:
+        regs[aa] = Type(dex.type(ins[pc + 1]))
     elif op == 0x1b:
         regs[aa] = Str(dex.string(ins[pc + 1] | ins[pc + 2] << 16))
     elif op == 0x22:
-        regs[aa] = Builder() if dex.type(ins[pc + 1]) in _BUILDERS else None
+        typ = dex.type(ins[pc + 1])
+        secret = getattr(on_call, "secret_tostring", {}).get(typ)
+        regs[aa] = Builder() if typ in _BUILDERS else \
+            NewIntent() if typ == _INTENT else \
+            Obj((typ, secret)) if secret else None
     elif op == 0x23:
         regs[a4] = Arr()
     elif op == 0x26:
@@ -916,12 +946,18 @@ class _Checks:
         self.pkg_ctx = None      # method that called createPackageContext
         self.custom_action = None  # (method, action) of an app-defined filter
         self.bcast = {}          # method -> {"action", "extras", "explicit"}
+        self.forwards = {}       # class -> extras exported code sends it
+        self.fwd_keys = None     # those of the current method's class
         self.app_prefix = ""     # "com.example." for app com.example.app
         self.package = None      # the manifest package, com.example.app
         self.method = None
         self.entry_ok = True      # current class receives outside Intents
 
     def add(self, rid, text, key=None):
+        if rid.startswith("_FWD:"):          # attacker data forwarded
+            _tag, cls, extra = rid.split(":", 2)
+            self.forwards.setdefault(cls, set()).add(extra)
+            return
         key = (rid, key) if key else (rid, self.where, text)
         if key in self._seen or rid not in self.rules:
             return
@@ -956,10 +992,15 @@ class _Checks:
         return None if _zeros(v) else _hardcoded(self.dex, v)
 
     def tainted(self, v):
-        if not self.entry_ok or \
-                _find(v, _is_source, stop=_SANITIZER) is None:
-            return None
-        return describe(v)
+        if self.entry_ok:
+            src = _find(v, _is_source, stop=_SANITIZER)
+        elif self.fwd_keys:      # a private component, sent attacker data
+            keys = self.fwd_keys
+            src = _find(v, lambda x: _forwarded_read(x, keys),
+                        stop=_SANITIZER)
+        else:
+            src = None
+        return None if src is None else describe(v)
 
     def tainted_sql(self, v):
         # text the user typed, concatenated into raw SQL, is injection too
@@ -990,7 +1031,8 @@ class _Checks:
         cls, name, _shorty, _ret = ref
         if name in _LOG:
             leak = (_secret_name(args[1], _LOG_SECRET) or
-                    _typed_secret(args[1])) if len(args) > 1 else None
+                    _typed_secret(args[1]) or
+                    _logged_object(args[1])) if len(args) > 1 else None
             if leak:
                 self.add("LOG-001", "Log.%s(%s)" % (name, leak))
         elif name in _WEB_FILE:
@@ -1078,6 +1120,10 @@ class _Checks:
                          % seen["action"])
             self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
         elif cls == _INTENT and name == "<init>":
+            # new Intent(context, X.class): extras put into it go to X
+            target = next((a for a in args if isinstance(a, Type)), None)
+            if target and isinstance(recv, NewIntent):
+                recv.target = str(target)
             # the app's own action: launcher shortcuts, badge counters and
             # other apps' actions are implicit by design
             action = args[0] if args else None
@@ -1087,6 +1133,10 @@ class _Checks:
                 self.bcast.setdefault(self.method, {})["action"] = str(action)
         elif cls == _INTENT and name == "putExtra":
             self.bcast.setdefault(self.method, {})["extras"] = True
+            target = recv.target if isinstance(recv, NewIntent) else None
+            if target and len(args) == 2 and isinstance(args[0], Str):
+                self.track("_FWD:%s:%s" % (target, args[0]), args[1],
+                           "putExtra(%s)", self.tainted, True)
         elif cls == _INTENT and name in _EXPLICIT:
             self.bcast.setdefault(self.method, {})["explicit"] = True
         elif name in ("setReadable", "setWritable"):
@@ -1168,6 +1218,54 @@ def _typed(v, depth=0):
         return True
     return v[1] in ("toString", "valueOf", "trim") and any(
         _typed(x, depth + 1) for x in (v[2],) + tuple(v[3]))
+
+
+def _logged_object(v, depth=0):
+    """An object whose toString() reads a secret field, logged whole: the
+    value itself, a part of the string built, or what toString/valueOf was
+    called on, not an object a getter was called on."""
+    if depth > 8 or v is None:
+        return None
+    if isinstance(v, Obj):
+        return "%s, whose toString() reads %s" % (_short(v[0]), v[1])
+    if isinstance(v, (Phi, Concat, Builder)):
+        subs = v.parts if isinstance(v, Builder) else v
+    elif isinstance(v, Ret) and v[1] in ("toString", "valueOf"):
+        subs = (v[2],) + v[3]
+    else:
+        return None
+    for sub in subs:
+        hit = _logged_object(sub, depth + 1)
+        if hit:
+            return hit
+    return None
+
+
+def _secret_tostring(dex):
+    """Classes whose toString() reads one of their own object fields named
+    like a credential (password, api key, ...): class -> field name."""
+    out = {}
+    for cls, m, _acc, code in dex.methods():
+        if dex.method(m)[1] != "toString":
+            continue
+        try:
+            ins = dex.insns(code)[2]
+        except (IndexError, struct.error, ValueError):
+            continue
+        pc = 0
+        while pc < len(ins):
+            w = ins[pc]
+            op = w & 0xFF
+            if op == 0 and w in (0x100, 0x200, 0x300):
+                pc += _payload_len(ins, pc)
+                continue
+            if op == 0x54:                              # iget-object
+                fcls, fname = dex.field(ins[pc + 1])
+                if fcls == cls and _LOG_SECRET.search(fname):
+                    out[cls] = fname
+                    break
+            pc += _UNITS[op]
+    return out
 
 
 def _typed_secret(v):
@@ -1393,38 +1491,53 @@ def analyze(data, filename, rules, exported=None, app_package=None,
         return []
     checks = _Checks(dex, filename, rules, sinks)
     checks.debuggable = debuggable
+    checks.secret_tostring = _secret_tostring(dex)
     if app_package:
         checks.app_prefix = package_prefix(app_package.split("."))
         checks.package = app_package
-    targets = sinks
-    for _round in range(4):
-        probe = _probe(targets)
-        for cls, m, acc, code in dex.methods():
-            n = struct.unpack_from("<I", data, code + 12)[0]
-            if not probe.search(data, code + 16, code + 16 + 2 * n):
-                continue
-            ref = dex.method(m)
-            checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
-            checks.method = m
-            checks.name = ref[1]
-            checks.code = code
-            checks.own = _own(cls, app_package)
-            outer = _outer(cls)
-            checks.entry_ok = exported is None or outer in exported
-            kind = exported.get(outer) if isinstance(exported, dict) \
-                else None
-            seed = _seed(ref[1], ref[2], kind) if checks.entry_ok else None
-            try:
-                run(dex, code, ref[2], bool(acc & 0x8), checks, seed=seed)
-            except (IndexError, struct.error, ValueError):
-                continue          # truncated or odd method: skip just it
-        new = {m: v for m, v in checks.new.items()
-               if m not in checks.summaries}
-        if not new:
-            break
-        # later rounds only re-check callers of the new summaries
-        checks.summaries.update(new)
-        checks.new = {}
-        checks.sinks = set()
-        targets = set(new)
+    def passes(targets, only=None):
+        """Rounds of analysis: the methods holding a target call, then the
+        callers of new summaries. only: restrict to these classes."""
+        for _round in range(4):
+            probe = _probe(targets)
+            for cls, m, acc, code in dex.methods():
+                outer = _outer(cls)
+                if only is not None and outer not in only:
+                    continue
+                n = struct.unpack_from("<I", data, code + 12)[0]
+                if not probe.search(data, code + 16, code + 16 + 2 * n):
+                    continue
+                ref = dex.method(m)
+                checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
+                checks.method = m
+                checks.name = ref[1]
+                checks.code = code
+                checks.own = _own(cls, app_package)
+                checks.entry_ok = exported is None or outer in exported
+                checks.fwd_keys = None if checks.entry_ok else \
+                    checks.forwards.get(outer)
+                kind = exported.get(outer) if isinstance(exported, dict) \
+                    else None
+                seed = _seed(ref[1], ref[2], kind) if checks.entry_ok \
+                    else None
+                try:
+                    run(dex, code, ref[2], bool(acc & 0x8), checks, seed=seed)
+                except (IndexError, struct.error, ValueError):
+                    continue      # truncated or odd method: skip just it
+            new = {m: v for m, v in checks.new.items()
+                   if m not in checks.summaries}
+            if not new:
+                break
+            # later rounds only re-check callers of the new summaries
+            checks.summaries.update(new)
+            checks.new = {}
+            checks.sinks = set()
+            targets = set(new)
+
+    passes(sinks)
+    # private components an exported one forwarded attacker data to: their
+    # reads of those extras are attacker data too (one more pass)
+    if checks.forwards:
+        checks.sinks = sinks
+        passes(sinks, only=set(checks.forwards))
     return checks.findings

@@ -18,6 +18,15 @@ semantic versioning.
 
 ### Added
 
+- Attacker data followed into private components: an exported component
+  that copies an Intent or deep-link value into `putExtra(key, ...)` of an
+  explicit `new Intent(this, X.class)` makes `getIntent().get*Extra(key)` in
+  `X` count as attacker data, so INP-004 and the other taint rules fire in a
+  non-exported activity (OVAA's deep link handing its URL to
+  `WebViewActivity`). Only the forwarded keys are tainted.
+- LOG-001 flags a logged object whose class's `toString()` reads a secret
+  field (OVAA's `Log.d` of a `LoginData` whose `toString()` includes the
+  password).
 - `capacitor.config.ts` (or `.js`) in an Ionic source tree is checked like
   `capacitor.config.json`: CFG-013 (WebView debugging), CFG-016 (remote
   `server.url`), NET-019 (cleartext, mixed content) and LOG-003 (release

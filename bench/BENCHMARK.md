@@ -4,55 +4,55 @@ masa 2.5.0, scanned without a decompiler (dex and binary strings, resources, man
 
 | | |
 |---|---|
-| Recall (expected weaknesses found) | 97% (60/62) |
-| Precision (labelled findings) | 88% (1332/1514) |
+| Recall (expected weaknesses found) | 100% (62/62) |
+| Precision (labelled findings) | 88% (1334/1516) |
 | Findings not labelled yet | 77 |
-| Documented weaknesses found (training apps) | 97% (57/59), and 11 more no rule covers |
+| Documented weaknesses found (training apps) | 100% (59/59), and 11 more no rule covers |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 93 | complete | 3.6 |
+| InsecureBankv2 | vulnerable | 93 | complete | 3.8 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
+| UnCrackable-Android-L2 | hardened | 3 | complete | 0.6 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.4 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| AndroGoat | vulnerable | 36 | complete | 9.9 |
-| OVAA | vulnerable | 32 | complete | 10.5 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 2.5 |
-| InsecureShop | vulnerable | 45 | complete | 4.9 |
-| de.danoeh.antennapod | clean | 44 | complete | 10.2 |
-| org.schabi.newpipe | clean | 64 | complete | 14.6 |
-| org.tasks | clean | 75 | complete | 24.6 |
-| eu.faircode.email | clean | 85 | complete | 41.3 |
-| com.fsck.k9 | clean | 43 | complete | 13.8 |
-| org.fossify.notes | clean | 20 | complete | 6.5 |
-| com.github.libretube | clean | 65 | complete | 7.7 |
-| com.beemdevelopment.aegis | clean | 9 | complete | 5.7 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 17.5 |
-| org.connectbot | clean | 21 | complete | 8.8 |
-| eu.siacs.conversations | clean | 61 | complete | 11.9 |
-| eu.faircode.netguard | clean | 19 | complete | 2.0 |
-| at.bitfire.davdroid | clean | 45 | complete | 14.6 |
-| org.fdroid.fdroid | clean | 49 | complete | 17.0 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 9.9 |
-| me.zhanghai.android.files | clean | 31 | complete | 7.7 |
-| com.amaze.filemanager | clean | 52 | complete | 12.0 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 38.0 |
-| org.quantumbadger.redreader | clean | 32 | complete | 7.4 |
-| com.aurora.store | clean | 26 | complete | 8.8 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.4 |
-| org.joinmastodon.android | clean | 18 | complete | 2.3 |
-| org.fossify.messages | clean | 26 | complete | 5.1 |
-| dev.imranr.obtainium.fdroid | clean | 71 | complete | 10.5 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.4 |
-| com.github.gotify | clean | 16 | complete | 7.3 |
-| org.isoron.uhabits | clean | 22 | complete | 5.0 |
-| com.standardnotes | clean | 47 | complete | 70.8 |
-| org.jitsi.meet | clean | 36 | complete | 39.4 |
-| com.foxdebug.acode | clean | 70 | complete | 81.7 |
-| com.logseq.app | clean | 75 | complete | 83.8 |
+| AndroGoat | vulnerable | 36 | complete | 7.3 |
+| OVAA | vulnerable | 34 | complete | 5.4 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
+| InsecureShop | vulnerable | 45 | complete | 4.1 |
+| de.danoeh.antennapod | clean | 44 | complete | 8.2 |
+| org.schabi.newpipe | clean | 64 | complete | 12.3 |
+| org.tasks | clean | 75 | complete | 21.3 |
+| eu.faircode.email | clean | 85 | complete | 35.1 |
+| com.fsck.k9 | clean | 43 | complete | 12.0 |
+| org.fossify.notes | clean | 20 | complete | 5.5 |
+| com.github.libretube | clean | 65 | complete | 6.3 |
+| com.beemdevelopment.aegis | clean | 9 | complete | 4.7 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 15.3 |
+| org.connectbot | clean | 21 | complete | 7.3 |
+| eu.siacs.conversations | clean | 61 | complete | 10.0 |
+| eu.faircode.netguard | clean | 19 | complete | 1.7 |
+| at.bitfire.davdroid | clean | 45 | complete | 12.0 |
+| org.fdroid.fdroid | clean | 49 | complete | 14.5 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 8.4 |
+| me.zhanghai.android.files | clean | 31 | complete | 6.6 |
+| com.amaze.filemanager | clean | 52 | complete | 10.3 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 31.1 |
+| org.quantumbadger.redreader | clean | 32 | complete | 6.3 |
+| com.aurora.store | clean | 26 | complete | 7.6 |
+| de.dennisguse.opentracks | clean | 43 | complete | 10.4 |
+| org.joinmastodon.android | clean | 18 | complete | 2.5 |
+| org.fossify.messages | clean | 26 | complete | 5.8 |
+| dev.imranr.obtainium.fdroid | clean | 71 | complete | 10.8 |
+| org.jellyfin.mobile | clean | 14 | complete | 7.1 |
+| com.github.gotify | clean | 16 | complete | 8.0 |
+| org.isoron.uhabits | clean | 22 | complete | 5.5 |
+| com.standardnotes | clean | 47 | complete | 62.0 |
+| org.jitsi.meet | clean | 36 | complete | 32.0 |
+| com.foxdebug.acode | clean | 70 | complete | 65.5 |
+| com.logseq.app | clean | 75 | complete | 65.0 |
 
 ## Documented weaknesses
 
@@ -61,7 +61,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | App | Found | Missed | Out of reach |
 |---|---:|---:|---:|
 | AndroGoat | 23 | 0 | 4 |
-| OVAA | 11 | 2 | 6 |
+| OVAA | 13 | 0 | 6 |
 | DamnVulnerableBank | 5 | 0 | 0 |
 | InsecureShop | 18 | 0 | 1 |
 
@@ -74,8 +74,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 
 ### OVAA
 
-- missed: Weak host validation of the webview deeplink (INP-004)
-- missed: Credentials in Log.d in LoginActivity (LOG-001)
 - out of reach: Arbitrary login_url via deeplink leaks credentials: an Intent value that becomes the login request URL; masa's taint has no network-request sink
 - out of reach: File theft by intercepting ACTION_PICK: a returned file URI copied without checks; no rule
 - out of reach: Insecure activity launch with a token: an implicit activity Intent carrying a token; no rule
@@ -124,14 +122,14 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | CRY-011 | RSA Without OAEP Padding | - | 76% (28/37) | 0 |
 | INP-001 | SQL Injection in Database Query | 100% (1/1) | 100% (8/8) | 0 |
 | INP-002 | Path Traversal via File Construction | 100% (2/2) | 91% (10/11) | 0 |
-| INP-004 | WebView Loads a URL From an Incoming Intent | 67% (2/3) | 100% (4/4) | 0 |
+| INP-004 | WebView Loads a URL From an Incoming Intent | 100% (3/3) | 100% (5/5) | 0 |
 | INP-005 | Dynamic JavaScript Code Evaluation | - | 100% (9/9) | 0 |
 | INP-006 | postMessage to Another Frame With Any Origin | - | 100% (4/4) | 0 |
 | IPC-001 | Intent Redirection (Unvalidated Nested Intent) | 100% (2/2) | 100% (2/2) | 0 |
 | IPC-006 | Dynamic Receiver Without Export Flag | 100% (1/1) | 100% (15/15) | 0 |
 | IPC-007 | Implicit Broadcast Carries Data | 100% (2/2) | 100% (9/9) | 0 |
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
-| LOG-001 | Sensitive Data Written to Logs | 80% (4/5) | 83% (5/6) | 0 |
+| LOG-001 | Sensitive Data Written to Logs | 100% (5/5) | 86% (6/7) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 100% (10/10) | 20 |
 | NET-001 | Cleartext HTTP URL | 100% (2/2) | 33% (44/133) | 4 |

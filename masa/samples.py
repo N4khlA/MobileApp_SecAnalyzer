@@ -328,6 +328,8 @@ class DexAsm:
             elif op == "const-string/jumbo":
                 i = self.string(args[1])
                 out += [0x1b | args[0] << 8, i & 0xffff, i >> 16]
+            elif op == "const-class":   # dst, class descriptor
+                out += [0x1c | args[0] << 8, self.type(args[1])]
             elif op == "new-instance":
                 out += [0x22 | args[0] << 8, self.type(args[1])]
             elif op == "new-array":     # dst, size reg, type
@@ -338,6 +340,9 @@ class DexAsm:
                 out += [0x26 | args[0] << 8, 0, 0]
             elif op == "iget":          # dst, obj, field
                 out += [0x54 | args[0] << 8 | args[1] << 12,
+                        self.field(args[2])]
+            elif op == "iget-boolean":  # dst, obj, field
+                out += [0x55 | args[0] << 8 | args[1] << 12,
                         self.field(args[2])]
             elif op == "iput":          # src, obj, field
                 out += [0x5b | args[0] << 8 | args[1] << 12,
@@ -357,6 +362,8 @@ class DexAsm:
                 out += [0xdd | args[0] << 8, args[1] | (args[2] & 0xff) << 8]
             elif op == "move-result":
                 out.append(0x0c | args[0] << 8)
+            elif op == "return-object":
+                out.append(0x11 | args[0] << 8)
             elif op == "return-void":
                 out.append(0x0e)
             elif op == "label":         # name; marks the next instruction

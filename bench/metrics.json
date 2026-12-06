@@ -211,9 +211,9 @@
   },
   "INP-004": {
     "fp": 0,
-    "hit": 2,
-    "miss": 1,
-    "tp": 4,
+    "hit": 3,
+    "miss": 0,
+    "tp": 5,
     "unlabelled": 0
   },
   "INP-005": {
@@ -260,9 +260,9 @@
   },
   "LOG-001": {
     "fp": 1,
-    "hit": 4,
-    "miss": 1,
-    "tp": 5,
+    "hit": 5,
+    "miss": 0,
+    "tp": 6,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -521,6 +521,6 @@
     "AndroGoat": 23,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
-    "OVAA": 11
+    "OVAA": 13
   }
 }

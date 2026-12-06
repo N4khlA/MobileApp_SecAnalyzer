@@ -368,6 +368,162 @@ class FieldFlowTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["INP-004"])
 
 
+class ForwardedIntentTest(unittest.TestCase):
+    """An exported component forwarding attacker data in an explicit Intent
+    makes that extra attacker data in the private component it targets."""
+
+    DEEP, WEB, HELP = ("Lcom/demo/app/Deep;", "Lcom/demo/app/Web;",
+                       "Lcom/demo/app/Help;")
+    PUT = (INTENT, "putExtra", "LLL", INTENT)
+    INIT = (INTENT, "<init>", "VLL", "V")
+
+    def forward(self, target, key, value_from_intent=True):
+        """onCreate: new Intent(this, target).putExtra(key, value);
+        startActivity(it). value: getIntent().getStringExtra("q") or a
+        constant."""
+        value = ([("invoke", "virtual", GET_INTENT, [6]), ("move-result", 0),
+                  ("const-string", 1, "q"),
+                  ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 0)]
+                 if value_from_intent else [("const-string", 0, "help.html")])
+        return value + [
+            ("new-instance", 2, INTENT), ("const-class", 3, target),
+            ("invoke", "direct", self.INIT, [2, 6, 3]),
+            ("const-string", 4, key),
+            ("invoke", "virtual", self.PUT, [2, 4, 0]),
+            ("invoke", "virtual", START, [6, 2])]
+
+    def load(self, cls, key):
+        get = (cls, "getIntent", "L", INTENT)
+        return [("invoke", "virtual", get, [3]), ("move-result", 0),
+                ("const-string", 1, key),
+                ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 0),
+                ("invoke", "virtual", LOAD, [2, 0]), ("return-void",)]
+
+    def scan(self, asm):
+        return sorted((f.rule.id, f.snippet.split(":")[0]) for f in
+                      dexcode.analyze(asm.build(), "classes.dex", BY_ID,
+                                      exported={self.DEEP: "activity"},
+                                      app_package="com.demo.app"))
+
+    def test_forwarded_extra_reaches_private_webview(self):
+        asm = DexAsm()
+        asm.method(self.DEEP, "onCreate", "VL", 7,
+                   self.forward(self.WEB, "url") +
+                   self.forward(self.HELP, "page", value_from_intent=False) +
+                   [("return-void",)])
+        asm.method(self.WEB, "onCreate", "VL", 4, self.load(self.WEB, "url"))
+        # a key nobody forwarded, and a target that only gets a constant
+        asm.method(self.WEB, "onResume", "VL", 4,
+                   self.load(self.WEB, "title"))
+        asm.method(self.HELP, "onCreate", "VL", 4,
+                   self.load(self.HELP, "page"))
+        self.assertEqual(self.scan(asm),
+                         [("INP-004", "com.demo.app.Web.onCreate")])
+
+    def test_extra_put_into_another_intent_is_not_forwarded(self):
+        """new Intent(this, Web.class), then a separate new Intent() gets
+        the extra: Web is not sent it."""
+        asm = DexAsm()
+        asm.method(self.DEEP, "onCreate", "VL", 7, [
+            ("new-instance", 2, INTENT), ("const-class", 3, self.WEB),
+            ("invoke", "direct", self.INIT, [2, 6, 3]),
+            ("invoke", "virtual", START, [6, 2]),
+            ("invoke", "virtual", GET_INTENT, [6]), ("move-result", 0),
+            ("const-string", 1, "q"),
+            ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 0),
+            ("new-instance", 2, INTENT),
+            ("invoke", "direct", (INTENT, "<init>", "V", "V"), [2]),
+            ("const-string", 4, "url"),
+            ("invoke", "virtual", self.PUT, [2, 4, 0]),
+            ("return-void",)])
+        asm.method(self.WEB, "onCreate", "VL", 4, self.load(self.WEB, "url"))
+        self.assertEqual(self.scan(asm), [])
+
+    def test_private_component_alone_stays_quiet(self):
+        asm = DexAsm()
+        asm.method(self.WEB, "onCreate", "VL", 4, self.load(self.WEB, "url"))
+        self.assertEqual(self.scan(asm), [])
+
+
+class LoggedObjectTest(unittest.TestCase):
+    """Logging an object whose toString() reads its password field logs the
+    password (OVAA: Log.d("ovaa", "Processing " + new LoginData(e, p)))."""
+
+    def data_class(self, asm, cls, fields):
+        """cls with String fields, a constructor, and a toString that reads
+        every field into a StringBuilder."""
+        body = [("new-instance", 0, SB), ("invoke", "direct", SB_INIT, [0])]
+        for f in fields:
+            body += [("iget", 1, 2, (cls, f, STR)),
+                     ("invoke", "virtual", SB_APPEND, [0, 1])]
+        asm.method(cls, "toString", "L", 3, body + [
+            ("invoke", "virtual", SB_STR, [0]), ("move-result", 0),
+            ("return-object", 0)])
+
+    def log_new(self, cls):
+        """processLogin(a, b): Log.d("ovaa", "Processing " + new cls(a, b))"""
+        init = (cls, "<init>", "VLL", "V")
+        return [("new-instance", 0, cls),
+                ("invoke", "direct", init, [0, 5, 6]),
+                ("new-instance", 1, SB), ("invoke", "direct", SB_INIT, [1]),
+                ("const-string", 2, "Processing "),
+                ("invoke", "virtual", SB_APPEND, [1, 2]),
+                ("invoke", "virtual", SB_APPEND, [1, 0]),
+                ("invoke", "virtual", SB_STR, [1]), ("move-result", 1),
+                ("const-string", 2, "ovaa"),
+                ("invoke", "static", LOG_D, [2, 1]), ("return-void",)]
+
+    def test_object_with_password_in_tostring(self):
+        login = "Lcom/demo/app/LoginData;"
+        asm = DexAsm()
+        self.data_class(asm, login, ["email", "password"])
+        asm.method(A, "processLogin", "VLL", 7, self.log_new(login))
+        self.assertEqual(rules(asm), ["LOG-001"])
+
+    def test_getter_on_object_logs_only_the_getter(self):
+        """Log.d("ovaa", new LoginData(a, b).getEmail()): the email, not
+        the object."""
+        login = "Lcom/demo/app/LoginData;"
+        asm = DexAsm()
+        self.data_class(asm, login, ["email", "password"])
+        init = (login, "<init>", "VLL", "V")
+        asm.method(A, "processLogin", "VLL", 7, [
+            ("new-instance", 0, login),
+            ("invoke", "direct", init, [0, 5, 6]),
+            ("invoke", "virtual", (login, "getEmail", "L", STR), [0]),
+            ("move-result", 1), ("const-string", 2, "ovaa"),
+            ("invoke", "static", LOG_D, [2, 1]), ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+    def test_push_token_in_tostring_is_not_a_credential(self):
+        """LOG-001 leaves push and session tokens alone."""
+        device = "Lcom/demo/app/Device;"
+        asm = DexAsm()
+        self.data_class(asm, device, ["name", "token"])
+        asm.method(A, "register", "VLL", 7, self.log_new(device))
+        self.assertEqual(rules(asm), [])
+
+    def test_boolean_flag_named_like_a_secret(self):
+        """toString() printing a hasPassword boolean prints no password."""
+        form = "Lcom/demo/app/Form;"
+        asm = DexAsm()
+        asm.method(form, "toString", "L", 3, [
+            ("new-instance", 0, SB), ("invoke", "direct", SB_INIT, [0]),
+            ("iget-boolean", 1, 2, (form, "hasPassword", "Z")),
+            ("invoke", "virtual", (SB, "append", "LZ", SB), [0, 1]),
+            ("invoke", "virtual", SB_STR, [0]), ("move-result", 0),
+            ("return-object", 0)])
+        asm.method(A, "show", "VLL", 7, self.log_new(form))
+        self.assertEqual(rules(asm), [])
+
+    def test_object_without_secret_in_tostring(self):
+        profile = "Lcom/demo/app/Profile;"
+        asm = DexAsm()
+        self.data_class(asm, profile, ["name"])
+        asm.method(A, "show", "VLL", 7, self.log_new(profile))
+        self.assertEqual(rules(asm), [])
+
+
 class ApiCallTest(unittest.TestCase):
     """Calls whose literal arguments decide the claim (no decompiler)."""
 

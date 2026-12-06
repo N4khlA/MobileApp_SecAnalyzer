@@ -8,15 +8,15 @@ reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
 and ships as a GitHub Action. On a labelled benchmark of 40 real apps its
 findings are 88% precise. Recall is measured on the published weakness
-lists of four training apps: 97% (57/59) of the weaknesses masa has a rule
+lists of four training apps: 100% (59/59) of the weaknesses masa has a rule
 for, plus 11 no rule covers.
 
 What holds it back: apps built with Flutter, Xamarin or Unity are read as
 strings only (the report's coverage block now names the framework and says
 so; React Native bundles are scanned, Hermes ones as strings only), iOS code
-is still read as strings only, and data
-is not yet followed from one component or call into the next (the last two
-recall misses, see "Recall gaps" below).
+is still read as strings only, and data is followed into another
+component only through explicit Intent extras (not through implicit
+Intents, services' binders or shared storage).
 
 The direction is to become **the lightweight, CI-native MobSF alternative**: one
 `pip install`, no server, honest about what it did not scan, with numbers
@@ -112,7 +112,7 @@ The goal of v2.0 is to understand code, not just strings.
 
 Each item below was a published weakness of AndroGoat, OVAA, Damn Vulnerable
 Bank or InsecureShop that masa had a rule for but missed (21 of 51, recall
-59%). After the items ticked here, 2 are left (recall 97%, 57/59, with 8
+59%). After the items ticked here, none are left (recall 100%, 59/59, with 8
 more weaknesses moved into scope by the new rules).
 
 - [x] **Resource strings**: `res/values/strings.xml` is compiled into
@@ -129,10 +129,10 @@ more weaknesses moved into scope by the new rules).
       `rawQuery` (INP-001) and, after a password label, into `Log` (LOG-001);
       JSON token fields into `Log`; Intent values kept in a field before
       `loadUrl` (INP-004).
-- [ ] **Across components and calls**: OVAA's deep link hands its URL to a
-      non-exported WebView activity (INP-004 needs Intent-to-component
-      tracking), and its login logs an object built from the method's
-      parameters (LOG-001 needs log summaries across calls).
+- [x] **Across components and calls**: OVAA's deep link hands its URL to a
+      non-exported WebView activity (INP-004, through Intent extras
+      forwarded to an explicit in-app target), and its login logs an object
+      whose `toString()` reads the password (LOG-001).
 - [x] **Secrets as bare strings**: provider-prefixed keys (`sk-...`) and
       credentials put into collections (SEC-006, SEC-009).
 - [x] **New rules** for weaknesses no rule covered: FileProvider

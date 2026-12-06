@@ -114,7 +114,10 @@ Protections the apps ask you to bypass (root, emulator and debugger
 detection, certificate pinning, obfuscation) are not weaknesses and are left
 out. One README item, OVAA's log access, was split in two (the exported
 service; credentials in `Log.d`). Findings follow the criteria above; the
-only fp is InsecureShop's stackoverflow link in an error message. Unlabelled:
+only fp is InsecureShop's stackoverflow link in an error message. OVAA's
+INP-004 in `WebViewActivity` (a non-exported activity reading the URL its
+exported deep-link activity forwards) and LOG-001 on `LoginData` (logged
+whole; its `toString()` prints the password) are tp. Unlabelled:
 PRI-005, NAT-009 on the apps' small native helpers, and Damn Vulnerable
 Bank's STO-003.
 

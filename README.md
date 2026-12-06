@@ -233,10 +233,10 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **88%** (1,332/1,514) |
-| Documented weaknesses found, one by one (four training apps) | **97%** (57/59) |
+| Precision (findings that are true) | **88%** (1,334/1,516) |
+| Documented weaknesses found, one by one (four training apps) | **100%** (59/59) |
 | ... and documented weaknesses no masa rule covers | 11 more |
-| Recall per app and rule (all vulnerable apps) | 97% (60/62) |
+| Recall per app and rule (all vulnerable apps) | 100% (62/62) |
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
@@ -245,8 +245,9 @@ right place. It was 59% when the apps were added; the misses pointed at
 what masa couldn't see in a compiled app (string resources in
 `resources.arsc`, a network config referenced by resource id, MD5 calls,
 WebView file-access settings, an `onReceivedSslError` that proceeds) and
-are now found. The two left need tracking across components and calls (an
-OVAA deep link handing its URL to a non-exported WebView). The 11 out of
+are now found, as are the last two, which needed tracking across
+components (an OVAA deep link handing its URL to a non-exported WebView, and
+a logged object whose `toString()` reads the password). The 11 out of
 reach (deserialization, memory corruption, implicit activity Intents,
 plaintext credentials in app files, a known-vulnerable library) are listed in
 [bench/BENCHMARK.md](bench/BENCHMARK.md) rather than left out.
