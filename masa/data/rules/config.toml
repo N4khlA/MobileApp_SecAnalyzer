@@ -168,16 +168,19 @@ severity = "medium"
 owasp = "M8"
 cwe = "CWE-489"
 masvs = "MASVS-RESILIENCE-4"
-pattern = '''"webContentsDebuggingEnabled"\s*:\s*true|setWebContentsDebuggingEnabled\s*\(\s*true\b'''
+pattern = '''(?<![\w$])["']?webContentsDebuggingEnabled["']?\s*:\s*true'''
+pattern-inside = '''(?s)\A(?=.*?(?<![\w$])["']?(?:appId|webDir)["']?\s*:).*'''
 # code is checked in the bytecode (the app's own calls only): a text rule
-# would flag Cordova's engine, which enables it for debuggable builds
-targets = ["config"]
+# would flag Cordova's engine, which enables it for debuggable builds.
+# Capacitor configs: capacitor.config.json, or .ts/.js in a source tree
+targets = ["config", "sources"]
 description = "WebView remote debugging is on in the shipped build (Capacitor's webContentsDebuggingEnabled, or WebView.setWebContentsDebuggingEnabled(true)): anyone with USB access can inspect and script the app's web content through chrome://inspect."
 remediation = "Enable WebView debugging only in debug builds (Capacitor's default when the option is left out)."
 
 [rule.test]
-vulnerable = ['{"android": {"webContentsDebuggingEnabled": true}}']
-safe = ['{"android": {"webContentsDebuggingEnabled": false}}']
+vulnerable = ['{"appId": "com.x", "android": {"webContentsDebuggingEnabled": true}}']
+safe = ['{"appId": "com.x", "android": {"webContentsDebuggingEnabled": false}}',
+        '{"android": {"webContentsDebuggingEnabled": true}}']
 file = "capacitor.config.json"
 
 [[rule]]
@@ -217,9 +220,9 @@ severity = "medium"
 owasp = "M8"
 cwe = "CWE-829"
 masvs = "MASVS-PLATFORM-2"
-pattern = '''"server"\s*:\s*\{[^{}]{0,2000}?"url"\s*:\s*"https?://(?!localhost[:/"]|127\.0\.0\.1[:/"])'''
-pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
-targets = ["config"]
+pattern = '''(?<![\w$])["']?server["']?\s*:\s*\{[^{}]{0,2000}?(?<![\w$])["']?url["']?\s*:\s*["'`]https?://(?!localhost[:/"'`]|127\.0\.0\.1[:/"'`])'''
+pattern-inside = '''(?s)\A(?=.*?(?<![\w$])["']?(?:appId|webDir)["']?\s*:).*'''
+targets = ["config", "sources"]
 description = "capacitor.config.json sets server.url, so the app's WebView loads its pages from that host instead of the files in the APK, and whatever that host serves can call every Capacitor plugin. Capacitor documents server.url for live reload during development; a LAN address here is a dev setting left in the release."
 remediation = "Remove server.url from release builds and ship the web app inside the package; if remote pages are needed, open them outside the Capacitor bridge."
 

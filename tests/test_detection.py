@@ -690,6 +690,29 @@ class TestHybridIos(TempTreeMixin, unittest.TestCase):
         self.assertTrue({"CFG-014", "LOG-003"} <= ids)
 
 
+class TestCapacitorTs(TempTreeMixin, unittest.TestCase):
+    def test_capacitor_config_ts_in_an_ionic_project(self):
+        root = self.make_tree({
+            "android/app/src/main/AndroidManifest.xml": manifest(""),
+            "capacitor.config.ts": (
+                "import { CapacitorConfig } from '@capacitor/cli';\n"
+                "const config: CapacitorConfig = {\n"
+                "  appId: 'com.example.app',\n"
+                "  webDir: 'dist',\n"
+                "  loggingBehavior: 'production',\n"
+                "  server: { url: 'http://192.168.1.20:8100', cleartext: true },\n"
+                "  android: { webContentsDebuggingEnabled: true },\n"
+                "};\nexport default config;\n"),
+            # an unrelated config with an appId key: none of these settings
+            "src/firebase.ts": "export const fb = { appId: '1:2:web:3' };\n",
+        })
+        result = analyze_apk(root, use_decompiler=False)
+        found = {(f.rule.id, f.file) for f in result.findings
+                 if f.rule.id in ("CFG-013", "CFG-016", "NET-019", "LOG-003")}
+        self.assertEqual(found, {(r, "capacitor.config.ts") for r in
+                                 ("CFG-013", "CFG-016", "NET-019", "LOG-003")})
+
+
 class TestManifestModel(unittest.TestCase):
     def test_xml_manifest_exposes_permissions_and_uri_grants(self):
         info = parse_manifest_bytes(manifest(

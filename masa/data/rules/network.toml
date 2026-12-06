@@ -267,10 +267,10 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''"(?:cleartext|allowMixedContent)"\s*:\s*true'''
+pattern = '''(?<![\w$])["']?(?:cleartext|allowMixedContent)["']?\s*:\s*true'''
 # only in a Capacitor config, not any JSON with a "cleartext" key
-pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
-targets = ["config"]
+pattern-inside = '''(?s)\A(?=.*?(?<![\w$])["']?(?:appId|webDir)["']?\s*:).*'''
+targets = ["config", "sources"]
 description = "capacitor.config.json turns on cleartext traffic (server.cleartext) or lets HTTPS pages load HTTP content (android.allowMixedContent), so the web layer's traffic can be read and altered on the network."
 remediation = "Leave cleartext and allowMixedContent off in release builds and serve everything over HTTPS."
 

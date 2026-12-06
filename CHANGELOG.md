@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `capacitor.config.ts` (or `.js`) in an Ionic source tree is checked like
+  `capacitor.config.json`: CFG-013 (WebView debugging), CFG-016 (remote
+  `server.url`), NET-019 (cleartext, mixed content) and LOG-003 (release
+  logging) read unquoted keys and single-quoted values, in files with an
+  `appId` or `webDir` key.
+
 ### Fixed
 
 - CFG-011, CFG-012, CFG-015 and CFG-017 skip commented-out entries

@@ -42,9 +42,9 @@ severity = "low"
 owasp = "M6"
 cwe = "CWE-532"
 masvs = "MASVS-STORAGE-2"
-pattern = '''"loggingBehavior"\s*:\s*"production"'''
-pattern-inside = '''(?s)\A(?=.*?"(?:appId|webDir)"\s*:).*'''
-targets = ["config"]
+pattern = '''(?<![\w$])["']?loggingBehavior["']?\s*:\s*["'`]production["'`]'''
+pattern-inside = '''(?s)\A(?=.*?(?<![\w$])["']?(?:appId|webDir)["']?\s*:).*'''
+targets = ["config", "sources"]
 description = "capacitor.config.json sets loggingBehavior to \"production\", so the app writes every plugin call, with its arguments and results, to the system log in release builds too. Anything passed through a plugin (tokens, file contents, form data) can end up in logcat."
 remediation = "Use the default \"debug\" (or \"none\"), so release builds don't log plugin calls."
 
