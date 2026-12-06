@@ -6,15 +6,10 @@ semantic versioning.
 
 ## [Unreleased]
 
-### Fixed
+## [2.6.0] - 2026-12-06
 
-- CFG-013 and NET-004 skip a call made only for another build flavour: the
-  method compares the package name with a different package's
-  (`equals` / `Intrinsics.areEqual` with `"com.example.dev"`) and the call
-  sits in the branch taken when they match. Standard Notes turns on WebView
-  debugging this way for `com.standardnotes.dev`, CFG-013's one false
-  positive on the benchmark. A comparison with the app's own package still
-  counts: then the call runs.
+Documented-weakness recall on the four training apps reaches 100% (59/59);
+precision on the 40-app benchmark stays at 88%.
 
 ### Added
 
@@ -35,6 +30,13 @@ semantic versioning.
 
 ### Fixed
 
+- CFG-013 and NET-004 skip a call made only for another build flavour: the
+  method compares the package name with a different package's
+  (`equals` / `Intrinsics.areEqual` with `"com.example.dev"`) and the call
+  sits in the branch taken when they match. Standard Notes turns on WebView
+  debugging this way for `com.standardnotes.dev`, CFG-013's one false
+  positive on the benchmark. A comparison with the app's own package still
+  counts: then the call runs.
 - CFG-011, CFG-012, CFG-015 and CFG-017 skip commented-out entries
   (`<!-- <access origin="*"/> -->`) in an uncompiled `config.xml`.
 - Tests the review asked for: the NET-004 guard compiled as
