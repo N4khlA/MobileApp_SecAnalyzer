@@ -111,13 +111,6 @@
     "tp": 1,
     "unlabelled": 0
   },
-  "CFG-013": {
-    "fp": 1,
-    "hit": 0,
-    "miss": 0,
-    "tp": 0,
-    "unlabelled": 0
-  },
   "CFG-014": {
     "fp": 0,
     "hit": 0,

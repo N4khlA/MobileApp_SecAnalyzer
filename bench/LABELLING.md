@@ -173,7 +173,9 @@ the app's own window are excluded by the patterns, not labelled fp.
 Review fixes (2026-12-03): CFG-013 now reads the bytecode and fires once,
 on Standard Notes' `MainApplication.onCreate`. It is fp: the call runs only
 when the package name equals `com.standardnotes.dev`, a development flavour,
-and this build is `com.standardnotes`. Logseq's CFG-012 is no longer
+and this build is `com.standardnotes`. Since 2026-12-06 masa recognises
+that guard (a comparison with another package's name) and no longer reports
+it. Logseq's CFG-012 is no longer
 reported (Capacitor's generated `config.xml`), nor Obtainium's NAT-007 (a
 Dart snapshot has no relocations for RELRO to protect).
 

@@ -759,15 +759,35 @@ _REMOTE_DEBUG = ("Landroid/webkit/WebView;", "setWebContentsDebuggingEnabled")
 _FLAG_DEBUGGABLE = 2
 
 
-def _debug_only(dex, ins, target):
+_EQUALS = {("Lkotlin/jvm/internal/Intrinsics;", "areEqual"),
+           ("Ljava/lang/String;", "equals")}
+_PACKAGE_NAME = re.compile(r"(?i)[a-z][a-z0-9_]*(?:\.[a-z0-9_]+){2,}")
+
+
+def _invoke_regs(w, ins, pc):
+    """The argument registers of an invoke at pc (35c or 3rc form)."""
+    op = w & 0xFF
+    if op >= 0x74:                                # invoke-*/range
+        return list(range(ins[pc + 2], ins[pc + 2] + ((w >> 8) & 0xFF)))
+    regs = [(ins[pc + 2] >> s) & 0xF for s in (0, 4, 8, 12)] + [(w >> 8) & 0xF]
+    return regs[:(w >> 12) & 0xF]
+
+
+def _debug_only(dex, ins, target, package=None):
     """Whether every call to target (a (class, name) method) in a method
-    sits in the branch taken when ApplicationInfo.flags & FLAG_DEBUGGABLE
-    is set: Cordova's onReceivedSslError proceeds, and its WebView engine
-    enables remote debugging, only then. The register holding flags is
-    followed into an and-int with 2 and the if-eqz/if-nez that tests it.
+    sits in the branch taken after a debug-build test:
+    - ApplicationInfo.flags & FLAG_DEBUGGABLE is set (Cordova's
+      onReceivedSslError proceeds, and its WebView engine enables remote
+      debugging, only then): the register holding flags is followed into an
+      and-int with 2 and the if-eqz/if-nez that tests it;
+    - the package name equals another package's, a development flavour
+      (Standard Notes enables debugging for com.standardnotes.dev): an
+      equals/areEqual with that string constant, then the if on its result.
+      A test against the app's own package is not a guard: it passes.
     BuildConfig.DEBUG is not a guard here: release builds inline it, so a
     remaining read means a debug build, where the call does run."""
     flags, masked, regions, calls = set(), set(), [], []
+    other, pending = set(), False           # flavour constants, an equals
     pc = 0
     try:
         while pc < len(ins):
@@ -776,6 +796,18 @@ def _debug_only(dex, ins, target):
             if op == 0 and w in (0x100, 0x200, 0x300):
                 pc += _payload_len(ins, pc)
                 continue
+            if op in (0x1a, 0x1b) and package:        # const-string vAA
+                s = dex.string(ins[pc + 1] if op == 0x1a else
+                               ins[pc + 1] | ins[pc + 2] << 16)
+                reg = (w >> 8) & 0xFF
+                if _PACKAGE_NAME.fullmatch(s) and s != package:
+                    other.add(reg)
+                else:
+                    other.discard(reg)
+            elif op in (0x0a, 0x0b, 0x0c) and pending:  # move-result
+                masked.add((w >> 8) & 0xFF)
+            if op not in (0x0a, 0x0b, 0x0c):
+                pending = False
             if 0x52 <= op <= 0x58 and dex.field(ins[pc + 1]) == _APP_FLAGS:
                 flags.add((w >> 8) & 0xF)            # iget vA, vB, flags
             elif op == 0xdd:                          # and-int/lit8 vAA, vBB
@@ -793,9 +825,12 @@ def _debug_only(dex, ins, target):
                     regions.append((pc + 2, pc + off))
                 elif op == 0x39 and off > 0:      # if-nez: jumps into it
                     regions.append((pc + off, pc + off + 32))
-            elif 0x6e <= op <= 0x78 and op != 0x73 and \
-                    dex.method(ins[pc + 1])[:2] == target:
-                calls.append(pc)
+            elif 0x6e <= op <= 0x78 and op != 0x73:
+                ref = dex.method(ins[pc + 1])[:2]
+                if ref == target:
+                    calls.append(pc)
+                elif ref in _EQUALS and other & set(_invoke_regs(w, ins, pc)):
+                    pending = True
             pc += _UNITS[op]
     except (IndexError, struct.error, ValueError):
         return False
@@ -882,6 +917,7 @@ class _Checks:
         self.custom_action = None  # (method, action) of an app-defined filter
         self.bcast = {}          # method -> {"action", "extras", "explicit"}
         self.app_prefix = ""     # "com.example." for app com.example.app
+        self.package = None      # the manifest package, com.example.app
         self.method = None
         self.entry_ok = True      # current class receives outside Intents
 
@@ -962,14 +998,16 @@ class _Checks:
                 self.add(_WEB_FILE[name], "%s(true)" % name)
         elif name == "proceed":
             if self.debuggable or not _debug_only(
-                    self.dex, self.dex.insns(self.code)[2], _PROCEED):
+                    self.dex, self.dex.insns(self.code)[2], _PROCEED,
+                    self.package):
                 self.add("NET-004", "SslErrorHandler.proceed()")
         elif name == "setWebContentsDebuggingEnabled":
             # the app's own call: Cordova's engine makes it for debuggable
             # builds only, and other libraries' calls are theirs to explain
             if self.own and args and isinstance(args[0], Const) and \
                     args[0] and (self.debuggable or not _debug_only(
-                        self.dex, self.dex.insns(self.code)[2], _REMOTE_DEBUG)):
+                        self.dex, self.dex.insns(self.code)[2], _REMOTE_DEBUG,
+                        self.package)):
                 self.add("CFG-013",
                          "WebView.setWebContentsDebuggingEnabled(true)")
         elif name == "getInstance":
@@ -1357,6 +1395,7 @@ def analyze(data, filename, rules, exported=None, app_package=None,
     checks.debuggable = debuggable
     if app_package:
         checks.app_prefix = package_prefix(app_package.split("."))
+        checks.package = app_package
     targets = sinks
     for _round in range(4):
         probe = _probe(targets)

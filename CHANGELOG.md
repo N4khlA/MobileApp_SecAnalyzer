@@ -6,6 +6,16 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- CFG-013 and NET-004 skip a call made only for another build flavour: the
+  method compares the package name with a different package's
+  (`equals` / `Intrinsics.areEqual` with `"com.example.dev"`) and the call
+  sits in the branch taken when they match. Standard Notes turns on WebView
+  debugging this way for `com.standardnotes.dev`, CFG-013's one false
+  positive on the benchmark. A comparison with the app's own package still
+  counts: then the call runs.
+
 ### Added
 
 - `capacitor.config.ts` (or `.js`) in an Ionic source tree is checked like

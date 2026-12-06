@@ -435,6 +435,27 @@ class ApiCallTest(unittest.TestCase):
             call(self.PROCEED, [2]) + [("label", "skip"), ("return-void",)])
         self.assertEqual(rules(asm), ["NET-004", "NET-004"])
 
+    def test_remote_debugging_for_a_dev_flavour_only(self):
+        # Standard Notes: if (packageName == "com.standardnotes.dev")
+        #   WebView.setWebContentsDebuggingEnabled(true)
+        def gated(pkg):
+            return [("const-string", 1, pkg)] + call(
+                ("Lkotlin/jvm/internal/Intrinsics;", "areEqual", "ZLL", "Z"),
+                [0, 1], "static", result=2) + [("if-eqz", 2, "skip"),
+                ("const4", 0, 1)] + call(
+                ("Landroid/webkit/WebView;", "setWebContentsDebuggingEnabled",
+                 "VZ", "V"), [0], "static") + [("label", "skip"),
+                                               ("return-void",)]
+        for pkg, want in (("com.demo.app.dev", []),       # another build
+                          ("com.demo.app", ["CFG-013"])):  # this one
+            with self.subTest(pkg):
+                asm = DexAsm()
+                asm.method("Lcom/demo/app/Main;", "onCreate", "V", 4,
+                           gated(pkg))
+                self.assertEqual([f.rule.id for f in dexcode.analyze(
+                    asm.build(), "classes.dex", BY_ID,
+                    app_package="com.demo.app")], want)
+
     def test_remote_debugging_in_the_apps_own_code(self):
         debug_on = [("const4", 0, 1)] + call(
             ("Landroid/webkit/WebView;", "setWebContentsDebuggingEnabled",
