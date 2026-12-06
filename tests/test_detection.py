@@ -802,5 +802,35 @@ class UnpackedApkEvidenceTest(TempTreeMixin, unittest.TestCase):
         self.assertNotIn("root_detection", {p.key for p in result.positives})
 
 
+class ScreenProtectionBytecodeTest(TempTreeMixin, unittest.TestCase):
+    """FLAG_SECURE compiles to the int 0x2000, so the string search can't see
+    getWindow().addFlags(FLAG_SECURE); the bytecode can."""
+
+    def scan(self, flags):
+        from masa.samples import DexAsm, compile_xml
+        window = "Landroid/view/Window;"
+        main = "Lcom/example/app/Main;"
+        asm = DexAsm()
+        asm.method(main, "onCreate", "VL", 4, [
+            ("invoke", "virtual", (main, "getWindow", "L", window), [2]),
+            ("move-result", 0), ("const16", 1, flags),
+            ("invoke", "virtual", (window, "addFlags", "VI", "V"), [0, 1]),
+            ("return-void",)])
+        root = self.make_tree({
+            "AndroidManifest.xml": compile_xml(manifest("")),
+            "classes.dex": asm.build(),
+        })
+        return analyze_apk(root, use_decompiler=False)
+
+    def test_add_flags_secure_counts(self):
+        result = self.scan(0x2000)
+        self.assertNotIn("PRI-005", {f.rule.id for f in result.findings})
+        self.assertIn("screen_protection", {p.key for p in result.positives})
+
+    def test_other_window_flags_do_not(self):
+        result = self.scan(0x400)                   # FLAG_FULLSCREEN
+        self.assertIn("PRI-005", {f.rule.id for f in result.findings})
+
+
 if __name__ == "__main__":
     unittest.main()

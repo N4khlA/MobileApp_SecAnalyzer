@@ -321,6 +321,8 @@ class DexAsm:
             op, args = ins[0], ins[1:]
             if op == "const4":
                 out.append(0x12 | args[0] << 8 | (args[1] & 0xf) << 12)
+            elif op == "const16":
+                out += [0x13 | args[0] << 8, args[1] & 0xffff]
             elif op == "xor":                    # xor-int vAA, vBB, vCC
                 out += [0x97 | args[0] << 8, args[1] | args[2] << 8]
             elif op == "const-string":

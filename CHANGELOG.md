@@ -10,9 +10,15 @@ semantic versioning.
 
 - Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'
   bytecode and native libraries (`bench/LABELLING.md`). Precision is 87%
-  over 1,587 findings, with 6 left unlabelled. Six PRI-005 findings are fp:
-  those apps set `FLAG_SECURE` as the int `0x2000`, which a string search
-  cannot see.
+  over 1,581 findings, with 6 left unlabelled.
+
+### Fixed
+
+- PRI-005 reads the bytecode: `getWindow().addFlags(0x2000)` or
+  `setFlags(0x2000, ...)` counts as screen protection. `FLAG_SECURE` is an
+  int in compiled code, so the string search missed it; six benchmark apps
+  (Aegis, Aurora Store, FairEmail, Conversations, F-Droid, RedReader) were
+  flagged although they set it.
 
 ## [2.6.0] - 2026-12-06
 

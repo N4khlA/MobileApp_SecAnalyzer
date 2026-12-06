@@ -233,7 +233,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **87%** (1,379/1,587) |
+| Precision (findings that are true) | **87%** (1,379/1,581) |
 | Documented weaknesses found, one by one (four training apps) | **100%** (59/59) |
 | ... and documented weaknesses no masa rule covers | 11 more |
 | Recall per app and rule (all vulnerable apps) | 100% (62/62) |

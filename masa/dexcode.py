@@ -125,6 +125,8 @@ _KEY = "Ljavax/crypto/spec/SecretKeySpec;"
 _FILE = "Ljava/io/File;"
 _FILTER = "Landroid/content/IntentFilter;"
 _INTENT = "Landroid/content/Intent;"
+_WINDOW = "Landroid/view/Window;"
+_FLAG_SECURE = 0x2000
 _EXPLICIT = {"setPackage", "setComponent", "setClass", "setClassName",
              "setSelector"}
 _LAUNCH = {"startActivity", "startActivityForResult", "startService",
@@ -155,7 +157,8 @@ _SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE | set(_WEB_FILE) |
                 "loadClass", "charAt", "newPlainText", "newHtmlText",
                 "registerReceiver", "addAction", "put", "setReadable",
                 "setWritable", "putExtra", "setPackage", "setComponent",
-                "setClass", "setClassName", "setSelector", "setResult"})
+                "setClass", "setClassName", "setSelector", "setResult",
+                "addFlags", "setFlags"})
 
 
 def _short(desc):
@@ -450,6 +453,8 @@ class Dex:
 
 def _sink(ref):
     cls, name, shorty, ret = ref
+    if name in ("addFlags", "setFlags") and cls == _WINDOW:
+        return True
     if name == "<init>":
         return cls in _IV or cls in (_KEY, _FILE, _FILTER) or \
             cls == _INTENT and shorty in ("VL", "VLL")  # (action), (ctx, X.class)
@@ -946,7 +951,8 @@ class _Checks:
         self.pkg_ctx = None      # method that called createPackageContext
         self.custom_action = None  # (method, action) of an app-defined filter
         self.bcast = {}          # method -> {"action", "extras", "explicit"}
-        self.forwards = {}       # class -> extras exported code sends it
+        self.forwards = {}
+        self.found = set()       # evidence keys seen in the bytecode       # class -> extras exported code sends it
         self.fwd_keys = None     # those of the current method's class
         self.app_prefix = ""     # "com.example." for app com.example.app
         self.package = None      # the manifest package, com.example.app
@@ -1029,7 +1035,11 @@ class _Checks:
         if m not in self.sinks:
             return
         cls, name, _shorty, _ret = ref
-        if name in _LOG:
+        if cls == _WINDOW and name in ("addFlags", "setFlags"):
+            # getWindow().addFlags(FLAG_SECURE): an int, so no string
+            if args and isinstance(args[0], Const) and args[0] & _FLAG_SECURE:
+                self.found.add("screen_protection")
+        elif name in _LOG:
             leak = (_secret_name(args[1], _LOG_SECRET) or
                     _typed_secret(args[1]) or
                     _logged_object(args[1])) if len(args) > 1 else None
@@ -1474,7 +1484,7 @@ def _seed(name, shorty, kind):
 
 
 def analyze(data, filename, rules, exported=None, app_package=None,
-            debuggable=False):
+            debuggable=False, found=None):
     """Findings from the bytecode of one dex file. rules maps rule id to
     the Rule objects findings should carry; exported maps the class
     descriptors of exported components to their kind ("activity",
@@ -1484,13 +1494,18 @@ def analyze(data, filename, rules, exported=None, app_package=None,
 
     Intent data only counts as attacker-controlled inside an exported
     component (and its inner classes): the first, manifest-level step
-    towards reachability."""
+    towards reachability.
+
+    found, a set, gets the evidence keys the bytecode shows that strings
+    can't ("screen_protection" for addFlags(FLAG_SECURE))."""
     dex = Dex(data)
     sinks = dex.sink_methods()
     if not sinks:
         return []
     checks = _Checks(dex, filename, rules, sinks)
     checks.debuggable = debuggable
+    if found is not None:
+        checks.found = found
     checks.secret_tostring = _secret_tostring(dex)
     if app_package:
         checks.app_prefix = package_prefix(app_package.split("."))

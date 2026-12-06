@@ -640,6 +640,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         # ---- dex string tables ----
         dex_ok = 0
         exported_classes = _exported_classes(result.manifest)
+        bytecode_evidence = set()
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob)
             if not strings:
@@ -653,7 +654,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                         blob, name, BY_ID, exported_classes,
                         result.manifest.package,
                         debuggable=bool(_bval(
-                            result.manifest.app.get("debuggable")))))
+                            result.manifest.app.get("debuggable"))),
+                        found=bytecode_evidence))
                 except (ValueError, IndexError, struct.error) as exc:
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)
@@ -758,6 +760,12 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                           dex_blobs, prefixes)] +
             app_code + xml_resources)
         credit_evidence(result, evidence_pool, app_pool)
+        # FLAG_SECURE is an int in compiled code: only the bytecode shows it
+        if "screen_protection" in bytecode_evidence and not any(
+                p.key == "screen_protection" for p in result.positives):
+            result.positives.append(PositiveCheck(
+                "screen_protection", "screen_protection",
+                "addFlags(FLAG_SECURE) in bytecode"))
         # R8/ProGuard leaves 1-2 letter class names (Lsg/vantagepoint/a/a;)
         if not any(p.key == "obfuscation" for p in result.positives) and sum(
                 1 for s in all_strings if _SHORT_CLASS.match(s)) >= 3:
