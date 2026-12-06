@@ -836,3 +836,368 @@ def build_all(outdir):
 
 if __name__ == "__main__":
     build_all(os.path.join(os.getcwd(), "masa-demo"))
+
+
+class MachOAsm:
+    """Tiny arm64 Mach-O assembler for test fixtures, laid out the way ld64
+    writes an iOS executable (__PAGEZERO, __TEXT, __DATA, __LINKEDIT).
+
+        asm.objc_class("LoginVC", {"login:": [("bl", "_CC_MD5"), ("ret",)]})
+        asm.function("_helper", [("adrp_ldr", 0, "got", "_kSecAttrAccessibleAlways"),
+                                 ("ret",)])
+        data = asm.build()
+
+    Code items: ("bl", import) calls a stub; ("bl_objc", selector) calls an
+    __objc_stubs entry; ("adrp_ldr", reg, "sel"|"class"|"got", value) loads a
+    selref, classref or GOT slot; ("adrp_add", reg, "cfstring"|"cstring",
+    text) takes a literal's address; ("ret",).
+    """
+
+    TEXT = 0x100000000
+    _PAGE = 0x1000
+
+    def __init__(self):
+        self.funcs = []           # (symbol or None, code)
+        self.classes = []         # (name, methods, class_methods)
+
+    def function(self, name, code, stripped=False):
+        self.funcs.append((None if stripped else name, list(code)))
+
+    def objc_class(self, name, methods, class_methods=None):
+        self.classes.append((name, dict(methods), dict(class_methods or {})))
+
+    # -- encoders ----------------------------------------------------------
+    @staticmethod
+    def _adrp(rd, pc, target):
+        delta = ((target & ~0xfff) - (pc & ~0xfff)) >> 12
+        return (0x90000000 | (delta & 3) << 29 |
+                ((delta >> 2) & 0x7ffff) << 5 | rd)
+
+    @staticmethod
+    def _ldr(rt, rn, target):
+        return 0xf9400000 | ((target & 0xfff) // 8) << 10 | rn << 5 | rt
+
+    @staticmethod
+    def _add(rd, rn, target):
+        return 0x91000000 | (target & 0xfff) << 10 | rn << 5 | rd
+
+    @staticmethod
+    def _bl(pc, target):
+        return 0x94000000 | ((target - pc) >> 2) & 0x3ffffff
+
+    _SIZE = {"bl": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8, "ret": 4}
+
+    def build(self, encrypted=False, fat_with_armv7=False,
+              chained_pointers=False):
+        thin = self._thin(encrypted, chained_pointers)
+        if not fat_with_armv7:
+            return thin
+        armv7 = struct.pack("<7I", 0xFEEDFACE, 12, 9, 2, 1, 0, 0) + \
+            b"\xff" * 100                     # not arm64: must never be read
+        off7, off64 = 0x4000, 0x8000
+        head = struct.pack(">II", 0xCAFEBABE, 2) + \
+            struct.pack(">5I", 12, 9, off7, len(armv7), 14) + \
+            struct.pack(">5I", 0x0100000C, 0, off64, len(thin), 14)
+        return (head.ljust(off7, b"\0") + armv7).ljust(off64, b"\0") + thin
+
+    def _thin(self, encrypted, chained):
+        T = self.TEXT
+        local = {c[0] for c in self.classes}
+        bodies = [(n, code) for n, code in self.funcs]
+        for name, meths, cmeths in self.classes:
+            for sel, code in list(meths.items()) + list(cmeths.items()):
+                bodies.append((None, code))
+        stub_imp, got_imp, sels, crefs, cstrs, cfs, ostubs = \
+            {}, {}, {}, {}, {}, {}, {}
+        for _n, code in bodies:
+            for it in code:
+                if it[0] == "bl":
+                    stub_imp.setdefault(it[1], len(stub_imp))
+                elif it[0] == "bl_objc":
+                    ostubs.setdefault(it[1], len(ostubs))
+                    sels.setdefault(it[1], len(sels))
+                elif it[0] == "adrp_ldr":
+                    pool = {"sel": sels, "class": crefs, "got": got_imp}[it[2]]
+                    pool.setdefault(it[3], len(pool))
+                elif it[0] == "adrp_add":
+                    pool = cstrs if it[2] == "cstring" else cfs
+                    pool.setdefault(it[3], len(pool))
+        if ostubs:
+            got_imp.setdefault("_objc_msgSend", len(got_imp))
+        if chained:                    # relative method lists name selrefs
+            for _c, meths, cmeths in self.classes:
+                for sel in list(meths) + list(cmeths):
+                    sels.setdefault(sel, len(sels))
+        meth_names = {}
+        for _c, meths, cmeths in self.classes:
+            for sel in list(meths) + list(cmeths):
+                meth_names.setdefault(sel, None)
+        imported = [c for c in crefs if c not in local]
+
+        # -- __TEXT layout ------------------------------------------------
+        def align(v, a):
+            return (v + a - 1) & ~(a - 1)
+        text = T + self._PAGE
+        starts, pc = [], text
+        for _n, code in bodies:
+            starts.append(pc)
+            pc += sum(self._SIZE[it[0]] for it in code)
+        stubs = align(pc, 4)
+        ostub_at = stubs + 12 * len(stub_imp)
+        cstr_at = ostub_at + 32 * len(ostubs)
+        blob, cstr_addr = b"", {}
+        for s in list(cstrs) + list(cfs):
+            if s not in cstr_addr:
+                cstr_addr[s] = cstr_at + len(blob)
+                blob += s.encode() + b"\0"
+        cstring_sec = (cstr_at, blob)
+        meth_at = cstr_at + len(blob)
+        mblob, name_addr = b"", {}
+        for s in list(meth_names) + list(sels) + [c[0] for c in self.classes] \
+                + ["v16@0:8"]:
+            if s not in name_addr:
+                name_addr[s] = meth_at + len(mblob)
+                mblob += s.encode() + b"\0"
+        text_end = meth_at + len(mblob)
+
+        # -- __DATA layout ------------------------------------------------
+        data = align(text_end, self._PAGE)
+        la_at = data
+        got_at = la_at + 8 * len(stub_imp)
+        sel_at = got_at + 8 * len(got_imp)
+        cref_at = sel_at + 8 * len(sels)
+        cf_at = cref_at + 8 * len(crefs)
+        clist_at = cf_at + 32 * len(cfs)
+        const_at = clist_at + 8 * len(self.classes)
+        const = bytearray()
+        objc_data = bytearray()
+
+        import_names = list(stub_imp) + [g for g in got_imp if g not in stub_imp]
+        import_names += ["_OBJC_CLASS_$_" + c for c in imported]
+        ordinal = {n: i for i, n in enumerate(import_names)}
+
+        def ptr(target):
+            if chained:
+                return 0x0010000000000000 | (target - T)
+            return target
+
+        def bind(name):
+            return (0x8000000000000000 | ordinal[name]) if chained else 0
+
+        def mlist(meths, imps, base):
+            if not meths:
+                return 0
+            const.extend(b"\0" * (-len(const) % 8))
+            at = base + len(const)
+            if chained:
+                const.extend(struct.pack("<II", 0x80000000 | 12, len(meths)))
+                for k, sel in enumerate(meths):
+                    f = at + 8 + 12 * k
+                    const.extend(struct.pack(
+                        "<iii", sel_at + 8 * sels[sel] - f,
+                        name_addr["v16@0:8"] - (f + 4), imps[k] - (f + 8)))
+            else:
+                const.extend(struct.pack("<II", 24, len(meths)))
+                for k, sel in enumerate(meths):
+                    const.extend(struct.pack("<QQQ", ptr(name_addr[sel]),
+                                             ptr(name_addr["v16@0:8"]),
+                                             ptr(imps[k])))
+            return at
+
+        # class_t pairs live after __objc_const; fill const first
+        k = len(self.funcs)
+        ro_of, cls_imps = [], []
+        for name, meths, cmeths in self.classes:
+            imps = starts[k:k + len(meths)]
+            cimps = starts[k + len(meths):k + len(meths) + len(cmeths)]
+            k += len(meths) + len(cmeths)
+            ml = mlist(list(meths), imps, const_at)
+            cml = mlist(list(cmeths), cimps, const_at)
+            ros = []
+            for flags, lst in ((0, ml), (1, cml)):
+                const.extend(b"\0" * (-len(const) % 8))
+                ros.append(const_at + len(const))
+                const.extend(struct.pack("<IIII", flags, 8, 8, 0))
+                const.extend(struct.pack("<QQQQQQQ", 0, ptr(name_addr[name]),
+                                         ptr(lst) if lst else 0, 0, 0, 0, 0))
+            ro_of.append(ros)
+        cdata_at = align(const_at + len(const), 8)
+        cls_addr = {}
+        for i, (name, _m, _c) in enumerate(self.classes):
+            at = cdata_at + 80 * i
+            cls_addr[name] = at
+            ro, mro = ro_of[i]
+            objc_data.extend(struct.pack("<5Q", ptr(at + 40), 0, 0, 0, ptr(ro)))
+            objc_data.extend(struct.pack("<5Q", 0, 0, 0, 0, ptr(mro)))
+        data_end = cdata_at + len(objc_data)
+
+        # -- __DATA contents ----------------------------------------------
+        dbuf = bytearray(data_end - data)
+
+        def put(addr, raw):
+            dbuf[addr - data:addr - data + len(raw)] = raw
+        for name, i in stub_imp.items():
+            put(la_at + 8 * i, struct.pack("<Q", bind(name)))
+        for name, i in got_imp.items():
+            put(got_at + 8 * i, struct.pack("<Q", bind(name)))
+        for name, i in sels.items():
+            put(sel_at + 8 * i, struct.pack("<Q", ptr(name_addr[name])))
+        for name, i in crefs.items():
+            val = ptr(cls_addr[name]) if name in local else \
+                bind("_OBJC_CLASS_$_" + name)
+            put(cref_at + 8 * i, struct.pack("<Q", val))
+        for s, i in cfs.items():
+            put(cf_at + 32 * i, struct.pack("<QQQQ", 0, 0x7c8,
+                                            ptr(cstr_addr[s]), len(s)))
+        for i, (name, _m, _c) in enumerate(self.classes):
+            put(clist_at + 8 * i, struct.pack("<Q", ptr(cls_addr[name])))
+        put(const_at, bytes(const))
+        put(cdata_at, bytes(objc_data))
+
+        # -- code ---------------------------------------------------------
+        code_buf = bytearray()
+        for (_n, code), start in zip(bodies, starts):
+            pc = start
+            for it in code:
+                op = it[0]
+                if op == "ret":
+                    words = [0xd65f03c0]
+                elif op == "bl":
+                    words = [self._bl(pc, stubs + 12 * stub_imp[it[1]])]
+                elif op == "bl_objc":
+                    words = [self._bl(pc, ostub_at + 32 * ostubs[it[1]])]
+                elif op == "adrp_ldr":
+                    reg, kind, val = it[1:]
+                    tgt = {"sel": sel_at + 8 * sels.get(val, 0),
+                           "class": cref_at + 8 * crefs.get(val, 0),
+                           "got": got_at + 8 * got_imp.get(val, 0)}[kind]
+                    words = [self._adrp(reg, pc, tgt), self._ldr(reg, reg, tgt)]
+                else:
+                    reg, kind, val = it[1:]
+                    tgt = cstr_addr[val] if kind == "cstring" else \
+                        cf_at + 32 * cfs[val]
+                    words = [self._adrp(reg, pc, tgt), self._add(reg, reg, tgt)]
+                for w in words:
+                    code_buf.extend(struct.pack("<I", w))
+                    pc += 4
+        stub_buf = bytearray()
+        for name, i in stub_imp.items():
+            pc, slot = stubs + 12 * i, la_at + 8 * i
+            stub_buf.extend(struct.pack("<III", self._adrp(16, pc, slot),
+                                        self._ldr(16, 16, slot), 0xd61f0200))
+        for name, i in ostubs.items():
+            pc, slot = ostub_at + 32 * i, sel_at + 8 * sels[name]
+            msg = got_at + 8 * got_imp["_objc_msgSend"]
+            stub_buf.extend(struct.pack(
+                "<8I", self._adrp(1, pc, slot), self._ldr(1, 1, slot),
+                self._adrp(16, pc + 8, msg), self._ldr(16, 16, msg),
+                0xd61f0200, 0xd4200020, 0xd4200020, 0xd4200020))
+
+        # -- __LINKEDIT ---------------------------------------------------
+        link = data_end - T
+        lbuf = bytearray()
+        if chained:
+            strs = b"\0"
+            imports = b""
+            for n in import_names:
+                imports += struct.pack("<I", 1 | len(strs) << 9)
+                strs += n.encode() + b"\0"
+            hdr_size, starts_blob = 28, struct.pack("<I", 0)
+            fix = struct.pack("<7I", 0, hdr_size, hdr_size + 4,
+                              hdr_size + 4 + len(imports), len(import_names),
+                              1, 0) + starts_blob + imports + strs
+            info = (link + len(lbuf), len(fix))
+            lbuf.extend(fix)
+        else:
+            ops = bytearray()
+            for name in imported:
+                off = cref_at + 8 * crefs[name] - data
+                ops += bytes([0x11, 0x40]) + ("_OBJC_CLASS_$_" + name).encode() \
+                    + b"\0" + bytes([0x51, 0x72]) + _uleb(off) + bytes([0x90])
+            ops += b"\0"
+            info = (link + len(lbuf), len(ops))
+            lbuf.extend(ops)
+        lbuf.extend(b"\0" * (-len(lbuf) % 8))
+        fs_off = link + len(lbuf)
+        prev = T
+        for s in sorted(set(starts)):
+            lbuf.extend(_uleb(s - prev))
+            prev = s
+        lbuf.extend(b"\0" * (-len(lbuf) % 8 or 8))
+        fs_size = link + len(lbuf) - fs_off
+        syms = [(n, s) for (n, _c), s in zip(bodies, starts) if n]
+        undef = import_names
+        sym_index = {n: len(syms) + i for i, n in enumerate(undef)}
+        indirect = [sym_index[n] for n in stub_imp] * 2 + \
+            [sym_index[n] for n in got_imp]
+        ind_off = link + len(lbuf)
+        lbuf.extend(struct.pack("<%dI" % len(indirect), *indirect))
+        lbuf.extend(b"\0" * (-len(lbuf) % 8))
+        sym_off = link + len(lbuf)
+        strtab = bytearray(b"\0")
+        for n, s in syms:
+            lbuf.extend(struct.pack("<IBBHQ", len(strtab), 0x0f, 1, 0, s))
+            strtab += n.encode() + b"\0"
+        for n in undef:
+            lbuf.extend(struct.pack("<IBBHQ", len(strtab), 0x01, 0, 0, 0))
+            strtab += n.encode() + b"\0"
+        str_off = link + len(lbuf)
+        lbuf.extend(strtab)
+        file_end = link + len(lbuf)
+
+        # -- load commands ------------------------------------------------
+        def seg(name, vm, vms, fo, fsz, sects):
+            raw = struct.pack("<II16sQQQQIIII", 0x19, 72 + 80 * len(sects),
+                              name.encode(), vm, vms, fo, fsz, 5, 5,
+                              len(sects), 0)
+            for sname, addr, size, flags, r1, r2 in sects:
+                raw += struct.pack("<16s16sQQIIIIIIII", sname.encode(),
+                                   name.encode(), addr, size,
+                                   addr - T, 3, 0, 0, flags, r1, r2, 0)
+            return raw
+        ns = len(stub_imp)
+        tsects = [("__text", text, len(code_buf), 0x80000400, 0, 0),
+                  ("__stubs", stubs, 12 * ns, 0x80000408, 0, 12),
+                  ("__objc_stubs", ostub_at, 32 * len(ostubs), 0x80000400, 0, 0),
+                  ("__cstring", cstr_at, len(blob), 2, 0, 0),
+                  ("__objc_methname", meth_at, len(mblob), 2, 0, 0)]
+        dsects = [("__la_symbol_ptr", la_at, 8 * ns, 7, ns, 0),
+                  ("__got", got_at, 8 * len(got_imp), 6, 2 * ns, 0),
+                  ("__objc_selrefs", sel_at, 8 * len(sels), 0x10000005, 0, 0),
+                  ("__objc_classrefs", cref_at, 8 * len(crefs), 0x10000000, 0, 0),
+                  ("__cfstring", cf_at, 32 * len(cfs), 0, 0, 0),
+                  ("__objc_classlist", clist_at, 8 * len(self.classes), 0x10000000, 0, 0),
+                  ("__objc_const", const_at, len(const), 0, 0, 0),
+                  ("__objc_data", cdata_at, len(objc_data), 0, 0, 0)]
+        lcs = [seg("__PAGEZERO", 0, T, 0, 0, []),
+               seg("__TEXT", T, data - T, 0, data - T, tsects),
+               seg("__DATA", data, link - (data - T), data - T,
+                   link - (data - T), dsects),
+               seg("__LINKEDIT", T + link, file_end - link, link,
+                   file_end - link, [])]
+        if chained:
+            lcs.append(struct.pack("<IIII", 0x80000034, 16, *info))
+        else:
+            lcs.append(struct.pack("<12I", 0x80000022, 48, 0, 0, info[0],
+                                   info[1], 0, 0, 0, 0, 0, 0))
+        lcs.append(struct.pack("<6I", 2, 24, sym_off, len(syms) + len(undef),
+                               str_off, len(strtab)))
+        dys = [0] * 18
+        dys[12], dys[13] = ind_off, len(indirect)
+        lcs.append(struct.pack("<20I", 0xb, 80, *dys))
+        lcs.append(struct.pack("<IIII", 0x26, 16, fs_off, fs_size))
+        lcs.append(struct.pack("<6I", 0x2c, 24, text - T, len(code_buf),
+                               1 if encrypted else 0, 0))
+        cmds = b"".join(lcs)
+        head = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2,
+                           len(lcs), len(cmds), 0x00200085, 0)
+        assert len(head) + len(cmds) <= self._PAGE
+        out = bytearray(file_end)
+        out[0:len(head) + len(cmds)] = head + cmds
+        out[text - T:text - T + len(code_buf)] = code_buf
+        out[stubs - T:stubs - T + len(stub_buf)] = stub_buf
+        out[cstr_at - T:cstr_at - T + len(blob)] = blob
+        out[meth_at - T:meth_at - T + len(mblob)] = mblob
+        out[data - T:data - T + len(dbuf)] = dbuf
+        out[link:file_end] = lbuf
+        return bytes(out)
