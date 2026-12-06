@@ -184,10 +184,13 @@ def macho_info(data):
             slice_size = struct.unpack_from(">I", data, off + 12)[0]
             slices.append((cputype, slice_off, slice_size))
         info = {"format": "fat", "slices": len(slices)}
+        seen = {}                       # every slice's strings, once each
         for cputype, off, size in slices:
             sub = macho_info(data[off:off + size])
             if sub:
                 info.setdefault("slices_detail", []).append(sub)
+                seen.update(dict.fromkeys(sub.get("strings", [])))
+        info["strings"] = list(seen)
         return info
     if magic == MH_MAGIC_64 or magic == 0xCFFAEDFE:
         endian = ">" if magic == MH_MAGIC_64 else "<"

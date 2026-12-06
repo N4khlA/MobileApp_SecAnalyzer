@@ -878,6 +878,23 @@ class IosCodeTest(TempTreeMixin, unittest.TestCase):
         sha1 = [f for f in result.findings if f.rule.id == "CRY-003"]
         self.assertEqual([f.file for f in sha1], [path])
 
+    def test_fat_binary_strings_are_scanned(self):
+        from masa.samples import MachOAsm
+        asm = MachOAsm()
+        asm.objc_class("Api", {"load": [
+            ("adrp_add", 0, "cfstring", "http://api.example.com/v1/login"),
+            ("ret",)]})
+        files = {
+            "Payload/Demo.app/Info.plist": plistlib.dumps(
+                {"CFBundleIdentifier": "com.example.demo",
+                 "CFBundleExecutable": "Demo"}),
+            "Payload/Demo.app/Demo": asm.build(fat_with_armv7=True),
+        }
+        result = analyze_ipa(self.make_tree(files))
+        net = [f for f in result.findings if f.rule.id == "NET-001"]
+        self.assertEqual([f.snippet for f in net],
+                         ["http://api.example.com/v1/login"])
+
     def test_root_detection_credited_from_app_code(self):
         ids = {f.rule.id for f in self.scan(cls="SecurityCheck",
                                             sel="isJailbroken").findings}
