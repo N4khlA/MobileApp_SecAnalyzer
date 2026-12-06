@@ -850,7 +850,8 @@ class MachOAsm:
     Code items: ("bl", import) calls a stub; ("bl_objc", selector) calls an
     __objc_stubs entry; ("adrp_ldr", reg, "sel"|"class"|"got", value) loads a
     selref, classref or GOT slot; ("adrp_add", reg, "cfstring"|"cstring",
-    text) takes a literal's address; ("ret",).
+    text) takes a literal's address; ("call", name) calls a function added
+    with function(), stripped or not; ("ret",).
     """
 
     TEXT = 0x100000000
@@ -859,9 +860,11 @@ class MachOAsm:
     def __init__(self):
         self.funcs = []           # (symbol or None, code)
         self.classes = []         # (name, methods, class_methods)
+        self.labels = []          # function() names, for ("call", name)
 
     def function(self, name, code, stripped=False):
         self.funcs.append((None if stripped else name, list(code)))
+        self.labels.append(name)
 
     def objc_class(self, name, methods, class_methods=None):
         self.classes.append((name, dict(methods), dict(class_methods or {})))
@@ -885,7 +888,7 @@ class MachOAsm:
     def _bl(pc, target):
         return 0x94000000 | ((target - pc) >> 2) & 0x3ffffff
 
-    _SIZE = {"bl": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8, "ret": 4}
+    _SIZE = {"bl": 4, "call": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8, "ret": 4}
 
     def build(self, encrypted=False, fat_with_armv7=False,
               chained_pointers=False):
@@ -1066,6 +1069,8 @@ class MachOAsm:
                     words = [self._bl(pc, stubs + 12 * stub_imp[it[1]])]
                 elif op == "bl_objc":
                     words = [self._bl(pc, ostub_at + 32 * ostubs[it[1]])]
+                elif op == "call":
+                    words = [self._bl(pc, starts[self.labels.index(it[1])])]
                 elif op == "adrp_ldr":
                     reg, kind, val = it[1:]
                     tgt = {"sel": sel_at + 8 * sels.get(val, 0),

@@ -1,0 +1,104 @@
+"""Function attribution and references (masa.a64, masa.ioscode) on binaries
+built by samples.MachOAsm."""
+
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+from masa import a64, ioscode, macho  # noqa: E402
+from masa.samples import MachOAsm  # noqa: E402
+
+
+class A64Test(unittest.TestCase):
+    def test_bl(self):
+        self.assertEqual(a64.bl_target(0x94000002, 0x1000), 0x1008)
+        self.assertEqual(a64.bl_target(0x97FFFFFF, 0x1000), 0xFFC)
+        self.assertIsNone(a64.bl_target(0xD65F03C0, 0x1000))
+
+    def test_adrp(self):
+        self.assertEqual(a64.adrp(0x90000001, 0x1000), (1, 0x1000))
+        self.assertEqual(a64.adrp(0xB0000001, 0x1234), (1, 0x2000))
+        self.assertEqual(a64.adrp(0xF0FFFFE0, 0x5000), (0, 0x4000))
+        self.assertIsNone(a64.adrp(0x91000000, 0x1000))
+
+    def test_add_and_ldr(self):
+        self.assertEqual(a64.add_imm(0x91004021), (1, 1, 0x10))
+        self.assertIsNone(a64.add_imm(0xF9400421))
+        self.assertEqual(a64.ldr_imm64(0xF9400421), (1, 1, 8))
+        self.assertIsNone(a64.ldr_imm64(0x91004021))
+
+
+class IosCodeTest(unittest.TestCase):
+    def test_refs_find_calls_selectors_classes_constants_strings(self):
+        asm = MachOAsm()
+        asm.objc_class("LoginVC", {"save:": [
+            ("adrp_ldr", 0, "got", "_kSecAttrAccessibleAlways"),
+            ("bl", "_SecItemAdd"), ("adrp_ldr", 0, "class", "UIWebView"),
+            ("bl_objc", "setString:"), ("adrp_add", 2, "cfstring", "password"),
+            ("adrp_add", 3, "cstring", "http://x.test/"), ("ret",)]})
+        m = macho.parse(asm.build())
+        fn = next(f for f in ioscode.functions(m) if f.name == "LoginVC -save:")
+        r = ioscode.refs(m, fn)
+        self.assertIn("_SecItemAdd", r.calls)
+        self.assertIn("setString:", r.selectors)
+        self.assertIn("UIWebView", r.classes)
+        self.assertIn("_kSecAttrAccessibleAlways", r.constants)
+        self.assertIn("password", r.strings)
+        self.assertIn("http://x.test/", r.strings)
+
+    def test_refs_stay_inside_their_function(self):
+        asm = MachOAsm()
+        asm.function("_a", [("bl", "_CC_MD5"), ("ret",)])
+        asm.function("_b", [("bl", "_CC_SHA1"), ("ret",)])
+        fns = {f.name: f for f in ioscode.functions(macho.parse(asm.build()))}
+        m = macho.parse(asm.build())
+        self.assertEqual(ioscode.refs(m, fns["_a"]).calls, {"_CC_MD5"})
+        self.assertEqual(ioscode.refs(m, fns["_b"]).calls, {"_CC_SHA1"})
+
+    def test_stripped_function_gets_sub_name(self):  # Review Focus 4
+        asm = MachOAsm()
+        asm.function("_x", [("bl", "_CC_MD5"), ("ret",)], stripped=True)
+        names = [f.name for f in ioscode.functions(macho.parse(asm.build()))]
+        self.assertTrue(any(n.startswith("sub_") for n in names))
+
+    def test_stripped_callee_is_attributed_to_its_callers_class(self):
+        asm = MachOAsm()
+        asm.function("impl", [("bl", "_CC_MD5"), ("ret",)], stripped=True)
+        asm.objc_class("_TtC11iGoat_Swift7LoginVC",
+                       {"loginTapped:": [("call", "impl"), ("ret",)]})
+        names = [f.name for f in ioscode.functions(macho.parse(asm.build()))]
+        self.assertTrue(any(n.startswith("iGoat_Swift.LoginVC sub_")
+                            for n in names), names)
+
+    def test_swift_symbol_demangled(self):
+        self.assertEqual(ioscode.demangle(
+            "_$s7DVIA_v224DeviceLogsViewControllerC12signupTappedyyypF"),
+            "DVIA_v2.DeviceLogsViewController.signupTapped")
+        self.assertEqual(ioscode.demangle(
+            "_$s7DVIA_v222KeychainViewControllerC06saveInC6TappedyyypF"),
+            "DVIA_v2.KeychainViewController")
+        self.assertEqual(ioscode.demangle("_helper"), "_helper")
+
+    def test_swift_class_name(self):
+        self.assertEqual(ioscode.swift_class_name("_TtC11iGoat_Swift7LoginVC"),
+                         "iGoat_Swift.LoginVC")
+        self.assertEqual(ioscode.swift_class_name("LoginVC"), "LoginVC")
+
+    def test_app_class_by_swift_module_and_objc_prefix(self):
+        self.assertTrue(ioscode.is_app_class("_TtC11iGoat_Swift7LoginVC",
+                                             "iGoat_Swift"))
+        self.assertFalse(ioscode.is_app_class("_TtC10RealmSwift5Realm",
+                                              "iGoat_Swift"))
+        self.assertFalse(ioscode.is_app_class("AFHTTPSessionManager",
+                                              "iGoat_Swift"))
+        self.assertTrue(ioscode.is_app_class("LoginViewController",
+                                             "iGoat_Swift"))
+        self.assertTrue(ioscode.is_app_class("PFirstViewController",
+                                             "iGoat_Swift"))
+
+
+if __name__ == "__main__":
+    unittest.main()

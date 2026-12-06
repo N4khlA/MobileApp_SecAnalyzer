@@ -1,0 +1,225 @@
+"""Code-level checks for iOS binaries, read from the arm64 Mach-O: which
+function calls or references which import, selector, class, constant or
+literal, attributed to `Class -method` or a function symbol.
+
+Mirrors dexcode.py for Android. Functions come from LC_FUNCTION_STARTS;
+names from Objective-C method lists, then symbols, then the class of the
+named function that calls them (a stripped Swift method behind its @objc
+thunk), else `sub_<hex>`.
+"""
+
+import re
+import struct
+from collections import namedtuple
+from typing import List
+
+from . import a64
+
+Function = namedtuple("Function", "start end name")
+Refs = namedtuple("Refs", "calls selectors classes constants strings")
+
+LIBRARY_PREFIXES = ("AF", "SD", "FIR", "GUL", "GTM", "RLM", "PF", "BF", "FB",
+                    "AWS", "GPB", "MB", "YY", "Realm", "Parse", "Bolts",
+                    "PodsDummy_", "Flurry", "Yap", "YDB", "CBL", "DD", "FMDB")
+
+_SWIFT_CLASS = re.compile(r"_TtC+(\d+)")
+_ADDR_WINDOW = 4          # adrp may be up to 4 instructions before its add/ldr
+
+
+def swift_class_name(objc_name: str) -> str:
+    """`_TtC11iGoat_Swift7LoginVC` -> `iGoat_Swift.LoginVC`; others unchanged."""
+    parts = _mangled_parts(objc_name)
+    return ".".join(parts) if len(parts) >= 2 else objc_name
+
+
+def _mangled_parts(name):
+    m = _SWIFT_CLASS.match(name)
+    if not m:
+        return []
+    parts, i = [], m.start(1)
+    while i < len(name) and name[i].isdigit() and name[i] != "0":
+        j = i
+        while j < len(name) and name[j].isdigit():
+            j += 1
+        n = int(name[i:j])
+        if j + n > len(name):
+            break
+        parts.append(name[j:j + n])
+        i = j + n
+        if name[i:i + 1] == "P":          # private discriminator P33_<hash>
+            break
+    return parts
+
+
+def module_of(name: str):
+    """The Swift module of a class name, or None for an Objective-C class."""
+    parts = _mangled_parts(name)
+    if parts:
+        return parts[0]
+    if "." in name:
+        return name.split(".", 1)[0]
+    return None
+
+
+def is_app_class(name: str, app_module: str) -> bool:
+    module = module_of(name)
+    if module is not None:
+        return module == app_module
+    for p in LIBRARY_PREFIXES:
+        if name.startswith(p):
+            rest = name[len(p):]
+            if len(p) > 3 or not rest or rest[0].isupper() or rest[0] == "_":
+                return False
+    return True
+
+
+def demangle(symbol: str) -> str:
+    """Module.Type.method for a simple Swift symbol; others unchanged."""
+    if not symbol.startswith(("_$s", "$s")):
+        return symbol
+    i = symbol.index("$s") + 2
+    parts = []
+    while i < len(symbol) and symbol[i].isdigit() and symbol[i] != "0":
+        j = i
+        while j < len(symbol) and symbol[j].isdigit():
+            j += 1
+        n = int(symbol[i:j])
+        if j + n > len(symbol):
+            break
+        parts.append(symbol[j:j + n])
+        i = j + n
+        if i < len(symbol) and symbol[i] in "CVO":
+            i += 1
+    return ".".join(parts) if len(parts) >= 2 else symbol
+
+
+def _text(m):
+    sec = m.sections.get("__TEXT,__text")
+    return (sec.addr, sec.addr + sec.size) if sec else (0, 0)
+
+
+def _words(m, start, end):
+    raw = m.read(start, end - start)
+    return struct.unpack("<%dI" % (len(raw) // 4), raw[:len(raw) // 4 * 4])
+
+
+def functions(m) -> List[Function]:
+    lo, hi = _text(m)
+    starts = [a for a in m.function_starts if lo <= a < hi]
+    if lo and (not starts or starts[0] != lo):
+        starts.insert(0, lo)
+    names = {}
+    for cls in m.classes:
+        cname = swift_class_name(cls.name)
+        for sel, imp, is_class in cls.methods:
+            names.setdefault(imp, "%s %s%s" % (cname, "+" if is_class else "-",
+                                               sel))
+    for addr, sym in m.symbols.items():
+        if lo <= addr < hi:
+            names.setdefault(addr, demangle(sym))
+    fns = [Function(s, starts[k + 1] if k + 1 < len(starts) else hi,
+                    names.get(s)) for k, s in enumerate(starts)]
+    _attribute_callees(m, fns)
+    return [f if f.name else f._replace(name="sub_%x" % f.start) for f in fns]
+
+
+def _owner(name):
+    """The class part of a function name, or None."""
+    if not name:
+        return None
+    if " " in name:
+        return name.split(" ", 1)[0]
+    if name.count(".") >= 2:
+        return name.rsplit(".", 1)[0]
+    if name.count(".") == 1:
+        return name
+    return None
+
+
+def _attribute_callees(m, fns):
+    """Name each unnamed function after the class of its named callers, when
+    they agree; repeat so a helper of a helper is reached too."""
+    index = {f.start: k for k, f in enumerate(fns)}
+    callees = {}
+    for k, f in enumerate(fns):
+        targets = set()
+        for i, w in enumerate(_words(m, f.start, f.end)):
+            t = a64.bl_target(w, f.start + 4 * i)
+            if t in index and t != f.start:
+                targets.add(index[t])
+        callees[k] = targets
+    for _ in range(4):
+        owners = {}
+        for k, targets in callees.items():
+            owner = _owner(fns[k].name)
+            if owner is None:
+                continue
+            for t in targets:
+                if fns[t].name is None:
+                    owners.setdefault(t, set()).add(owner)
+        changed = False
+        for t, os_ in owners.items():
+            if len(os_) == 1:
+                fns[t] = fns[t]._replace(
+                    name="%s sub_%x" % (next(iter(os_)), fns[t].start))
+                changed = True
+        if not changed:
+            break
+
+
+def _cstring_starts(m):
+    cache = getattr(m, "_cstring_starts", None)
+    if cache is None:
+        cache = {}
+        for key, sec in m.sections.items():
+            if key.endswith(",__cstring"):
+                data, pos = m.read(sec.addr, sec.size), 0
+                for part in data.split(b"\0"):
+                    if part:
+                        cache[sec.addr + pos] = part.decode("utf-8", "replace")
+                    pos += len(part) + 1
+        m._cstring_starts = cache
+    return cache
+
+
+def refs(m, fn: Function) -> Refs:
+    calls, selectors, classes, constants, strings = set(), set(), set(), \
+        set(), set()
+    cstrs = _cstring_starts(m)
+    pages = {}                                  # reg -> (page, index)
+
+    def address(a):
+        if a in m.selrefs:
+            selectors.add(m.selrefs[a])
+        elif a in m.classrefs:
+            classes.add(m.classrefs[a])
+        elif a in m.got:
+            constants.add(m.got[a])
+        elif a in m.cfstrings:
+            strings.add(m.cfstrings[a])
+        elif a in cstrs:
+            strings.add(cstrs[a])
+        elif a + 0x20 in cstrs:                 # Swift literal: address - 32
+            strings.add(cstrs[a + 0x20])
+
+    for i, w in enumerate(_words(m, fn.start, fn.end)):
+        pc = fn.start + 4 * i
+        t = a64.bl_target(w, pc)
+        if t is not None:
+            if t in m.stubs:
+                calls.add(m.stubs[t])
+            elif t in m.objc_stubs:
+                selectors.add(m.objc_stubs[t])
+            continue
+        p = a64.adrp(w, pc)
+        if p is not None:
+            pages[p[0]] = (p[1], i)
+            continue
+        op = a64.add_imm(w) or a64.ldr_imm64(w)
+        if op is not None:
+            dst, src, imm = op
+            base = pages.get(src)
+            if base is not None and i - base[1] <= _ADDR_WINDOW:
+                address(base[0] + imm)
+            pages.pop(dst, None)               # dst now holds something else
+    return Refs(calls, selectors, classes, constants, strings)
