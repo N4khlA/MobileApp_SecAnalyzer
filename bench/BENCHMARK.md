@@ -5,54 +5,54 @@ masa 2.6.0, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 100% (62/62) |
-| Precision (labelled findings) | 88% (1334/1516) |
-| Findings not labelled yet | 77 |
+| Precision (labelled findings) | 87% (1379/1587) |
+| Findings not labelled yet | 6 |
 | Documented weaknesses found (training apps) | 100% (59/59), and 11 more no rule covers |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 93 | complete | 3.8 |
+| InsecureBankv2 | vulnerable | 93 | complete | 4.1 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.6 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.4 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.5 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.0 |
-| AndroGoat | vulnerable | 36 | complete | 7.3 |
-| OVAA | vulnerable | 34 | complete | 5.4 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
-| InsecureShop | vulnerable | 45 | complete | 4.1 |
-| de.danoeh.antennapod | clean | 44 | complete | 8.2 |
-| org.schabi.newpipe | clean | 64 | complete | 12.3 |
-| org.tasks | clean | 75 | complete | 21.3 |
-| eu.faircode.email | clean | 85 | complete | 35.1 |
-| com.fsck.k9 | clean | 43 | complete | 12.0 |
-| org.fossify.notes | clean | 20 | complete | 5.5 |
-| com.github.libretube | clean | 65 | complete | 6.3 |
-| com.beemdevelopment.aegis | clean | 9 | complete | 4.7 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 15.3 |
-| org.connectbot | clean | 21 | complete | 7.3 |
-| eu.siacs.conversations | clean | 61 | complete | 10.0 |
-| eu.faircode.netguard | clean | 19 | complete | 1.7 |
-| at.bitfire.davdroid | clean | 45 | complete | 12.0 |
-| org.fdroid.fdroid | clean | 49 | complete | 14.5 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 8.4 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.6 |
-| com.amaze.filemanager | clean | 52 | complete | 10.3 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 31.1 |
-| org.quantumbadger.redreader | clean | 32 | complete | 6.3 |
-| com.aurora.store | clean | 26 | complete | 7.6 |
-| de.dennisguse.opentracks | clean | 43 | complete | 10.4 |
-| org.joinmastodon.android | clean | 18 | complete | 2.5 |
-| org.fossify.messages | clean | 26 | complete | 5.8 |
-| dev.imranr.obtainium.fdroid | clean | 71 | complete | 10.8 |
-| org.jellyfin.mobile | clean | 14 | complete | 7.1 |
-| com.github.gotify | clean | 16 | complete | 8.0 |
-| org.isoron.uhabits | clean | 22 | complete | 5.5 |
-| com.standardnotes | clean | 47 | complete | 62.0 |
-| org.jitsi.meet | clean | 36 | complete | 32.0 |
-| com.foxdebug.acode | clean | 70 | complete | 65.5 |
-| com.logseq.app | clean | 75 | complete | 65.0 |
+| AndroGoat | vulnerable | 36 | complete | 10.3 |
+| OVAA | vulnerable | 34 | complete | 7.9 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 2.4 |
+| InsecureShop | vulnerable | 45 | complete | 5.8 |
+| de.danoeh.antennapod | clean | 44 | complete | 11.7 |
+| org.schabi.newpipe | clean | 64 | complete | 15.7 |
+| org.tasks | clean | 75 | complete | 27.2 |
+| eu.faircode.email | clean | 85 | complete | 46.2 |
+| com.fsck.k9 | clean | 43 | complete | 15.0 |
+| org.fossify.notes | clean | 20 | complete | 8.1 |
+| com.github.libretube | clean | 65 | complete | 8.5 |
+| com.beemdevelopment.aegis | clean | 9 | complete | 6.1 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 23.5 |
+| org.connectbot | clean | 21 | complete | 9.0 |
+| eu.siacs.conversations | clean | 61 | complete | 12.3 |
+| eu.faircode.netguard | clean | 19 | complete | 2.1 |
+| at.bitfire.davdroid | clean | 45 | complete | 14.6 |
+| org.fdroid.fdroid | clean | 49 | complete | 18.5 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 11.8 |
+| me.zhanghai.android.files | clean | 31 | complete | 7.8 |
+| com.amaze.filemanager | clean | 52 | complete | 11.7 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 35.6 |
+| org.quantumbadger.redreader | clean | 32 | complete | 7.2 |
+| com.aurora.store | clean | 26 | complete | 8.7 |
+| de.dennisguse.opentracks | clean | 43 | complete | 11.6 |
+| org.joinmastodon.android | clean | 18 | complete | 2.9 |
+| org.fossify.messages | clean | 26 | complete | 6.6 |
+| dev.imranr.obtainium.fdroid | clean | 71 | complete | 12.3 |
+| org.jellyfin.mobile | clean | 14 | complete | 8.1 |
+| com.github.gotify | clean | 16 | complete | 9.2 |
+| org.isoron.uhabits | clean | 22 | complete | 6.0 |
+| com.standardnotes | clean | 47 | complete | 71.4 |
+| org.jitsi.meet | clean | 36 | complete | 36.9 |
+| com.foxdebug.acode | clean | 70 | complete | 69.9 |
+| com.logseq.app | clean | 75 | complete | 77.1 |
 
 ## Documented weaknesses
 
@@ -93,7 +93,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | Rule | Title | Recall | Precision | Unlabelled |
 |---|---|---|---|---:|
 | ATH-003 | Biometric Auth Not Bound to a Key | 100% (1/1) | 100% (9/9) | 0 |
-| BIN-002 | No Code Obfuscation/Minification Evidence | 100% (1/1) | 100% (3/3) | 1 |
+| BIN-002 | No Code Obfuscation/Minification Evidence | 100% (1/1) | 100% (4/4) | 0 |
 | BIN-003 | No Root/Jailbreak Detection Evidence | - | 90% (28/31) | 0 |
 | BIN-004 | Mach-O Binary Not Encrypted | - | 100% (1/1) | 0 |
 | BIN-005 | APK Signed Only With v1 Scheme (Janus) | - | 100% (2/2) | 0 |
@@ -118,7 +118,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | CRY-007 | Hardcoded Salt | - | 0% (0/1) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (2/2) | 100% (3/3) | 0 |
 | CRY-009 | Custom XOR Cryptography | 100% (1/1) | 100% (1/1) | 0 |
-| CRY-010 | Seeded Random for Security Use | - | - | 2 |
+| CRY-010 | Seeded Random for Security Use | - | 100% (2/2) | 0 |
 | CRY-011 | RSA Without OAEP Padding | - | 76% (28/37) | 0 |
 | INP-001 | SQL Injection in Database Query | 100% (1/1) | 100% (8/8) | 0 |
 | INP-002 | Path Traversal via File Construction | 100% (2/2) | 91% (10/11) | 0 |
@@ -131,8 +131,8 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
 | LOG-001 | Sensitive Data Written to Logs | 100% (5/5) | 86% (6/7) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
-| NAT-009 | No Stack Canary in Native Binary | - | 100% (10/10) | 20 |
-| NET-001 | Cleartext HTTP URL | 100% (2/2) | 33% (44/133) | 4 |
+| NAT-009 | No Stack Canary in Native Binary | - | 73% (22/30) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (2/2) | 32% (44/137) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (20/20) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 100% (4/4) | 0 |
@@ -144,13 +144,13 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | NET-017 | User-Installed CAs Trusted (Android) | 100% (1/1) | 100% (16/16) | 0 |
 | NET-018 | WebView JavaScript Enabled | 100% (2/2) | 100% (27/27) | 0 |
 | PERM-001 | Dangerous Permission Declared | - | 100% (88/88) | 0 |
-| PERM-002 | Dangerous Permission Declared But Unused | - | - | 2 |
+| PERM-002 | Dangerous Permission Declared But Unused | - | 100% (2/2) | 0 |
 | PERM-003 | Dangerous Permission Combination | - | 85% (11/13) | 0 |
 | PERM-004 | High-Risk Privilege Escalation Permission | - | 100% (29/29) | 0 |
 | PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 89% (8/9) | 0 |
 | PRI-002 | Analytics/Tracking SDK Present | - | 50% (1/2) | 0 |
 | PRI-004 | Sensitive Data Copied to Clipboard | 100% (1/1) | 100% (4/4) | 0 |
-| PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | - | 34 |
+| PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | 82% (28/34) | 0 |
 | SCP-001 | Outdated Target SDK Version | 100% (1/1) | 100% (7/7) | 0 |
 | SCP-002 | Legacy Apache HTTP Client | - | 100% (27/27) | 0 |
 | SCP-003 | Dynamic Code Loading | 100% (2/2) | 100% (6/6) | 0 |
@@ -164,5 +164,5 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | SEC-012 | Hardcoded AWS Cognito Identity Pool ID | 100% (1/1) | 100% (2/2) | 0 |
 | STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (3/3) | 96% (23/24) | 0 |
 | STO-002 | World-Readable/World-Writable File Mode | - | 100% (3/3) | 0 |
-| STO-003 | External Storage Used for App Data | 100% (2/2) | 97% (109/112) | 14 |
+| STO-003 | External Storage Used for App Data | 100% (2/2) | 91% (109/120) | 6 |
 | STO-004 | Plaintext SQLite Database | 100% (2/2) | 100% (39/39) | 0 |

@@ -222,5 +222,23 @@ Corrections after the first pass: UnCrackable L3's BIN-002 is tp (its Java
 classes are not renamed; its protection is native), and the exact `RC4`/`rc4`
 strings are tp, as the CRY criterion says.
 
+The unlabelled findings (2026-12-06): 71 of the 77 left unlabelled above
+were settled from the APKs themselves, with a script over each method's
+bytecode and `readelf` on the native libraries, not from masa's evidence.
+
+| Rule | tp when | fp when |
+|---|---|---|
+| PRI-005 (28 tp, 6 fp) | no class of the app's own sets `FLAG_SECURE` (`addFlags`/`setFlags` with `0x2000`, or `LayoutParams.flags`); Compose's `PopupLayout` copying a popup's own policy does not count | the app's own code calls `addFlags(0x2000)`: Aegis, Aurora Store, FairEmail, Conversations, F-Droid, RedReader. masa looks for the string `FLAG_SECURE`, which compiles to an int |
+| STO-003 (8 fp) | — | only libraries call the API: androidx `FileProvider` (DAVx⁵, Gotify), React Native disk-space and WebView camera helpers (Jitsi), Bluestacks emulator detection that checks a shared folder (Damn Vulnerable Bank) |
+| NAT-009 (12 tp, 8 fp) | C or C++ with no `__stack_chk_fail` import: `libc++_shared.so` (Standard Notes, Jitsi), RootBeer's `libtool-checker.so`, `libovaa.so`, `libdatastore_shared_counter.so` (Obtainium), as with Tasks and K-9 | Rust libraries, which rustc builds without stack protectors and which hold no C code: Logseq's `librsapi.so`, Amaze's `librootoperations.so` (as with Obtainium's Dart `libapp.so`) |
+| NET-001 (4 fp) | — | `http://www.android.com/` is SoLoader comparing `java.vendor.url` to detect Android (Standard Notes, Jitsi); Acode's two are link normalisers that prefix `http://` to schemeless link text |
+| PERM-002 (2 tp) | InsecureBankv2's `READ_CONTACTS` (only Play services strings mention contacts); ConnectBot's `WRITE_EXTERNAL_STORAGE`, with no `maxSdkVersion` and no external storage API in its code | — |
+| CRY-010 (2 tp) | Standard Notes' FileSafe bundles crypto-js 3.x, whose `WordArray.random` is `Math.random`, for the passphrase KDF's salt | — |
+| BIN-002 (1 tp) | UnCrackable iOS L1 keeps `AppDelegate`, `ViewController`, `buttonClick:`; only its secret functions are renamed | — |
+
+Still unlabelled (6): Standard Notes' STO-003. react-native-fs and
+react-native-share call the external storage APIs, but whether the app's
+Hermes bytecode uses those paths is not visible.
+
 Known bias: findings of a rule listed in an app's `expected` count as tp
 without a label (see `run.py`), which flatters NET-001 on InsecureBankv2.

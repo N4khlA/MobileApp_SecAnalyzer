@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'
+  bytecode and native libraries (`bench/LABELLING.md`). Precision is 87%
+  over 1,587 findings, with 6 left unlabelled. Six PRI-005 findings are fp:
+  those apps set `FLAG_SECURE` as the int `0x2000`, which a string search
+  cannot see.
+
 ## [2.6.0] - 2026-12-06
 
 Documented-weakness recall on the four training apps reaches 100% (59/59);

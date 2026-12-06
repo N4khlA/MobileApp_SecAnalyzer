@@ -10,8 +10,8 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 3,
-    "unlabelled": 1
+    "tp": 4,
+    "unlabelled": 0
   },
   "BIN-003": {
     "fp": 3,
@@ -185,8 +185,8 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 0,
-    "unlabelled": 2
+    "tp": 2,
+    "unlabelled": 0
   },
   "CRY-011": {
     "fp": 9,
@@ -273,18 +273,18 @@
     "unlabelled": 0
   },
   "NAT-009": {
-    "fp": 0,
+    "fp": 8,
     "hit": 0,
     "miss": 0,
-    "tp": 10,
-    "unlabelled": 20
+    "tp": 22,
+    "unlabelled": 0
   },
   "NET-001": {
-    "fp": 89,
+    "fp": 93,
     "hit": 2,
     "miss": 0,
     "tp": 44,
-    "unlabelled": 4
+    "unlabelled": 0
   },
   "NET-002": {
     "fp": 0,
@@ -367,8 +367,8 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 0,
-    "unlabelled": 2
+    "tp": 2,
+    "unlabelled": 0
   },
   "PERM-003": {
     "fp": 2,
@@ -406,11 +406,11 @@
     "unlabelled": 0
   },
   "PRI-005": {
-    "fp": 0,
+    "fp": 6,
     "hit": 0,
     "miss": 0,
-    "tp": 0,
-    "unlabelled": 34
+    "tp": 28,
+    "unlabelled": 0
   },
   "SCP-001": {
     "fp": 0,
@@ -504,11 +504,11 @@
     "unlabelled": 0
   },
   "STO-003": {
-    "fp": 3,
+    "fp": 11,
     "hit": 2,
     "miss": 0,
     "tp": 109,
-    "unlabelled": 14
+    "unlabelled": 6
   },
   "STO-004": {
     "fp": 0,

@@ -7,7 +7,7 @@ decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
 and ships as a GitHub Action. On a labelled benchmark of 40 real apps its
-findings are 88% precise. Recall is measured on the published weakness
+findings are 87% precise. Recall is measured on the published weakness
 lists of four training apps: 100% (59/59) of the weaknesses masa has a rule
 for, plus 11 no rule covers.
 
