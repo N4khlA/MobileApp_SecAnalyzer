@@ -1,0 +1,158 @@
+{
+  "_note": "Weaknesses from the exercise catalogue inside the iGoat-Swift IPA (Assets.plist; the README lists categories only), each checked in the Mach-O's strings, classes and selectors on 2026-12-06. Left out: exercises marked TBD (Cloud Misconfiguration, Key Storage Server Side, Memory Management, Runtime Analysis), Personal Photo Storage (no class in this build), Secure NSUserDefaults (a safe example), the Keychain Analyzer (a utility), and protections to bypass (Public Key Pinning, Method Swizzling jailbreak detection).",
+  "expected": {
+    "NET-001": "Remote authentication: credentials sent over cleartext HTTP",
+    "STO-004": "Local data storage: Core Data in clear",
+    "STO-007": "Plist storage (Documents/Credentials.plist)",
+    "STO-006": "NSUserDefaults storage",
+    "INP-001": "SQL injection",
+    "NET-018": "Cross-site scripting in a web view",
+    "CRY-008": "Hardcoded encryption key",
+    "NAT-004": "Random key generation with random()",
+    "LOG-001": "Device logs",
+    "ATH-004": "URL scheme attack (iGoat://)"
+  },
+  "documented": [
+    {
+      "weakness": "Remote authentication: credentials sent over cleartext HTTP",
+      "rule": "NET-001",
+      "where": "localhost:8080/igoat/token"
+    },
+    {
+      "weakness": "Server communication: card details sent over cleartext HTTP",
+      "rule": "NET-001",
+      "where": "localhost:8081/checkout"
+    },
+    {
+      "weakness": "Local data storage: Core Data in clear",
+      "rule": "STO-004",
+      "where": "CoreDataExerciseVC"
+    },
+    {
+      "weakness": "Local data storage: SQLite (credentials in the creds table)",
+      "rule": "STO-004",
+      "where": "creds"
+    },
+    {
+      "weakness": "Local data storage: YapDatabase in clear",
+      "rule": "STO-004",
+      "where": "YapExerciseVC"
+    },
+    {
+      "weakness": "Local data storage: Couchbase Lite in clear",
+      "rule": "STO-004",
+      "where": "CouchBaseExerciseVC"
+    },
+    {
+      "weakness": "Local data storage: Realm in clear",
+      "rule": null,
+      "why": "an unencrypted Realm file; no rule covers Realm"
+    },
+    {
+      "weakness": "Keychain usage",
+      "rule": null,
+      "why": "credentials kept in the keychain with the default accessibility, readable on a jailbroken device; STO-008 covers only the Always classes"
+    },
+    {
+      "weakness": "Plist storage (Documents/Credentials.plist)",
+      "rule": "STO-007",
+      "where": "PlistStorageExerciseViewController"
+    },
+    {
+      "weakness": "NSUserDefaults storage",
+      "rule": "STO-006",
+      "where": "NSUserDefaultsStorageExerciseVC"
+    },
+    {
+      "weakness": "Cookie storage",
+      "rule": null,
+      "why": "credentials in a binary cookie file; no rule"
+    },
+    {
+      "weakness": "WebKit cache",
+      "rule": null,
+      "why": "responses cached in Cache.db; no rule"
+    },
+    {
+      "weakness": "SQL injection",
+      "rule": "INP-001",
+      "where": "SQLInjectionExerciseVC"
+    },
+    {
+      "weakness": "Cross-site scripting in a web view",
+      "rule": "NET-018",
+      "where": "CrossSiteScriptingExerciseVC"
+    },
+    {
+      "weakness": "Hardcoded encryption key",
+      "rule": "CRY-008",
+      "where": "BrokenCryptographyExerciseVC"
+    },
+    {
+      "weakness": "Random key generation with random()",
+      "rule": "NAT-004",
+      "where": "RandomKeyGenerationExerciseVC"
+    },
+    {
+      "weakness": "Crypto challenge",
+      "rule": null,
+      "why": "a purchase request to tamper with; not a weakness a rule can claim"
+    },
+    {
+      "weakness": "String analysis",
+      "rule": null,
+      "why": "a quiz answer kept as a plain string; reverse engineering, no rule"
+    },
+    {
+      "weakness": "Binary patching",
+      "rule": null,
+      "why": "a password check decided on the device and changed by patching; no rule for missing tamper protection"
+    },
+    {
+      "weakness": "Runtime brute force",
+      "rule": null,
+      "why": "a PIN check brute-forced at runtime; no rule"
+    },
+    {
+      "weakness": "Keystroke logging (keyboard cache)",
+      "rule": null,
+      "why": "a text field that allows autocorrect; no rule"
+    },
+    {
+      "weakness": "Backgrounding (app switcher snapshot)",
+      "rule": null,
+      "why": "no iOS rule for snapshots (PRI-005 is Android's FLAG_SECURE)"
+    },
+    {
+      "weakness": "Cut and paste",
+      "rule": null,
+      "why": "a card number field the user can copy from; the app never writes the pasteboard, so PRI-004 does not apply"
+    },
+    {
+      "weakness": "Device logs",
+      "rule": "LOG-001",
+      "where": "DeviceLogsExerciseVC"
+    },
+    {
+      "weakness": "Social engineering",
+      "rule": null,
+      "why": "a user-awareness exercise; no rule"
+    },
+    {
+      "weakness": "URL scheme attack (iGoat://)",
+      "rule": "ATH-004",
+      "where": "iGoat"
+    }
+  ],
+  "labels": {
+    "8605fd2c7b1e": "tp",
+    "f26e52d39499": "tp",
+    "cb2f42ec3248": "tp",
+    "eb458b0ad713": "tp",
+    "23f10d0fe2ca": "tp",
+    "c595671a69bf": "fp",
+    "02d2f9cbba0a": "tp",
+    "a53f9ae97d5c": "tp"
+  },
+  "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
+}

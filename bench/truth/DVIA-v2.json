@@ -1,0 +1,251 @@
+{
+  "_note": "Weaknesses from the DVIA-v2 README categories, split into the screens the app has for each (its view controllers in module DVIA_v2), each checked in the Mach-O's strings, classes and symbols on 2026-12-06. Left out as protections to bypass: jailbreak detection, anti anti-hooking/debugging, binary protection, and the certificate pinning option of the network screen.",
+  "expected": {
+    "STO-007": "Local data storage: plist",
+    "STO-006": "Local data storage: NSUserDefaults",
+    "STO-004": "Local data storage: Core Data in clear",
+    "ATH-003": "Touch ID / Face ID bypass",
+    "LOG-001": "Side channel: device logs",
+    "ATH-004": "IPC: URL scheme (dvia://, dviaswift://)",
+    "SEC-009": "Broken cryptography: hardcoded encryption password",
+    "CRY-003": "Broken cryptography: PIN hashed with SHA-1",
+    "NET-018": "Web view issues: client-side injection",
+    "NET-001": "Network layer: card details sent over cleartext HTTP",
+    "PRI-002": "Attacking third-party libraries: data sent to Flurry"
+  },
+  "documented": [
+    {
+      "weakness": "Local data storage: plist",
+      "rule": "STO-007",
+      "where": "PListViewController"
+    },
+    {
+      "weakness": "Local data storage: NSUserDefaults",
+      "rule": "STO-006",
+      "where": "UserDefaultsViewController"
+    },
+    {
+      "weakness": "Local data storage: keychain",
+      "rule": null,
+      "why": "kSecAttrAccessibleWhenUnlocked, readable on a jailbroken device; STO-008 covers only the Always classes"
+    },
+    {
+      "weakness": "Local data storage: Core Data in clear",
+      "rule": "STO-004",
+      "where": "CoreDataViewController"
+    },
+    {
+      "weakness": "Local data storage: WebKit cache",
+      "rule": null,
+      "why": "responses cached in Cache.db; no rule"
+    },
+    {
+      "weakness": "Local data storage: Realm in clear",
+      "rule": null,
+      "why": "an unencrypted Realm file; no rule covers Realm"
+    },
+    {
+      "weakness": "Local data storage: Couchbase Lite in clear",
+      "rule": "STO-004",
+      "where": "CouchbaseLiteViewController"
+    },
+    {
+      "weakness": "Local data storage: YapDatabase in clear",
+      "rule": "STO-004",
+      "where": "YapDatabaseViewController"
+    },
+    {
+      "weakness": "Excessive permissions (camera)",
+      "rule": null,
+      "why": "an iOS usage description; PERM-001 is Android's protection-level check"
+    },
+    {
+      "weakness": "Runtime manipulation",
+      "rule": null,
+      "why": "a login check bypassed at runtime; no rule"
+    },
+    {
+      "weakness": "Touch ID / Face ID bypass",
+      "rule": "ATH-003",
+      "where": "TouchIDBypassViewController"
+    },
+    {
+      "weakness": "Phishing",
+      "rule": null,
+      "why": "fake system sign-in prompts; no rule"
+    },
+    {
+      "weakness": "Side channel: device logs",
+      "rule": "LOG-001",
+      "where": "DeviceLogsViewController"
+    },
+    {
+      "weakness": "Side channel: app screenshot",
+      "rule": null,
+      "why": "no iOS rule for snapshots (PRI-005 is Android's FLAG_SECURE)"
+    },
+    {
+      "weakness": "Side channel: pasteboard",
+      "rule": null,
+      "why": "a field the user can copy from; the app never writes the pasteboard, so PRI-004 does not apply"
+    },
+    {
+      "weakness": "Side channel: keystroke logging",
+      "rule": null,
+      "why": "a text field that allows autocorrect; no rule"
+    },
+    {
+      "weakness": "Side channel: cookies",
+      "rule": null,
+      "why": "credentials in a binary cookie file; no rule"
+    },
+    {
+      "weakness": "IPC: URL scheme (dvia://, dviaswift://)",
+      "rule": "ATH-004",
+      "where": "dvia"
+    },
+    {
+      "weakness": "Broken cryptography: hardcoded encryption password",
+      "rule": "SEC-009",
+      "where": "BrokenCryptographyDetailsViewController"
+    },
+    {
+      "weakness": "Broken cryptography: PIN hashed with SHA-1",
+      "rule": "CRY-003",
+      "where": "BrokenCryptographyPinDetailsViewController"
+    },
+    {
+      "weakness": "Web view issues: client-side injection",
+      "rule": "NET-018",
+      "where": "ClientSideInjection"
+    },
+    {
+      "weakness": "Network layer: card details sent over cleartext HTTP",
+      "rule": "NET-001",
+      "where": "http://example.com"
+    },
+    {
+      "weakness": "Application patching",
+      "rule": null,
+      "why": "a login check changed by patching; no rule for missing tamper protection"
+    },
+    {
+      "weakness": "Sensitive information in memory",
+      "rule": null,
+      "why": "no static rule"
+    },
+    {
+      "weakness": "Attacking third-party libraries: data sent to Flurry",
+      "rule": "PRI-002",
+      "where": "Flurry"
+    },
+    {
+      "weakness": "Security decisions via untrusted input",
+      "rule": null,
+      "why": "a decision taken on a URL parameter; no rule"
+    }
+  ],
+  "labels": {
+    "ea9ed680246d": "tp",
+    "0eb6f6a330ba": "tp",
+    "1abff0c00dd6": "tp",
+    "f7e8de8d5509": "tp",
+    "98c16a08e786": "fp",
+    "bc67aa3eb606": "fp",
+    "617c728ea8fb": "fp",
+    "c5c4527cfc5a": "fp",
+    "8bef47a731cc": "fp",
+    "f27f01f709f4": "fp",
+    "52027f166b69": "fp",
+    "6b00e7ed7e89": "fp",
+    "32d7170a5104": "fp",
+    "204dc5d46ef0": "fp",
+    "2223fac10d02": "fp",
+    "ebe7c11768fb": "fp",
+    "c141fff22cd1": "fp",
+    "689064068f56": "fp",
+    "c901ae9c353a": "fp",
+    "ed18d9381a91": "fp",
+    "b6f89f231c92": "fp",
+    "bb71550e9878": "tp",
+    "5f6d17c6adc0": "fp",
+    "ba6a071ff4f7": "fp",
+    "df1439019ec2": "tp",
+    "452a483bbcd9": "tp",
+    "56381910cee2": "tp",
+    "f54d5d789417": "tp",
+    "376fedfa575c": "tp",
+    "75394357960a": "tp",
+    "c7dda13c3025": "tp",
+    "4cc63db7cbf7": "tp",
+    "f4bbf7e61b5f": "tp",
+    "5645155a7d7b": "tp",
+    "245fd4d79c40": "tp",
+    "6d4940c3742a": "fp",
+    "17a9e6762dea": "tp",
+    "f75d1873a6e4": "tp",
+    "362014d28e4d": "tp",
+    "5e172ba90a8e": "tp",
+    "03549356f038": "tp",
+    "b4942ad81899": "tp",
+    "153c8fa64c5a": "tp",
+    "de7bb3efc68a": "tp",
+    "b50484f45fc3": "tp",
+    "65313e05e773": "tp",
+    "84c487b938fb": "tp",
+    "58b97679acf6": "tp",
+    "a20748425dbb": "tp",
+    "796350a51aed": "tp",
+    "055bf9545179": "tp",
+    "cdc408e97131": "tp",
+    "7fb368586f9b": "fp",
+    "b59af9b40a5c": "tp",
+    "8ead411ef3a0": "tp",
+    "04d108fa28fd": "tp",
+    "42b697b8c247": "tp",
+    "9f75494e41b9": "tp",
+    "08475c46a494": "fp",
+    "1dab2b6c05db": "fp",
+    "51dc178929e9": "fp",
+    "050f3b1a1f2f": "fp",
+    "83ef6c04572f": "tp",
+    "894b65ff6b46": "fp",
+    "9cf800a9f4ee": "fp",
+    "1878eb9e620e": "fp",
+    "c48b5ed103dd": "fp",
+    "8f7480548b9c": "fp",
+    "ebc6ba16d0e7": "tp",
+    "682e2164540b": "tp",
+    "8a70459ea2ae": "tp",
+    "456dedf01561": "tp",
+    "62e3c8f26669": "tp",
+    "9df727425b47": "tp",
+    "3045ffced673": "tp",
+    "a6e2c78a00b5": "tp",
+    "581ab53e4638": "fp",
+    "1f35cec2990f": "fp",
+    "98838843e6bf": "fp",
+    "6fcfdc908dea": "fp",
+    "fb59c3a37a76": "tp",
+    "d45b4defed79": "tp",
+    "00aef63e7331": "fp",
+    "cc15f5818276": "tp",
+    "4808e6774e68": "tp",
+    "fd118ae1de7b": "fp",
+    "9fae7080bf20": "fp",
+    "854abe1a2981": "fp",
+    "1f6f7e033198": "fp",
+    "b56c26e9bbc8": "tp",
+    "aa5a5a20145a": "fp",
+    "37ed5359bcab": "fp",
+    "5a5e937d2790": "fp",
+    "fcdb4ea4f11c": "fp",
+    "88612523a416": "fp",
+    "75337dc81177": "fp",
+    "0cf4807994fd": "fp",
+    "5cf7c99d7afe": "fp",
+    "8420d2cba4bd": "fp",
+    "87b347958738": "tp"
+  },
+  "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
+}

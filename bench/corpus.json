@@ -238,5 +238,23 @@
     "kind": "clean",
     "url": "https://f-droid.org/repo/com.logseq.app_90.apk",
     "sha256": "9cb9834d1da46447dc69f9517fb9cbcad06d5f67852c0a217274d40f862d7be1"
+  },
+  {
+    "name": "iGoat-Swift",
+    "kind": "vulnerable",
+    "url": "https://raw.githubusercontent.com/OWASP/iGoat-Swift/master/iGoat-Swift.ipa",
+    "sha256": "364273106c7fdb7b627bf7821a1539af4044025bf7190ebb760afb4b85c15a47"
+  },
+  {
+    "name": "DVIA-v2",
+    "kind": "vulnerable",
+    "url": "https://raw.githubusercontent.com/prateek147/DVIA-v2/master/DVIA-v2.ipa",
+    "sha256": "dabf92a5ca1cc00221fa3a12f1b58f1095da5698ea4dcb92ab0c64699cff6d5f"
+  },
+  {
+    "name": "UnCrackable-iOS-L2",
+    "kind": "hardened",
+    "url": "https://raw.githubusercontent.com/OWASP/mastg/master/Crackmes/iOS/Level_02/UnCrackable-Level2.ipa",
+    "sha256": "a1743889e47be52fe4967e8766fedb88e8d55c76bd0a52b4c6535e554790ecdc"
   }
 ]

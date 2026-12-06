@@ -242,3 +242,55 @@ Hermes bytecode uses those paths is not visible.
 
 Known bias: findings of a rule listed in an app's `expected` count as tp
 without a label (see `run.py`), which flatters NET-001 on InsecureBankv2.
+
+## iOS training apps (2026-12-06)
+
+iGoat-Swift (OWASP, the IPA in its repository), DVIA-v2 (the IPA in its
+repository) and UnCrackable iOS Level 2 join the corpus. Their `documented`
+lists follow "Training apps" above, with two differences:
+
+- The READMEs list categories only, so the lists come from the exercises
+  each app ships: iGoat's in-app catalogue (`Assets.plist`, 26 weaknesses
+  after leaving out the exercises marked TBD, one with no class in this
+  build, a safe example, a utility and the protections), and DVIA-v2's
+  README categories split into the screens it has for each (26).
+- `where` is the exercise's view controller (`SQLInjectionExerciseVC`), or
+  the URL, table or URL scheme that identifies it (`localhost:8081/checkout`,
+  `creds`, `iGoat`). A string-level hit somewhere else in the binary does not
+  count.
+
+Each weakness was checked in the Mach-O (strings, Objective-C classes and
+selectors, imports, symbols), never by running the app.
+
+Labels follow the criteria above. iOS specifics:
+
+| Rule | tp | fp |
+|---|---|---|
+| NET-001 | Google Analytics' `http://…/collect` endpoints, Couchbase Lite's URL template | tutorial and donation links (DVIA's highaltitudehacks.com posts, damnvulnerableiosapp.com, a `http://google.com?` link), and Apple's OCSP/CRL/CA URLs from each binary's code-signature certificates, which the app never fetches |
+| NET-004 | — | `kCFStreamSSLAllowsAnyRoot`: CocoaAsyncSocket references the key to refuse it ("Security option unavailable") |
+| NET-010 | Flurry, Yahoo login, Parse and Mixpanel endpoints | Realm's property-type error messages |
+| SCP-004 | the app's own `Info.plist` | an embedded framework's `Info.plist`: its `MinimumOSVersion` is not the app's |
+| BIN-003 | — | UnCrackable L2 detects jailbreaks (`/Applications/Cydia.app`, `/etc/apt`), like L1 |
+| CRY-002, CRY-003, PRI-002, PRI-001, BIN-004 | the import, SDK or flag is really there | — |
+
+Baseline before any code analysis (strings, plists and Mach-O headers only):
+
+| App | Documented, with a rule | Found | Findings | Precision |
+|---|---:|---:|---:|---:|
+| iGoat-Swift | 14 | 1 (URL scheme) | 8 | 7/8 |
+| DVIA-v2 | 13 | 2 (URL scheme, Flurry) | 100 | 52/100 |
+| UnCrackable-iOS-L2 | 0 | — | 4 | 3/4 |
+
+iOS precision with L1: 56% (65/116). Missed, by rule: STO-004 (Core Data,
+SQLite, YapDatabase, Couchbase Lite in both apps), STO-006 and STO-007
+(NSUserDefaults and plist exercises in both), LOG-001 (device logs in both),
+NET-018 (both web-view injection screens), NET-001 (iGoat's remote
+authentication and server communication, DVIA's network screen), INP-001,
+CRY-008 and NAT-004 (iGoat), and ATH-003, SEC-009 and CRY-003 (DVIA).
+
+Two causes stand out. The strings of a fat binary (iGoat-Swift and L2
+carry armv7 and arm64) were never scanned: `native.macho_info` keeps them
+per slice and leaves the top-level list empty. And a string match cannot
+name the screen it belongs to. Stages 1 and 2 of
+`docs/superpowers/specs/2026-12-06-ios-code-analysis-design.md` are judged
+against these numbers.
