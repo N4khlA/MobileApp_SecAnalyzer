@@ -266,7 +266,7 @@ def analyze(data, filename, rules, app_module):
     from .models import Finding
     try:
         m = macho.parse(data)
-        if m is None or m.encrypted:
+        if m is None or m.encrypted or "__TEXT,__text" not in m.sections:
             return [], set(), False
         fns = functions(m)
         found = [(fn, refs(m, fn)) for fn in fns]

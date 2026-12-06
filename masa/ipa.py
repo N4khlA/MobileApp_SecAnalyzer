@@ -14,7 +14,7 @@ import shutil
 import struct
 import tempfile
 
-from . import archive, framework, jsbundle, native, scanner
+from . import archive, framework, ioscode, jsbundle, native, scanner
 from . import plist as bplist
 from .apk import (
     AnalysisResult,
@@ -96,6 +96,21 @@ def _nested(d, *keys):
     return cur
 
 
+def _code_checks(result, findings, code_keys, data, name, rules, app_module):
+    """Replace one Mach-O's string guesses with its call evidence, or say
+    the code could not be read and keep the strings."""
+    code, keys, analysed = ioscode.analyze(data, name, rules, app_module)
+    if not analysed:
+        result.coverage.degrade(name, "code not analysed (encrypted, no "
+                                "arm64 slice, or unreadable); strings only")
+        return
+    findings[:] = [f for f in findings
+                   if not (f.file == name and f.rule.id in ioscode.CALL_RULES)]
+    findings.extend(code)
+    if "/Frameworks/" not in "/" + name or _APP_FRAMEWORK.search("/" + name):
+        code_keys.update(keys)
+
+
 def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
     """Analyze an IPA file or iOS .app directory."""
     result = AnalysisResult()
@@ -134,6 +149,10 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
         # ---- text files ----
         text_files = []
         binaries = []
+        code_keys = set()
+        rule_map = {r.id: r for r in rules}
+        app_module = re.sub(r"[- ]", "_", str(info.get("CFBundleExecutable")
+                                               or ""))
         for name, data in files.items():
             low = name.lower()
             if jsbundle.is_paired_map(name, files):
@@ -159,6 +178,9 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                     findings.extend(f)
                     scanner_.scan_strings(info_struct.get("strings", []),
                                           name, findings)
+                    if not data.startswith(b"\x7fELF"):
+                        _code_checks(result, findings, code_keys, data, name,
+                                     rule_map, app_module)
                 elif b"\x00" not in data[:4096]:
                     if len(data) > limit:
                         _skip_large(result, name, len(data), limit,
@@ -195,6 +217,10 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                               if "/Frameworks/" not in "/" + n
                               or _APP_FRAMEWORK.search("/" + n))
         credit_evidence(result, pool, app_pool, EVIDENCE)
+        for key in sorted(code_keys):
+            if not any(p.key == key for p in result.positives):
+                result.positives.append(
+                    PositiveCheck(key, key, "found in app code"))
 
         for rid, ev_key in ABSENCE_RULES.items():
             if not any(p.key == ev_key for p in result.positives):

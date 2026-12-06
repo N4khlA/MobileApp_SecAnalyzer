@@ -183,6 +183,11 @@ class CallChecksTest(unittest.TestCase):
                          ([], set(), False))
         self.assertTrue(ioscode.analyze(data, "Demo", BY_ID, "Demo")[2])
 
+    def test_binary_without_code_not_analysed(self):
+        from masa.samples import make_macho64
+        self.assertFalse(ioscode.analyze(make_macho64(b"CC_MD5\0"), "Demo",
+                                         BY_ID, "Demo")[2])
+
 
 if __name__ == "__main__":
     unittest.main()

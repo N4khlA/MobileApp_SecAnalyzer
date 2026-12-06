@@ -832,5 +832,58 @@ class ScreenProtectionBytecodeTest(TempTreeMixin, unittest.TestCase):
         self.assertIn("PRI-005", {f.rule.id for f in result.findings})
 
 
+class IosCodeTest(TempTreeMixin, unittest.TestCase):
+    """iOS checks read from the Mach-O's calls replace the string guesses
+    wherever the binary could be analysed."""
+
+    def scan(self, code=(), cls="LoginVC", sel="save:", encrypted=False,
+             extra=None):
+        from masa.samples import MachOAsm
+        asm = MachOAsm()
+        asm.objc_class(cls, {sel: list(code) + [("ret",)]})
+        files = {
+            "Payload/Demo-App.app/Info.plist": plistlib.dumps(
+                {"CFBundleIdentifier": "com.example.demo",
+                 "CFBundleExecutable": "Demo-App"}),
+            "Payload/Demo-App.app/Demo-App": asm.build(encrypted=encrypted),
+        }
+        files.update(extra or {})
+        return analyze_ipa(self.make_tree(files))
+
+    def test_md5_call_reported_with_method(self):
+        result = self.scan([("bl", "_CC_MD5")])
+        md5 = [f for f in result.findings if f.rule.id == "CRY-002"]
+        self.assertEqual(len(md5), 1, [f.snippet for f in md5])
+        self.assertTrue(md5[0].snippet.startswith("LoginVC -save:"))
+
+    def test_string_only_finding_dropped_when_analysed(self):
+        result = self.scan([("adrp_add", 0, "cfstring", "CC_MD5")])
+        self.assertNotIn("CRY-002", {f.rule.id for f in result.findings})
+
+    def test_encrypted_keeps_strings_and_notes_coverage(self):  # Review Focus 5
+        result = self.scan([("adrp_add", 0, "cfstring", "CC_MD5")],
+                           encrypted=True)
+        self.assertIn("CRY-002", {f.rule.id for f in result.findings})
+        notes = [d for d in result.coverage.degraded
+                 if d["file"].endswith("Demo-App.app/Demo-App")]
+        self.assertTrue(notes and "code not analysed" in notes[0]["detail"],
+                        result.coverage.degraded)
+
+    def test_library_framework_still_reported(self):
+        from masa.samples import MachOAsm
+        lib = MachOAsm()
+        lib.objc_class("RLMUtil", {"digest": [("bl", "_CC_SHA1"), ("ret",)]})
+        path = "Payload/Demo-App.app/Frameworks/Realm.framework/Realm"
+        result = self.scan(extra={path: lib.build()})
+        sha1 = [f for f in result.findings if f.rule.id == "CRY-003"]
+        self.assertEqual([f.file for f in sha1], [path])
+
+    def test_root_detection_credited_from_app_code(self):
+        ids = {f.rule.id for f in self.scan(cls="SecurityCheck",
+                                            sel="isJailbroken").findings}
+        self.assertNotIn("BIN-003", ids)
+        self.assertIn("BIN-003", {f.rule.id for f in self.scan().findings})
+
+
 if __name__ == "__main__":
     unittest.main()
