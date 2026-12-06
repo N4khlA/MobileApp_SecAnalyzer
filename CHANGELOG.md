@@ -28,6 +28,13 @@ semantic versioning.
 Fixes from a code review of 2.3.0 to 2.4.0 (two independent reviews,
 every finding reproduced before it was fixed), and five more checks for
 Cordova and Capacitor apps.
+116 rules. On the 40-app benchmark: precision 88% (1332/1515), recall 97%
+(60/62).
+
+Known false positive: CFG-013's only benchmark hit, Standard Notes, turns
+on WebView debugging only when its package is `com.standardnotes.dev` (a
+development build); masa can't see that from the release build, so the
+rule stands at 0% (0/1) there (`bench/LABELLING.md`).
 
 ### Added
 
