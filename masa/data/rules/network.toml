@@ -261,6 +261,17 @@ vulnerable = ['web.getSettings().setJavaScriptEnabled(true);']
 safe = ['web.getSettings().setJavaScriptEnabled(false);']
 
 [[rule]]
+id = "NET-020"
+title = "UIWebView in Use (iOS)"
+severity = "low"
+owasp = "M8"
+cwe = "CWE-749"
+masvs = "MASVS-PLATFORM-2"
+# no pattern: checked in code (a class reference to UIWebView in the Mach-O)
+description = "The app uses UIWebView, which Apple deprecated: it cannot turn JavaScript off per page and gives no control over file access, so content it loads runs with more reach than it needs."
+remediation = "Use WKWebView, with JavaScript and file access limited to what each page needs."
+
+[[rule]]
 id = "NET-019"
 title = "Capacitor Allows Cleartext or Mixed Content"
 severity = "medium"

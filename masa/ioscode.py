@@ -13,7 +13,7 @@ import struct
 from collections import namedtuple
 from typing import List
 
-from . import a64
+from . import a64, macho
 
 Function = namedtuple("Function", "start end name")
 Refs = namedtuple("Refs", "calls selectors classes constants strings")
@@ -223,3 +223,79 @@ def refs(m, fn: Function) -> Refs:
                 address(base[0] + imm)
             pages.pop(dst, None)               # dst now holds something else
     return Refs(calls, selectors, classes, constants, strings)
+
+
+# -- checks -------------------------------------------------------------------
+
+CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020"}
+
+_ALWAYS = {"_kSecAttrAccessibleAlways", "_kSecAttrAccessibleAlwaysThisDeviceOnly"}
+_KEYCHAIN_WRITE = {"_SecItemAdd", "_SecItemUpdate"}
+
+
+def _hash_call(calls, c_name, swift_mark):
+    for c in sorted(calls):
+        if c == c_name or swift_mark in c:
+            return c
+    return None
+
+
+def _checks(r):
+    """(rule id, what the snippet names) for one function's references."""
+    md5 = _hash_call(r.calls, "_CC_MD5", "8InsecureO3MD5V")
+    if md5:
+        yield "CRY-002", md5.lstrip("_") if md5 == "_CC_MD5" else "Insecure.MD5"
+    sha1 = _hash_call(r.calls, "_CC_SHA1", "8InsecureO4SHA1V")
+    if sha1:
+        yield "CRY-003", sha1.lstrip("_") if sha1 == "_CC_SHA1" else "Insecure.SHA1"
+    always = sorted(r.constants & _ALWAYS)
+    write = sorted(r.calls & _KEYCHAIN_WRITE)
+    if always and write:
+        yield "STO-008", "%s in %s" % (always[0].lstrip("_"), write[0].lstrip("_"))
+    if "_NSFileProtectionNone" in r.constants:
+        yield "STO-009", "NSFileProtectionNone"
+    if "UIWebView" in r.classes:
+        yield "NET-020", "UIWebView"
+
+
+def analyze(data, filename, rules, app_module):
+    """Findings and positive-practice evidence from one Mach-O. Returns
+    (findings, evidence_keys, analysed); analysed is False when the binary
+    is not an arm64 Mach-O, is encrypted or does not parse."""
+    from .ipa import EVIDENCE
+    from .models import Finding
+    try:
+        m = macho.parse(data)
+        if m is None or m.encrypted:
+            return [], set(), False
+        fns = functions(m)
+        found = [(fn, refs(m, fn)) for fn in fns]
+    except ValueError:
+        return [], set(), False
+    findings, seen = [], set()
+    for fn, r in found:
+        for rid, text in _checks(r):
+            if rid not in rules or (rid, fn.start) in seen:
+                continue
+            seen.add((rid, fn.start))
+            findings.append(Finding(
+                rules[rid], file=filename, snippet="%s: %s" % (fn.name, text),
+                match=text, evidence_type="binary", extra={"method": fn.name}))
+    keys = set()
+    root = re.compile(EVIDENCE["root_detection"])
+    app_classes = [c for c in m.classes if is_app_class(c.name, app_module)]
+    for c in app_classes:
+        if root.search(c.name) or any(sel and root.search(sel)
+                                      for sel, _imp, _cm in c.methods):
+            keys.add("root_detection")
+    for fn, r in found:
+        owner = _owner(fn.name)
+        if owner is None or not is_app_class(owner, app_module):
+            continue
+        if any(root.search(s) for s in r.selectors | r.strings):
+            keys.add("root_detection")
+    short = [c for c in app_classes
+             if len(swift_class_name(c.name).rsplit(".", 1)[-1]) <= 2]
+    if len(short) >= 3:
+        keys.add("obfuscation")
+    return findings, keys, True

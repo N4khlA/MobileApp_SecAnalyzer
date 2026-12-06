@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from masa import a64, ioscode, macho  # noqa: E402
+from masa.rules import BY_ID  # noqa: E402
 from masa.samples import MachOAsm  # noqa: E402
 
 
@@ -98,6 +99,89 @@ class IosCodeTest(unittest.TestCase):
                                              "iGoat_Swift"))
         self.assertTrue(ioscode.is_app_class("PFirstViewController",
                                              "iGoat_Swift"))
+
+
+def _scan(code, cls="LoginVC", sel="save:", module="Demo", **kw):
+    asm = MachOAsm()
+    asm.objc_class(cls, {sel: list(code) + [("ret",)]})
+    return ioscode.analyze(asm.build(**kw), "Payload/Demo.app/Demo", BY_ID,
+                           module)
+
+
+def _ids(code, **kw):
+    return sorted(f.rule.id for f in _scan(code, **kw)[0])
+
+
+class CallChecksTest(unittest.TestCase):
+    def test_md5_call(self):
+        self.assertEqual(_ids([("bl", "_CC_MD5")]), ["CRY-002"])
+        self.assertEqual(_ids([("adrp_add", 0, "cfstring", "CC_MD5")]), [])
+
+    def test_cryptokit_insecure_md5_and_sha1(self):
+        self.assertEqual(_ids([("bl", "_$s9CryptoKit8InsecureO3MD5V4hash4dataAE6DigestVx_tAA12DataProtocolRzlFZ")]),
+                         ["CRY-002"])
+        self.assertEqual(_ids([("bl", "_$s9CryptoKit8InsecureO4SHA1V4hash4dataAE6DigestVx_tAA12DataProtocolRzlFZ")]),
+                         ["CRY-003"])
+        self.assertEqual(_ids([("bl", "_CC_SHA1")]), ["CRY-003"])
+        self.assertEqual(_ids([("bl", "_CC_SHA256")]), [])
+
+    def test_keychain_always_in_secitemadd(self):
+        always = ("adrp_ldr", 0, "got", "_kSecAttrAccessibleAlways")
+        self.assertEqual(_ids([always, ("bl", "_SecItemAdd")]), ["STO-008"])
+        self.assertEqual(_ids([always]), [])
+        self.assertEqual(_ids([("adrp_ldr", 0, "got",
+                                "_kSecAttrAccessibleWhenUnlocked"),
+                               ("bl", "_SecItemAdd")]), [])
+
+    def test_file_protection_none(self):
+        self.assertEqual(_ids([("adrp_ldr", 0, "got", "_NSFileProtectionNone")]),
+                         ["STO-009"])
+        self.assertEqual(_ids([("adrp_ldr", 0, "got",
+                                "_NSFileProtectionComplete")]), [])
+
+    def test_uiwebview_class_ref(self):
+        self.assertEqual(_ids([("adrp_ldr", 0, "class", "UIWebView")]),
+                         ["NET-020"])
+        self.assertEqual(_ids([("adrp_ldr", 0, "class", "WKWebView")]), [])
+
+    def test_snippet_names_method(self):
+        f = _scan([("bl", "_CC_MD5")])[0][0]
+        self.assertTrue(f.snippet.startswith("LoginVC -save:"), f.snippet)
+        self.assertEqual(f.file, "Payload/Demo.app/Demo")
+
+    def test_one_finding_per_rule_and_function(self):
+        self.assertEqual(_ids([("bl", "_CC_MD5"), ("bl", "_CC_MD5")]),
+                         ["CRY-002"])
+
+    def test_root_detection_evidence_from_app_class_only(self):
+        self.assertIn("root_detection",
+                      _scan([], cls="SecurityCheck", sel="isJailbroken")[1])
+        self.assertNotIn("root_detection",
+                         _scan([], cls="FIRJailbreak", sel="isJailbroken")[1])
+
+    def test_root_detection_evidence_from_app_strings(self):
+        keys = _scan([("adrp_add", 0, "cstring", "/Applications/Cydia.app is jailbroken")])[1]
+        self.assertIn("root_detection", keys)
+
+    def test_obfuscation_evidence(self):
+        asm = MachOAsm()
+        for name in ("a", "b", "cd"):
+            asm.objc_class(name, {"x": [("ret",)]})
+        self.assertIn("obfuscation", ioscode.analyze(
+            asm.build(), "Demo", BY_ID, "Demo")[1])
+
+    def test_encrypted_not_analysed(self):  # Review Focus 5
+        self.assertEqual(ioscode.analyze(MachOAsm().build(encrypted=True),
+                                         "Demo", BY_ID, "Demo"),
+                         ([], set(), False))
+
+    def test_corrupt_and_foreign_input_not_analysed(self):
+        data = MachOAsm().build()
+        self.assertEqual(ioscode.analyze(data[:600], "Demo", BY_ID, "Demo"),
+                         ([], set(), False))
+        self.assertEqual(ioscode.analyze(b"PK\x03\x04", "Demo", BY_ID, "Demo"),
+                         ([], set(), False))
+        self.assertTrue(ioscode.analyze(data, "Demo", BY_ID, "Demo")[2])
 
 
 if __name__ == "__main__":
