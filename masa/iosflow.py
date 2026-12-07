@@ -1,0 +1,332 @@
+"""What each argument of each call may hold, inside one arm64 function.
+
+One forward pass over the function's words (not per basic block: Swift
+splits every optional unwrap with a branch, so clearing values at block
+boundaries would lose almost every flow). Each register and frame slot holds
+a `Val`: the exact value when only constants built it, a set of labels saying
+where it came from, and the id of the object it is (the pc of the call that
+returned it). Labels are (kind, detail) pairs:
+
+    ("str", text)       a literal C string, CFString or Swift string
+    ("const", symbol)   an imported constant loaded from the GOT
+    ("class", name)     a class reference
+    ("sel", name)       a selector reference (never passed through calls)
+    ("ret", callee)     the result of a call, e.g. ("ret", "text")
+    ("entry", tag)      a parameter the caller gave us, e.g. a URL handler's
+
+A call's result carries the labels of all its arguments, so input reaches a
+sink through bridging, interpolation and formatting calls. Storing into an
+object, or sending it a setter, adds the stored labels to the object.
+"""
+
+from typing import Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Tuple
+
+from . import a64
+
+Labels = FrozenSet[Tuple[str, str]]
+
+
+class Val(NamedTuple):
+    exact: Optional[int]
+    labels: Labels
+    obj: Optional[int]
+
+
+class Site(NamedTuple):
+    pc: int
+    callee: str
+    objc: bool
+    args: Tuple[Val, ...]
+    self_: Val
+    stack: Labels
+
+
+EMPTY = Val(None, frozenset(), None)
+_MASK = 0xFFFFFFFFFFFFFFFF
+_CAP = 64
+_MSGSEND = {"_objc_msgSend", "_objc_msgSendSuper2"}
+_MUTATORS = ("set", "add", "insert", "append", "replace")
+
+
+def _cap(labels: Labels) -> Labels:
+    return labels if len(labels) <= _CAP else frozenset(sorted(labels)[:_CAP])
+
+
+def _no_sel(labels: Labels) -> Labels:
+    return frozenset(lb for lb in labels if lb[0] != "sel")
+
+
+def _starts(m):
+    cache = getattr(m, "_flow_starts", None)
+    if cache is None:
+        cache = m._flow_starts = frozenset(m.function_starts)
+    return cache
+
+
+def _clobbered(w: int):
+    """Registers an instruction this pass does not model may write: so a
+    stale value is never mistaken for the new one."""
+    if w & 0x0A000000 == 0x08000000:                # loads and stores
+        if w & 0x00400000 and not w & 0x04000000:   # a load of a GPR
+            regs = [w & 31]
+            if w & 0x38000000 == 0x28000000:        # pair
+                regs.append((w >> 10) & 31)
+            return regs
+        return []
+    if w & 0x1C000000 == 0x10000000 or w & 0x0E000000 == 0x0A000000:
+        return [w & 31]                             # data processing
+    return []
+
+
+class _Pass:
+    def __init__(self, m, fn, entry, entry_regs):
+        from .ioscode import _cstring_starts
+        self.m, self.fn = m, fn
+        self.cstrs = _cstring_starts(m)
+        self.starts = _starts(m)
+        self.regs: Dict[int, Val] = {}
+        for r in entry_regs:
+            self.regs[r] = Val(None, frozenset(entry), None)
+        self.slots: Dict[object, Val] = {}
+        self.sp, self.fp = 0, None
+        self.stack: Labels = frozenset()
+        self.sites: List[Site] = []
+        self.closures: List[Tuple[int, Labels]] = []
+
+    # -- values -------------------------------------------------------------
+    def get(self, r: int) -> Val:
+        return self.regs.get(r, EMPTY)
+
+    def set(self, r: int, v: Val):
+        if r != 31:
+            self.regs[r] = v
+
+    def addr_labels(self, a: int) -> Labels:
+        m = self.m
+        if a in m.selrefs:
+            return frozenset([("sel", m.selrefs[a])])
+        if a in m.classrefs:
+            return frozenset([("class", m.classrefs[a])])
+        if a in m.cfstrings:
+            return frozenset([("str", m.cfstrings[a])])
+        if a in self.cstrs:
+            return frozenset([("str", self.cstrs[a])])
+        if a + 0x20 in self.cstrs:                     # Swift: address - 32
+            return frozenset([("str", self.cstrs[a + 0x20])])
+        return frozenset()
+
+    def exact(self, v: int, extra: Labels = frozenset()) -> Val:
+        v &= _MASK
+        return Val(v, _cap(extra | self.addr_labels(v)), None)
+
+    def loaded(self, a: int) -> Labels:
+        m = self.m
+        if a in m.selrefs:
+            return frozenset([("sel", m.selrefs[a])])
+        if a in m.classrefs:
+            return frozenset([("class", m.classrefs[a])])
+        if a in m.got:
+            return frozenset([("const", m.got[a])])
+        return frozenset()
+
+    def label_obj(self, obj, base_reg, labels: Labels):
+        """Add labels to every holder of obj (or to base_reg alone)."""
+        if not labels:
+            return
+        if obj is None:
+            v = self.get(base_reg)
+            self.set(base_reg, v._replace(labels=_cap(v.labels | labels)))
+            return
+        for r, v in list(self.regs.items()):
+            if v.obj == obj:
+                self.regs[r] = v._replace(labels=_cap(v.labels | labels))
+        for k, v in list(self.slots.items()):
+            if v.obj == obj:
+                self.slots[k] = v._replace(labels=_cap(v.labels | labels))
+
+    def held(self) -> Labels:
+        out = set()
+        for r, v in self.regs.items():
+            if r <= 28:
+                out |= v.labels
+        for v in self.slots.values():
+            out |= v.labels
+        return _cap(_no_sel(frozenset(out)))
+
+    # -- memory -------------------------------------------------------------
+    def slot_key(self, base: int, off: int):
+        if base == 31:
+            return self.sp + off
+        if base == 29:
+            return self.fp + off if self.fp is not None else ("fp", off)
+        return None
+
+    def mem(self, op, regs, base, off, mode):
+        access = 0 if mode == "post" else off
+        if base == 31 and mode != "offset":
+            if mode == "pre":
+                self.sp += off
+                access = 0
+        key = self.slot_key(base, access)
+        if op in ("str", "stp"):
+            for k, r in enumerate(regs):
+                v = self.get(r) if r != 31 else EMPTY
+                if key is not None:
+                    kk = key + 8 * k if isinstance(key, int) else \
+                        ("fp", key[1] + 8 * k)
+                    self.slots[kk] = v
+                    if base == 31 and access >= 0:
+                        self.stack = _cap(self.stack | _no_sel(v.labels))
+                else:
+                    b = self.get(base)
+                    self.label_obj(b.obj, base, _no_sel(v.labels))
+        else:
+            b = self.get(base)
+            for k, r in enumerate(regs):
+                if key is not None:
+                    kk = key + 8 * k if isinstance(key, int) else \
+                        ("fp", key[1] + 8 * k)
+                    self.set(r, self.slots.get(kk, EMPTY))
+                elif b.exact is not None:
+                    self.set(r, Val(None, self.loaded(b.exact + access + 8 * k),
+                                    None))
+                else:
+                    self.set(r, Val(None, _no_sel(b.labels), None))
+        if mode == "post" and base == 31:
+            self.sp += off
+        elif mode != "offset" and base not in (29, 31):
+            b = self.get(base)
+            if b.exact is not None:
+                self.set(base, Val((b.exact + off) & _MASK, b.labels, b.obj))
+
+    # -- calls --------------------------------------------------------------
+    def call(self, pc: int, callee: str, objc: bool):
+        args = tuple(self.get(r) for r in range(8))
+        if objc and callee in _MSGSEND:
+            sels = sorted(d for k, d in args[1].labels if k == "sel")
+            callee = sels[0] if sels else "?"
+        site = Site(pc, callee, objc, args, self.get(20), self.stack)
+        self.sites.append(site)
+        if objc and callee.startswith(_MUTATORS):
+            put = set(self.stack)
+            for v in args[2:]:
+                put |= v.labels
+            self.label_obj(args[0].obj, 0, _no_sel(frozenset(put)))
+            args = tuple(self.get(r) for r in range(8))
+        labels = set(self.stack)
+        for v in args + (self.get(20),):
+            labels |= v.labels
+        labels = _no_sel(frozenset(labels)) | {("ret", callee)}
+        result = Val(None, _cap(frozenset(labels)), pc)
+        for r in range(2, 19):
+            self.regs.pop(r, None)
+        self.regs.pop(30, None)
+        self.regs[0] = self.regs[1] = result
+        self.stack = frozenset()
+
+    # -- the pass -----------------------------------------------------------
+    def run(self, words):
+        m, fn = self.m, self.fn
+        for i, w in enumerate(words):
+            pc = fn.start + 4 * i
+            t = a64.bl_target(w, pc)
+            if t is not None:
+                if t in m.stubs:
+                    name = m.stubs[t]
+                    self.call(pc, name, name in _MSGSEND)
+                elif t in m.objc_stubs:
+                    self.call(pc, m.objc_stubs[t], True)
+                else:
+                    self.call(pc, "sub_%x" % t, False)
+                continue
+            br = a64.branch_reg(w)
+            if br is not None:
+                if br[0] == "blr":
+                    self.call(pc, "blr", False)
+                continue
+            if a64.b_target(w, pc) is not None:
+                continue
+            p = a64.adrp(w, pc)
+            if p is not None:
+                self.set(p[0], Val(p[1], frozenset(), None))
+                continue
+            a = a64.adr(w, pc)
+            if a is not None:
+                if a[1] in self.starts:
+                    self.closures.append((a[1], self.held()))
+                    self.set(a[0], Val(a[1], frozenset(), None))
+                else:
+                    self.set(a[0], self.exact(a[1]))
+                continue
+            mr = a64.mov_reg(w)
+            if mr is not None:
+                d, s = mr
+                if s == 31:                       # from sp
+                    if d == 29:
+                        self.fp = self.sp
+                    self.set(d, EMPTY)
+                elif d == 31:                     # to sp
+                    if s == 29 and self.fp is not None:
+                        self.sp = self.fp
+                else:
+                    self.set(d, self.get(s))
+                continue
+            op = a64.add_imm(w)
+            sub = op is None
+            if sub:
+                op = a64.sub_imm(w)
+            if op is not None:
+                d, n, imm = op
+                imm = -imm if sub else imm
+                if n == 31:
+                    if d == 31:
+                        self.sp += imm
+                    elif d == 29:
+                        self.fp = self.sp + imm
+                        self.set(d, EMPTY)
+                    else:
+                        self.set(d, EMPTY)
+                else:
+                    src = self.get(n)
+                    self.set(d, self.exact(src.exact + imm, src.labels)
+                             if src.exact is not None
+                             else Val(None, src.labels, src.obj))
+                continue
+            mw = a64.mov_wide(w)
+            if mw is not None:
+                d, kind, imm, shift = mw
+                if kind == "z":
+                    self.set(d, self.exact(imm << shift))
+                elif kind == "n":
+                    self.set(d, self.exact(~(imm << shift)))
+                else:
+                    old = self.get(d).exact
+                    self.set(d, EMPTY if old is None else self.exact(
+                        (old & ~(0xFFFF << shift)) | imm << shift))
+                continue
+            oi = a64.orr_imm(w)
+            if oi is not None:
+                d, n, imm = oi
+                src = Val(0, frozenset(), None) if n == 31 else self.get(n)
+                self.set(d, self.exact(src.exact | imm, src.labels)
+                         if src.exact is not None
+                         else Val(None, src.labels, src.obj))
+                continue
+            mm = a64.mem64(w)
+            if mm is not None:
+                self.mem(*mm)
+                continue
+            if a64.ldr_imm64(w) is not None:      # covered by mem64
+                continue
+            for r in _clobbered(w):
+                self.regs.pop(r, None)
+
+
+def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = ()
+          ) -> Tuple[List[Site], List[Tuple[int, Labels]]]:
+    """The call sites of fn, with what each argument may hold, and the
+    closures fn creates (target address, labels held when it does)."""
+    from .ioscode import _words
+    p = _Pass(m, fn, entry, entry_regs)
+    p.run(_words(m, fn.start, fn.end))
+    return p.sites, p.closures
