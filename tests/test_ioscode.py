@@ -31,6 +31,50 @@ class A64Test(unittest.TestCase):
         self.assertEqual(a64.ldr_imm64(0xF9400421), (1, 1, 8))
         self.assertIsNone(a64.ldr_imm64(0x91004021))
 
+    def test_adr_and_b(self):
+        self.assertEqual(a64.adr(0x10FFE9E3, 0x1000F085C), (3, 0x1000F0598))
+        self.assertEqual(a64.b_target(0x14000082, 0x1000F0864), 0x1000F0A6C)
+        self.assertIsNone(a64.b_target(0x94000082, 0x1000))   # bl, not b
+        self.assertIsNone(a64.adr(0x90000001, 0x1000))        # adrp
+
+    def test_branch_reg(self):
+        self.assertEqual(a64.branch_reg(0xD63F0100), ("blr", 8))
+        self.assertEqual(a64.branch_reg(0xD61F0200), ("br", 16))
+        self.assertEqual(a64.branch_reg(0xD65F03C0), ("ret", 30))
+
+    def test_mov_wide_and_reg(self):
+        self.assertEqual(a64.mov_wide(0xD2824680), (0, "z", 0x1234, 0))
+        self.assertEqual(a64.mov_wide(0xF2B579A0), (0, "k", 0xABCD, 16))
+        self.assertEqual(a64.mov_wide(0x92800000), (0, "n", 0, 0))
+        self.assertEqual(a64.mov_reg(0xAA0203E1), (1, 2))
+        self.assertEqual(a64.mov_reg(0x910003FD), (29, 31))   # mov x29, sp
+        self.assertIsNone(a64.mov_reg(0x91004021))            # add #0x10
+
+    def test_orr_imm_and_sub(self):
+        self.assertEqual(a64.orr_imm(0xB2410101), (1, 8, 1 << 63))
+        self.assertEqual(a64.sub_imm(0xD1008101), (1, 8, 0x20))
+
+    def test_mem64(self):
+        self.assertEqual(a64.mem64(0xF90007E0), ("str", (0,), 31, 8, "offset"))
+        self.assertEqual(a64.mem64(0xF94007E2), ("ldr", (2,), 31, 8, "offset"))
+        self.assertEqual(a64.mem64(0xF81F83A0), ("str", (0,), 29, -8, "offset"))
+        self.assertEqual(a64.mem64(0xF85F83A1), ("ldr", (1,), 29, -8, "offset"))
+        self.assertEqual(a64.mem64(0xA9BF7BFD), ("stp", (29, 30), 31, -16, "pre"))
+        self.assertEqual(a64.mem64(0xA8C17BFD), ("ldp", (29, 30), 31, 16, "post"))
+        self.assertEqual(a64.mem64(0xA9014FF4), ("stp", (20, 19), 31, 16, "offset"))
+        self.assertIsNone(a64.mem64(0xB9400000))              # 32-bit ldr
+
+    def test_never_raises_on_any_word(self):  # Review Focus 2
+        import random
+        rnd = random.Random(7)
+        for _ in range(20000):
+            w = rnd.getrandbits(32)
+            for f in (a64.mov_wide, a64.mov_reg, a64.orr_imm, a64.sub_imm,
+                      a64.mem64, a64.branch_reg):
+                f(w)
+            a64.adr(w, 0x100000000)
+            a64.b_target(w, 0x100000000)
+
 
 class IosCodeTest(unittest.TestCase):
     def test_refs_find_calls_selectors_classes_constants_strings(self):
