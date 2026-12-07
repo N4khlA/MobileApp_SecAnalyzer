@@ -504,3 +504,26 @@ class FlowChecksTest(unittest.TestCase):
                 ("bl", "_NSLog")]
         self.assertEqual(_ids(code), ["LOG-001"])
         self.assertEqual(_ids(code, cls="FlurrySession"), [])
+
+
+class AuthChecksTest(unittest.TestCase):
+    EVAL = [("adrp_ldr", 1, "sel", "evaluatePolicy:localizedReason:reply:"),
+            ("bl", "_objc_msgSend")]
+
+    def test_biometry_not_bound_to_keychain(self):
+        self.assertEqual(_ids(self.EVAL), ["ATH-003"])
+        self.assertEqual(_ids(self.EVAL, imports=["_SecAccessControlCreateWithFlags"]), [])
+        self.assertEqual(_ids(self.EVAL, cls="FBSDKLogin"), [])
+
+    def test_trust_all_challenge_handler(self):
+        sel = "URLSession:didReceiveChallenge:completionHandler:"
+        code = [("adrp_ldr", 1, "sel", "credentialForTrust:"), ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code, sel=sel), ["NET-004"])
+        self.assertEqual(_ids(code + [("bl", "_SecTrustEvaluateWithError")], sel=sel), [])
+        self.assertEqual(_ids(code, sel="other:"), [])
+
+    def test_trust_checked_by_a_helper_message(self):
+        sel = "URLSession:didReceiveChallenge:completionHandler:"
+        code = [("adrp_ldr", 1, "sel", "checkServerTrust:"), ("bl", "_objc_msgSend"),
+                ("adrp_ldr", 1, "sel", "credentialForTrust:"), ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code, sel=sel), [])

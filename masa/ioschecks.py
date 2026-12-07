@@ -6,7 +6,8 @@ text that follows the function name in the snippet).
 """
 
 import re
-from typing import FrozenSet, Iterator, List, NamedTuple, Optional, Pattern, Tuple
+from typing import (Dict, FrozenSet, Iterator, List, NamedTuple, Optional,
+                    Pattern, Tuple)
 
 from .dexcode import _CLIP_SECRET, _LOG_SECRET, _SECRET
 from .iosflow import Site, is_input
@@ -267,3 +268,40 @@ def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:
     if r.selectors & {"databaseNamed:error:", "existingDatabaseNamed:error:"} \
             and "setEncryptionKey:" not in ctx.app_selectors:
         yield "STO-004", "Couchbase Lite database with no encryption key"
+    if _EVALUATE_POLICY in r.selectors and _ACCESS_CONTROL not in ctx.imports:
+        yield "ATH-003", "%s with no keychain item bound to biometry" % \
+            _EVALUATE_POLICY
+
+
+# -- authentication -----------------------------------------------------------
+
+_EVALUATE_POLICY = "evaluatePolicy:localizedReason:reply:"
+_ACCESS_CONTROL = "_SecAccessControlCreateWithFlags"
+_HANDLER = re.compile(r"(?i)didReceiveChallenge|didReceive\.completionHandler|"
+                      r"willSendRequestForAuthenticationChallenge")
+_TRUST_SELECTORS = {"credentialForTrust:", "initWithTrust:"}
+_TRUST_CHECKS = {"_SecTrustEvaluate", "_SecTrustEvaluateWithError",
+                 "_SecTrustEvaluateAsync", "_SecTrustEvaluateAsyncWithError",
+                 "_SecTrustGetCertificateAtIndex", "_SecTrustCopyCertificateChain",
+                 "_SecTrustCopyKey", "_SecTrustCopyPublicKey"}
+
+
+_TRUST_HELPER = re.compile(r"(?i)(?:check|validat|evaluat|verif)\w*trust|"
+                           r"trust\w*(?:check|valid|evaluat|verif)")   # own helper
+
+
+def handler_findings(groups: Dict[str, list]) -> Iterator[Tuple[str, str, str]]:
+    """(rule, function name, text) for a challenge handler, read across every
+    function of that name, that trusts the server without evaluating it."""
+    for name in sorted(groups):
+        if not _HANDLER.search(name):
+            continue
+        refs = groups[name]
+        calls = set().union(*(r.calls for r in refs))
+        sels = set().union(*(r.selectors for r in refs))
+        trusts = sels & _TRUST_SELECTORS or any(
+            "NSURLCredentialC5trust" in c for c in calls)
+        helper = any(_TRUST_HELPER.search(x) for x in sels)
+        if trusts and not calls & _TRUST_CHECKS and not helper:
+            yield ("NET-004", name,
+                   "challenge handler trusts the server without SecTrustEvaluate")

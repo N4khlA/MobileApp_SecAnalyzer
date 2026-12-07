@@ -273,7 +273,7 @@ def refs(m, fn: Function) -> Refs:
 CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020",
               "STO-004", "STO-006", "STO-007", "PRI-004",
               "CRY-001", "CRY-004", "CRY-005", "CRY-006", "CRY-008",
-              "LOG-001", "NET-018", "INP-001"}
+              "LOG-001", "NET-018", "INP-001", "ATH-003", "NET-004"}
 
 def _hash_call(calls, c_name, swift_mark):
     """The one-shot or streaming CommonCrypto call, or CryptoKit's."""
@@ -360,6 +360,15 @@ def analyze(data, filename, rules, app_module):
                 rules[rid], file=filename, snippet="%s: %s" % (fn.name, text),
                 match=item[2] if len(item) > 2 else text,
                 evidence_type="binary", extra={"method": fn.name}))
+    groups = {}
+    for fn, r in found:
+        if fn.name:
+            groups.setdefault(fn.name, []).append(r)
+    for rid, name, text in ioschecks.handler_findings(groups):
+        if rid in rules:
+            findings.append(Finding(
+                rules[rid], file=filename, snippet="%s: %s" % (name, text),
+                match=text, evidence_type="binary", extra={"method": name}))
     keys = set()
     root = re.compile(EVIDENCE["root_detection"])
     app_classes = [c for c in m.classes if is_app_class(c.name, app_module)]
