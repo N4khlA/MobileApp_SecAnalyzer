@@ -234,15 +234,16 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **86%** (1,434/1,667) |
+| Precision (findings that are true) | **86%** (1,462/1,695) |
 | Documented weaknesses found, one by one (four Android training apps) | **100%** (59/59) |
 | ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 11% (3/27) |
 | ... and documented weaknesses no masa rule covers | 36 more |
 | Recall per app and rule (all vulnerable apps) | 82% (68/83) |
 
 iOS is behind. masa reads the arm64 code since 2026-12 (calls, selectors,
-classes and literals per method), which made its iOS findings more precise
-(64%, from 56%), but most of what iGoat-Swift and DVIA-v2 teach, such as
+classes and literals per method). With two string fixes that came with it
+(fat binaries scanned, code-signature URLs left out), iOS precision went from
+56% to 73%. Most of what iGoat-Swift and DVIA-v2 teach, such as
 credentials written to NSUserDefaults or a log, needs the values passed to
 those calls, which is the next step
 ([bench/LABELLING.md](bench/LABELLING.md), "iOS code analysis").

@@ -33,9 +33,10 @@ semantic versioning.
   in the method, with a file-attribute write. CocoaLumberjack and Couchbase
   Lite, which compare against it or map an option to it, are no longer
   reported.
-- Benchmark: 43 apps, precision 86% (1,434/1,667). iOS precision rose from
-  56% to 64%; the iOS training apps' documented recall is 3 of 27, unchanged,
-  with the misses listed in `bench/LABELLING.md`.
+- Benchmark: 43 apps. iOS precision rose from 56% to 73% with the call
+  checks and the two string fixes below together; the iOS training apps'
+  documented recall is 3 of 27, unchanged, with the misses listed in
+  `bench/LABELLING.md`.
 
 - Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'
   bytecode and native libraries (`bench/LABELLING.md`). Precision is 87%

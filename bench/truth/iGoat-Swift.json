@@ -169,7 +169,20 @@
     "8db861b14cbc": "fp",
     "9f934b98670b": "fp",
     "85e22f3452fd": "fp",
-    "7463d1927ff3": "fp"
+    "7463d1927ff3": "fp",
+    "19150ac708e6": "tp",
+    "7114b792b2aa": "tp",
+    "7f69fb0ba319": "tp",
+    "5bf86e11a295": "tp",
+    "64a1818b4176": "tp",
+    "43b0ea2ca50a": "tp",
+    "55594a26b780": "tp",
+    "032e806e2519": "tp",
+    "f1ff10a89f3c": "tp",
+    "b82d2e8df551": "tp",
+    "7daee1125f40": "tp",
+    "0dbe07e85957": "tp",
+    "aafeb8cbe456": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

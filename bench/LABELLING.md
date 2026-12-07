@@ -302,16 +302,18 @@ STO-008, STO-009 and NET-020, fat-binary strings, code signature left out):
 
 | App | Documented found | Findings | Precision | Before |
 |---|---:|---:|---:|---|
-| iGoat-Swift | 1 of 14 | 17 | 14/17 | 1 of 14, 7/8 |
-| DVIA-v2 | 2 of 13 | 63 | 35/63 | 2 of 13, 52/100 |
+| iGoat-Swift | 1 of 14 | 30 | 27/30 | 1 of 14, 7/8 |
+| DVIA-v2 | 2 of 13 | 78 | 50/78 | 2 of 13, 52/100 |
 | UnCrackable-iOS-L2 | — | 6 | 6/6 | 3/4 |
 | UnCrackable-iOS-L1 | — | 4 | 3/4 | 3/4 |
 
-iOS precision is 64% (58/90), up from 56% (65/116). DVIA-v2's 37 fewer
+iOS precision is 73% (86/118), up from 56% (65/116). DVIA-v2's 22 fewer
 findings are the string matches of `CC_MD5`/`CC_SHA1` symbol names, now one
-finding per calling method. Documented recall did not move: every missed
-weakness belongs to a rule that has no call check yet. The list for stages 3
-and 4:
+finding per calling method (streaming `_Init/_Update/_Final` calls included). The precision rise has three causes, not one:
+the call checks, the code signature's certificate URLs leaving the string
+scan, and STO-009 needing a write; DVIA-v2's true positives went from 52 to
+50 as symbol-name matches gave way to calling methods. Documented recall did not move. The list
+for stages 3 and 4:
 
 - STO-004: Core Data, SQLite, YapDatabase and Couchbase Lite in clear (both
   apps): needs the store's open call and the absence of a key.
@@ -324,8 +326,10 @@ and 4:
   names no screen).
 - INP-001, CRY-008, NAT-004 (iGoat), ATH-003, SEC-009, CRY-003 (DVIA): the
   SQL concatenation, the literal key, `random()`, `evaluatePolicy` without a
-  keychain item, the literal password, and the PIN's SHA-1, which is not
-  attributed to its screen.
+  keychain item, and the literal password. DVIA's PIN is not hashed with
+  `CC_SHA1` but derived with `CCKeyDerivationPBKDF` (SHA-1 PRF) in
+  `BrokenCryptographyPinDetailsViewController`: CRY-003 has no check for a
+  PBKDF2 PRF yet.
 
 New criteria:
 
