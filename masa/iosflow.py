@@ -256,7 +256,8 @@ class _Pass:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
                     self.slots[kk] = v
-                    if base == 31 and access >= 0:
+                    if (base == 31 and access >= 0) or (
+                            base in self.frame and kk >= self.sp):  # -O0 varargs
                         self.stack = _cap(self.stack | _no_sel(v.labels))
                 else:
                     b = self.get(base)

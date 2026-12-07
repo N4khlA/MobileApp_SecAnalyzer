@@ -928,10 +928,9 @@ class IosCodeTest(TempTreeMixin, unittest.TestCase):
 
     def test_ios_code_url_replaces_string_url(self):
         result = self.scan([
-            ("adrp_add", 2, "cfstring", "http://example.org/api/v1"),
+            ("adrp_add", 2, "cfstring", "http://api.demo-shop.io/v1/login"),
             ("adrp_ldr", 1, "sel", "URLWithString:"), ("bl", "_objc_msgSend")])
-        net = [f for f in result.findings if f.rule.id == "NET-001"
-               and f.match == "http://example.org/api/v1"]
+        net = [f for f in result.findings if f.rule.id == "NET-001"]
         self.assertEqual(len(net), 1, [f.snippet for f in net])
         self.assertTrue(net[0].snippet.startswith("LoginVC -save:"))
 

@@ -471,9 +471,15 @@ class FlowChecksTest(unittest.TestCase):
                                ("bl", "_NSLog")]), [])
 
     def test_log_vararg_on_the_stack(self):  # Review Focus 5
-        self.assertEqual(_ids(TEXT + [("str", 0, 31, 0),
+        self.assertEqual(_ids(TEXT + [("str", 0, 31, 0), ("mov", 1, 0),
                                       ("adrp_add", 0, "cfstring", "user %@"),
                                       ("bl", "_NSLog")]), ["LOG-001"])
+
+    def test_log_vararg_through_a_copy_of_sp(self):  # clang -O0
+        self.assertEqual(_ids([("adrp_add", 8, "cfstring", "password=hunter2"),
+                               ("mov_reg", 9, 31), ("str", 8, 9, 0),
+                               ("adrp_add", 0, "cfstring", "user %@"),
+                               ("bl", "_NSLog")]), ["LOG-001"])
 
     def test_input_into_html(self):
         self.assertEqual(_ids(TEXT + [("mov_reg", 2, 0),
@@ -527,3 +533,31 @@ class AuthChecksTest(unittest.TestCase):
         code = [("adrp_ldr", 1, "sel", "checkServerTrust:"), ("bl", "_objc_msgSend"),
                 ("adrp_ldr", 1, "sel", "credentialForTrust:"), ("bl", "_objc_msgSend")]
         self.assertEqual(_ids(code, sel=sel), [])
+
+
+class ReviewFixesTest(unittest.TestCase):
+    def test_strong_protection_options_are_not_none(self):
+        for opt in (0x30000000, 0x50000000):
+            self.assertEqual(_ids([("mov", 3, opt),
+                                   ("adrp_ldr", 1, "sel", "writeToFile:options:error:"),
+                                   ("bl", "_objc_msgSend")]), [])
+
+    def test_fmdb_is_a_library(self):
+        self.assertFalse(ioscode.is_app_class("FMDatabase", "Demo"))
+        self.assertEqual(_ids([("bl", "_sqlite3_open")], cls="FMDatabase"), [])
+
+    def test_key_read_by_name_is_not_a_literal_key(self):
+        load = [("adrp_add", 2, "cfstring", "encryptionKey"),
+                ("adrp_ldr", 1, "sel", "dataForKey:"), ("bl", "_objc_msgSend"),
+                ("mov_reg", 3, 0), ("bl", "_CCCrypt")]
+        self.assertEqual(_ids(load), [])
+        conv = [("adrp_add", 0, "cfstring", "abcdefghijklmnop"), ("mov", 2, 4),
+                ("adrp_ldr", 1, "sel", "dataUsingEncoding:"), ("bl", "_objc_msgSend"),
+                ("mov_reg", 3, 0), ("bl", "_CCCrypt")]
+        self.assertEqual(_ids(conv), ["CRY-008"])
+
+    def test_trust_any_certificate_options(self):
+        self.assertEqual(_ids([("adrp_ldr", 1, "sel", "setAllowsAnyHTTPSCertificate:forHost:"),
+                               ("bl", "_objc_msgSend")]), ["NET-004"])
+        self.assertEqual(_ids([("adrp_ldr", 3, "got", "_kCFStreamSSLAllowsAnyRoot"),
+                               ("bl", "_free")]), ["NET-004"])

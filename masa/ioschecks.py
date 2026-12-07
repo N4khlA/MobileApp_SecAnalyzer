@@ -32,6 +32,7 @@ _PROTECTION_WRITE = {
     "setResourceValue:forKey:error:", "setResourceValues:error:"}
 _WRITE_OPTIONS = {"writeToFile:options:error:", "writeToURL:options:error:"}
 _NO_PROTECTION_OPTION = 0x10000000              # NSDataWritingFileProtectionNone
+_PROTECTION_MASK = 0xF0000000                   # the protection class bits
 _DEFAULTS_SET = {"setObject:forKey:", "setValue:forKey:", "setBool:forKey:",
                  "setInteger:forKey:"}
 _DEFAULTS = {("ret", "standardUserDefaults"), ("class", "NSUserDefaults"),
@@ -110,7 +111,7 @@ def _storage(s: Site, ctx: Ctx):
                 classes <= _PROTECTION_NONE:
             yield "STO-009", "NSFileProtectionNone in %s" % s.callee
         elif s.callee in _WRITE_OPTIONS and a[3].exact is not None and \
-                a[3].exact & _NO_PROTECTION_OPTION:
+                a[3].exact & _PROTECTION_MASK == _NO_PROTECTION_OPTION:
             yield "STO-009", "NSFileProtectionNone in %s" % s.callee
     if s.objc and s.callee in _DEFAULTS_SET and a[0].labels & _DEFAULTS:
         names = _strs(a[3].labels)     # a key is one literal; more is smear
@@ -143,9 +144,16 @@ _PRF_SHA1 = 1                                    # kCCPRFHmacAlgSHA1
 _PASSWORD_PART = re.compile(r"(?i)password$")
 
 
+# a message that reads a value *by* a literal name (a key from the defaults,
+# a file or a resource) does not pass the literal on as the value
+_LOOKUP = re.compile(r"(?i)forkey|contentsof|fromfile|named:|forresource|"
+                     r"copymatching|keychain")
+
+
 def _literal(labels):
-    """The first string of 4+ characters a value carries, unless it holds input."""
-    if is_input(labels):
+    """The first string of 4+ characters a value carries, unless it holds input
+    or was read by a literal name."""
+    if is_input(labels) or any(k == "ret" and _LOOKUP.search(d) for k, d in labels):
         return None
     return next((s for s in _strs(labels) if len(s) >= 4), None)
 
@@ -267,6 +275,10 @@ def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:
     if r.selectors & {"databaseNamed:error:", "existingDatabaseNamed:error:"} \
             and "setEncryptionKey:" not in ctx.app_selectors:
         yield "STO-004", "Couchbase Lite database with no encryption key"
+    trust_any = sorted(r.selectors & {"setAllowsAnyHTTPSCertificate:forHost:"}) + \
+        sorted(c.lstrip("_") for c in r.constants if c == "_kCFStreamSSLAllowsAnyRoot")
+    if trust_any:
+        yield "NET-004", "%s accepts any server certificate" % trust_any[0]
     if _EVALUATE_POLICY in r.selectors and _ACCESS_CONTROL not in ctx.imports:
         yield "ATH-003", "%s with no keychain item bound to biometry" % \
             _EVALUATE_POLICY

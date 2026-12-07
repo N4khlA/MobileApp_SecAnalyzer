@@ -25,7 +25,7 @@ from .apk import (
     hybrid_csp_findings,
 )
 from .coverage import TOO_LARGE, human_size, is_media
-from .models import Finding, PositiveCheck
+from .models import Finding, PositiveCheck, mask_secret
 from .rules import ALL_RULES
 
 MAX_TEXT_SIZE = 8 * 1024 * 1024
@@ -106,7 +106,7 @@ def _code_checks(result, findings, code_keys, data, name, rules, app_module):
         return
     findings[:] = [f for f in findings
                    if not (f.file == name and f.rule.id in ioscode.CALL_RULES)]
-    urls = {f.match for f in code if f.rule.id == "NET-001"}
+    urls = {mask_secret(f.match) for f in code if f.rule.id == "NET-001"}
     findings[:] = [f for f in findings if not (
         f.file == name and f.rule.id == "NET-001" and f.match in urls)]
     findings.extend(code)

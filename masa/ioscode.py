@@ -21,7 +21,7 @@ Refs = namedtuple("Refs", "calls selectors classes constants strings")
 
 LIBRARY_PREFIXES = ("AF", "SD", "FIR", "GUL", "GTM", "RLM", "PF", "BF", "FB",
                     "AWS", "GPB", "MB", "YY", "Realm", "Parse", "Bolts",
-                    "PodsDummy_", "Flurry", "Yap", "YDB", "CBL", "DD", "FMDB",
+                    "PodsDummy_", "Flurry", "Yap", "YDB", "CBL", "DD", "FM",
                     "RN", "GAI")
 
 _SWIFT_CLASS = re.compile(r"_TtC+(\d+)")
