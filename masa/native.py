@@ -157,6 +157,7 @@ def elf_info(data):
 # ------------------------------------------------------------------ Mach-O
 
 LC_ENCRYPTION_INFO = 0x21
+LC_CODE_SIGNATURE = 0x1D
 LC_ENCRYPTION_INFO_64 = 0x2C
 
 MH_MAGIC_64 = 0xFEEDFACF
@@ -203,6 +204,7 @@ def macho_info(data):
     ncmds = struct.unpack_from(endian + "I", data, 16)[0]
     header_size = 32 if is64 else 28
     encrypted = None
+    signature = None                     # (dataoff, datasize)
     pos = header_size
     for _ in range(min(ncmds, 128)):
         if pos + 8 > len(data):
@@ -216,12 +218,19 @@ def macho_info(data):
             cryptid_off = pos + 16
             if cryptid_off + 4 <= len(data):
                 encrypted = struct.unpack_from(endian + "I", data, cryptid_off)[0]
+        elif cmd == LC_CODE_SIGNATURE and pos + 16 <= len(data):
+            signature = struct.unpack_from(endian + "II", data, pos + 8)
         pos += cmdsize
+    text = data
+    if signature and 0 < signature[0] < len(data):
+        # its certificates hold Apple's OCSP/CRL URLs: not the app's strings
+        off, size = signature
+        text = data[:off] + b"\0" + data[off + size:]
     return {
         "format": "Mach-O64" if is64 else "Mach-O32",
         "encrypted": bool(encrypted) if encrypted is not None else None,
         "ncmds": ncmds,
-        "strings": extract_strings(data),
+        "strings": extract_strings(text),
     }
 
 

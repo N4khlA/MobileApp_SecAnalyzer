@@ -424,6 +424,22 @@ class TestNativeHardening(unittest.TestCase):
         ids = scan_ids(plistlib.dumps({"a": 1}).decode(), "Info.plist")
         self.assertNotIn("NET-001", ids)
 
+    def test_code_signature_strings_are_not_scanned(self):
+        # the signature's certificates carry Apple's OCSP/CRL URLs, which the
+        # app never fetches
+        sig = b"\0" * 16 + b"http://crl.apple.com/root.crl0\0"
+        body = b"http://api.example.com/v1\0"
+        data = bytearray(make_macho64(body + sig))
+        lc = struct.pack("<IIII", 0x1D, 16, len(data) - len(sig), len(sig))
+        ncmds, size = struct.unpack_from("<II", data, 16)
+        hdr = 32 + size
+        data[hdr:hdr] = lc                       # append LC_CODE_SIGNATURE
+        struct.pack_into("<II", data, 16, ncmds + 1, size + len(lc))
+        struct.pack_into("<I", data, hdr + 8, len(data) - len(sig))
+        strings = native.macho_info(bytes(data))["strings"]
+        self.assertIn("http://api.example.com/v1", strings)
+        self.assertNotIn("http://crl.apple.com/root.crl0", strings)
+
     def test_macho_objc_without_arc_is_flagged(self):
         mrc = make_macho64(b"_objc_msgSend\x00___stack_chk_fail\x00")
         arc = make_macho64(b"_objc_msgSend\x00_objc_release\x00"
