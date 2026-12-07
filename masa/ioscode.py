@@ -231,6 +231,7 @@ CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020"}
 
 _ALWAYS = {"_kSecAttrAccessibleAlways", "_kSecAttrAccessibleAlwaysThisDeviceOnly"}
 _KEYCHAIN_WRITE = {"_SecItemAdd", "_SecItemUpdate"}
+_PROTECTION_NONE = {"_NSFileProtectionNone", "_NSURLFileProtectionNone"}
 _PROTECTION_WRITE = {
     "setAttributes:ofItemAtPath:error:", "createFileAtPath:contents:attributes:",
     "createDirectoryAtPath:withIntermediateDirectories:attributes:error:",
@@ -239,8 +240,10 @@ _PROTECTION_WRITE = {
 
 
 def _hash_call(calls, c_name, swift_mark):
+    """The one-shot or streaming CommonCrypto call, or CryptoKit's."""
+    names = {c_name} | {c_name + s for s in ("_Init", "_Update", "_Final")}
     for c in sorted(calls):
-        if c == c_name or swift_mark in c:
+        if c in names or swift_mark in c:
             return c
     return None
 
@@ -249,19 +252,22 @@ def _checks(r):
     """(rule id, what the snippet names) for one function's references."""
     md5 = _hash_call(r.calls, "_CC_MD5", "8InsecureO3MD5V")
     if md5:
-        yield "CRY-002", md5.lstrip("_") if md5 == "_CC_MD5" else "Insecure.MD5"
+        yield "CRY-002", md5.lstrip("_") if md5.startswith("_CC_") \
+            else "Insecure.MD5"
     sha1 = _hash_call(r.calls, "_CC_SHA1", "8InsecureO4SHA1V")
     if sha1:
-        yield "CRY-003", sha1.lstrip("_") if sha1 == "_CC_SHA1" else "Insecure.SHA1"
+        yield "CRY-003", sha1.lstrip("_") if sha1.startswith("_CC_") \
+            else "Insecure.SHA1"
     always = sorted(r.constants & _ALWAYS)
     write = sorted(r.calls & _KEYCHAIN_WRITE)
     if always and write:
         yield "STO-008", "%s in %s" % (always[0].lstrip("_"), write[0].lstrip("_"))
     # set, not compared or picked from several (a library mapping an option)
-    classes = {c for c in r.constants if c.startswith("_NSFileProtection")
-               and c != "_NSFileProtectionKey"}
+    classes = {c for c in r.constants
+               if c.startswith(("_NSFileProtection", "_NSURLFileProtection"))
+               and not c.endswith("ProtectionKey")}
     write = sorted(r.selectors & _PROTECTION_WRITE)
-    if classes == {"_NSFileProtectionNone"} and write:
+    if classes and classes <= _PROTECTION_NONE and write:
         yield "STO-009", "NSFileProtectionNone in %s" % write[0]
     if "UIWebView" in r.classes:
         yield "NET-020", "UIWebView"
@@ -279,7 +285,7 @@ def analyze(data, filename, rules, app_module):
             return [], set(), False
         fns = functions(m)
         found = [(fn, refs(m, fn)) for fn in fns]
-    except ValueError:
+    except (ValueError, MemoryError, RecursionError):
         return [], set(), False
     findings, seen = [], set()
     for fn, r in found:

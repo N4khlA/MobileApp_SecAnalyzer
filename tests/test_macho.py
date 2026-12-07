@@ -1,6 +1,7 @@
 """Mach-O structure reading (masa.macho) on binaries built by samples.MachOAsm."""
 
 import os
+import struct
 import sys
 import unittest
 
@@ -88,6 +89,47 @@ class MachOTest(unittest.TestCase):
         addr = [a for a, s in _cstrings(m) if s == "hello"][0]
         self.assertEqual(m.read(addr, 5), b"hello")
         self.assertIsNone(m.cstring(0x10))
+
+    def test_endless_uleb_raises_valueerror(self):  # review: quadratic ULEB
+        with self.assertRaises(ValueError):
+            macho._uleb(b"\xff" * 64 + b"\x01", 0, 65)
+
+    def test_bind_opcode_bomb_raises_valueerror(self):  # review: memory
+        m = macho.parse(MachOAsm().build())
+        bomb = bytes([0x71, 0x00, 0x40]) + b"_x\0" + \
+            (bytes([0xC0]) + _uleb(1 << 20) + b"\0") * 60
+        with self.assertRaises(ValueError):
+            m._bind_opcodes(bomb)
+
+    def test_long_symbol_names_are_capped(self):
+        asm = MachOAsm()
+        asm.function("_" + "a" * 10000, [("ret",)])
+        m = macho.parse(asm.build())
+        self.assertLessEqual(max(len(n) for n in m.symbols.values()), 4096)
+
+    def test_last_pointer_of_a_chain_decodes(self):  # review: next = 0
+        asm = MachOAsm()
+        asm.function("_f", [("adrp_ldr", 1, "sel", "viewDidLoad"), ("ret",)])
+        asm.objc_class("VC", {"viewDidLoad": [("ret",)]})
+        data = bytearray(asm.build(chained_pointers=True))
+        m = macho.parse(bytes(data))
+        for key in ("__DATA,__objc_selrefs", "__DATA,__objc_classlist"):
+            sec = m.sections[key]
+            for o in range(sec.offset, sec.offset + sec.size, 8):
+                v = struct.unpack_from("<Q", data, o)[0]
+                struct.pack_into("<Q", data, o, v & ((1 << 36) - 1))
+        m = macho.parse(bytes(data))
+        self.assertEqual(sorted(set(m.selrefs.values())), ["viewDidLoad"])
+        self.assertEqual([c.name for c in m.classes], ["VC"])
+
+
+def _uleb(v):
+    out = bytearray()
+    while True:
+        b, v = v & 0x7F, v >> 7
+        out.append(b | (0x80 if v else 0))
+        if not v:
+            return bytes(out)
 
 
 def _cstrings(m):

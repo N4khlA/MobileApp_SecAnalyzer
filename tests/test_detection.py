@@ -424,6 +424,21 @@ class TestNativeHardening(unittest.TestCase):
         ids = scan_ids(plistlib.dumps({"a": 1}).decode(), "Info.plist")
         self.assertNotIn("NET-001", ids)
 
+    def test_fat64_binary_is_read(self):  # review: fat64 recursion
+        from masa.samples import MachOAsm
+        thin = MachOAsm().build()
+        head = struct.pack(">II", 0xCAFEBABF, 1) + \
+            struct.pack(">iiQQII", 0x0100000C, 0, 0x4000, len(thin), 14, 0)
+        info = native.macho_info(head.ljust(0x4000, b"\0") + thin)
+        self.assertEqual(info["slices"], 1)
+        self.assertEqual(len(info["slices_detail"]), 1)
+
+    def test_fat_slice_at_offset_zero_is_skipped(self):
+        head = struct.pack(">II", 0xCAFEBABE, 1) + \
+            struct.pack(">5I", 0x0100000C, 0, 0, 64, 14)
+        info = native.macho_info(head.ljust(64, b"\0"))
+        self.assertNotIn("slices_detail", info)
+
     def test_code_signature_strings_are_not_scanned(self):
         # the signature's certificates carry Apple's OCSP/CRL URLs, which the
         # app never fetches

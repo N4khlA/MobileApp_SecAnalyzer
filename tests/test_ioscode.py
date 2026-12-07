@@ -125,6 +125,12 @@ class CallChecksTest(unittest.TestCase):
         self.assertEqual(_ids([("bl", "_CC_SHA1")]), ["CRY-003"])
         self.assertEqual(_ids([("bl", "_CC_SHA256")]), [])
 
+    def test_streaming_md5_and_sha1(self):  # review: CC_MD5_Init etc.
+        self.assertEqual(_ids([("bl", "_CC_MD5_Init"), ("bl", "_CC_MD5_Final")]),
+                         ["CRY-002"])
+        self.assertEqual(_ids([("bl", "_CC_SHA1_Update")]), ["CRY-003"])
+        self.assertEqual(_ids([("bl", "_CC_MD5_Something")]), [])
+
     def test_keychain_always_in_secitemadd(self):
         always = ("adrp_ldr", 0, "got", "_kSecAttrAccessibleAlways")
         self.assertEqual(_ids([always, ("bl", "_SecItemAdd")]), ["STO-008"])
@@ -142,6 +148,12 @@ class CallChecksTest(unittest.TestCase):
                          ["STO-009"])
         self.assertEqual(_ids([("adrp_ldr", 0, "got",
                                 "_NSFileProtectionComplete"), write]), [])
+
+    def test_url_file_protection_none(self):  # review: URL resource path
+        self.assertEqual(_ids([
+            ("adrp_ldr", 0, "got", "_NSURLFileProtectionNone"),
+            ("adrp_ldr", 1, "got", "_NSURLFileProtectionKey"),
+            ("bl_objc", "setResourceValue:forKey:error:")]), ["STO-009"])
 
     def test_file_protection_none_compared_is_not_set(self):
         # CocoaLumberjack compares a level against None (isEqualToString:)
@@ -198,6 +210,12 @@ class CallChecksTest(unittest.TestCase):
         self.assertEqual(ioscode.analyze(b"PK\x03\x04", "Demo", BY_ID, "Demo"),
                          ([], set(), False))
         self.assertTrue(ioscode.analyze(data, "Demo", BY_ID, "Demo")[2])
+
+    def test_memory_error_means_not_analysed(self):  # review: backstop
+        from unittest import mock
+        with mock.patch.object(macho, "parse", side_effect=MemoryError):
+            self.assertEqual(ioscode.analyze(b"x", "Demo", BY_ID, "Demo"),
+                             ([], set(), False))
 
     def test_binary_without_code_not_analysed(self):
         from masa.samples import make_macho64

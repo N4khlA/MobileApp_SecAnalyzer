@@ -24,6 +24,7 @@ _LC_DYLD_CHAINED_FIXUPS = 0x80000034
 _S_ZEROFILL, _S_NON_LAZY, _S_LAZY, _S_STUBS = 0x1, 0x6, 0x7, 0x8
 _INDIRECT_LOCAL, _INDIRECT_ABS = 0x80000000, 0x40000000
 _CLASS_PREFIX = "_OBJC_CLASS_$_"
+_MAX_NAME = 4096                      # longest symbol name kept, like cstring()
 
 
 def parse(data: bytes) -> Optional["MachO"]:
@@ -124,6 +125,12 @@ class MachO:
         return self._decode(self._raw(addr))
 
     def _decode(self, v):
+        if self._chained and not v >> 63:
+            # a rebase; the last one in a chain has no high bits at all
+            v &= (1 << 36) - 1
+            if 0 < v < self.text_vmaddr:
+                v += self.text_vmaddr
+            return v
         if v >> 36:
             v &= (1 << 36) - 1
             if v < self.text_vmaddr:
@@ -207,14 +214,20 @@ class MachO:
             symoff, nsyms, stroff, strsize = self._symtab
             self._check(symoff, 16 * nsyms, "symbol table")
             self._check(stroff, strsize, "string table")
+            by_strx = {}
             for i in range(nsyms):
                 strx, ntype, _sect, _desc, value = struct.unpack_from(
                     "<IBBHQ", d, symoff + 16 * i)
-                name = ""
-                if 0 < strx < strsize:
-                    end = d.find(b"\0", stroff + strx, stroff + strsize)
-                    name = d[stroff + strx:end if end >= 0 else
-                             stroff + strsize].decode("utf-8", "replace")
+                name = by_strx.get(strx)
+                if name is None:
+                    name = ""
+                    if 0 < strx < strsize:
+                        start = stroff + strx
+                        stop = min(start + _MAX_NAME, stroff + strsize)
+                        end = d.find(b"\0", start, stop)
+                        name = d[start:end if end >= 0 else stop].decode(
+                            "utf-8", "replace")
+                    by_strx[strx] = name
                 names.append(name)
                 if not ntype & 0xE0 and ntype & 0x0E == 0x0E and value \
                         and name:
@@ -261,6 +274,12 @@ class MachO:
     def _bind_opcodes(self, ops):
         seg_addr, name, i, n = 0, None, 0, len(ops)
         addr = 0
+        limit = max(len(self.data) // 8, 4096)  # a bind fills an 8-byte slot
+
+        def bind(at):
+            self._binds[at] = name
+            if len(self._binds) > limit:
+                raise ValueError("more binds than pointer slots")
         while i < n:
             op, imm = ops[i] & 0xF0, ops[i] & 0x0F
             i += 1
@@ -283,20 +302,20 @@ class MachO:
                 v, i = _uleb(ops, i, n)
                 addr = (addr + v) & 0xFFFFFFFFFFFFFFFF
             elif op == 0x90:                                # do bind
-                self._binds[addr] = name
+                bind(addr)
                 addr += 8
             elif op == 0xA0:
-                self._binds[addr] = name
+                bind(addr)
                 v, i = _uleb(ops, i, n)
                 addr = (addr + 8 + v) & 0xFFFFFFFFFFFFFFFF
             elif op == 0xB0:
-                self._binds[addr] = name
+                bind(addr)
                 addr += 8 + imm * 8
             elif op == 0xC0:
                 count, i = _uleb(ops, i, n)
                 skip, i = _uleb(ops, i, n)
-                for _ in range(min(count, 1 << 20)):
-                    self._binds[addr] = name
+                for _ in range(count):
+                    bind(addr)
                     addr += 8 + skip
             elif op == 0xD0:                                # threaded: arm64e
                 return
@@ -320,7 +339,7 @@ class MachO:
             else:
                 name_off = struct.unpack_from("<I", d, q)[0] >> 9
             s = off + sym_off + name_off
-            end = d.find(b"\0", s, off + size)
+            end = d.find(b"\0", s, min(s + _MAX_NAME, off + size))
             self._imports.append(d[s:end].decode("utf-8", "replace")
                                  if 0 <= s < off + size and end >= 0 else "")
 
@@ -430,6 +449,8 @@ def _uleb(buf, i, end):
         shift += 7
         if b < 0x80:
             return v, i
+        if shift > 63:
+            raise ValueError("ULEB128 longer than 64 bits")
     raise ValueError("truncated ULEB128")
 
 

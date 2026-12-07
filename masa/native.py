@@ -176,19 +176,24 @@ def macho_info(data):
         is64_fat = magic in (FAT_MAGIC_64, 0xBFBAFECA)
         nfat = struct.unpack_from(">I", data, 4)[0]
         ent_size = 32 if is64_fat else 20
+        header_end = 8 + min(nfat, 64) * ent_size
         for i in range(min(nfat, 64)):
             off = 8 + i * ent_size
             if off + ent_size > len(data):
                 break
             cputype = struct.unpack_from(">I", data, off)[0]
-            slice_off = struct.unpack_from(">I", data, off + 8)[0]
-            slice_size = struct.unpack_from(">I", data, off + 12)[0]
+            if is64_fat:
+                slice_off, slice_size = struct.unpack_from(">QQ", data, off + 8)
+            else:
+                slice_off, slice_size = struct.unpack_from(">II", data, off + 8)
+            if slice_off < header_end:   # would re-read the fat header itself
+                continue
             slices.append((cputype, slice_off, slice_size))
         info = {"format": "fat", "slices": len(slices)}
         seen = {}                       # every slice's strings, once each
         for cputype, off, size in slices:
             sub = macho_info(data[off:off + size])
-            if sub:
+            if sub and sub.get("format") != "fat":   # no fat inside a fat
                 info.setdefault("slices_detail", []).append(sub)
                 seen.update(dict.fromkeys(sub.get("strings", [])))
         info["strings"] = list(seen)
