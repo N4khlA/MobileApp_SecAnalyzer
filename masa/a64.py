@@ -156,3 +156,15 @@ def mem64(word: int) -> Optional[Tuple[str, Tuple[int, ...], int, int, str]]:
         return None
     off = _signed((word >> 15) & 0x7F, 7) * 8
     return pair[0], (rt, (word >> 10) & 31), rn, off, pair[1]
+
+
+_MOV_WIDE32 = {0x12800000: "n", 0x52800000: "z", 0x72800000: "k"}
+
+
+def mov_wide32(word: int) -> Optional[Tuple[int, str, int, int]]:
+    """32-bit `movz`/`movk`/`movn wd, #imm16, lsl #shift` (the result is
+    zero-extended into xd): (d, "z"|"k"|"n", imm16, shift)."""
+    kind = _MOV_WIDE32.get(word & 0xFFC00000)
+    if kind is None:
+        return None
+    return word & 31, kind, (word >> 5) & 0xFFFF, ((word >> 21) & 1) * 16

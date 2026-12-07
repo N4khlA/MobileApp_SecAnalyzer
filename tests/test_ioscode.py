@@ -50,6 +50,11 @@ class A64Test(unittest.TestCase):
         self.assertEqual(a64.mov_reg(0x910003FD), (29, 31))   # mov x29, sp
         self.assertIsNone(a64.mov_reg(0x91004021))            # add #0x10
 
+    def test_mov_wide32(self):
+        self.assertEqual(a64.mov_wide32(0x528929C0), (0, "z", 0x494E, 0))
+        self.assertEqual(a64.mov_wide32(0x72A009C0), (0, "k", 0x4E, 16))
+        self.assertIsNone(a64.mov_wide32(0xD2824680))         # 64-bit
+
     def test_orr_imm_and_sub(self):
         self.assertEqual(a64.orr_imm(0xB2410101), (1, 8, 1 << 63))
         self.assertEqual(a64.sub_imm(0xD1008101), (1, 8, 0x20))
@@ -179,9 +184,21 @@ class IosCodeTest(unittest.TestCase):
         self.assertTrue(ioscode.is_app_class("PFirstViewController",
                                              "iGoat_Swift"))
 
+    def test_library_prefixes_for_rncryptor_and_google_analytics(self):
+        self.assertFalse(ioscode.is_app_class("RNDecryptor", "DVIA_v2"))
+        self.assertFalse(ioscode.is_app_class("GAISqlStore", "DVIA_v2"))
 
-def _scan(code, cls="LoginVC", sel="save:", module="Demo", **kw):
+    def test_block_owner_is_its_method_class(self):
+        name = "___49-[CBL_SQLiteStorage actionToChangeEncryptionKey:]_block_invoke.184"
+        self.assertFalse(ioscode._is_app(name, "DVIA_v2"))
+        self.assertTrue(ioscode._is_app("___22-[LoginVC go:]_block_invoke", "D"))
+
+
+def _scan(code, cls="LoginVC", sel="save:", module="Demo", imports=(), **kw):
     asm = MachOAsm()
+    if imports:              # imported, but not called by the tested method
+        asm.function("_other", [("bl", i) for i in imports] + [("ret",)],
+                     stripped=True)
     asm.objc_class(cls, {sel: list(code) + [("ret",)]})
     return ioscode.analyze(asm.build(**kw), "Payload/Demo.app/Demo", BY_ID,
                            module)
@@ -189,6 +206,104 @@ def _scan(code, cls="LoginVC", sel="save:", module="Demo", **kw):
 
 def _ids(code, **kw):
     return sorted(f.rule.id for f in _scan(code, **kw)[0])
+
+
+DEFAULTS = [("adrp_ldr", 0, "class", "NSUserDefaults"),
+            ("adrp_ldr", 1, "sel", "standardUserDefaults"),
+            ("bl", "_objc_msgSend"), ("mov_reg", 19, 0)]
+TEXT = [("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend")]
+SET_OBJ = [("adrp_ldr", 1, "sel", "setObject:forKey:"), ("bl", "_objc_msgSend")]
+
+
+class StorageChecksTest(unittest.TestCase):
+    def test_keychain_always_must_be_in_the_query(self):
+        self.assertEqual(_ids([("adrp_ldr", 0, "got", "_kSecAttrAccessibleAlways"),
+                               ("bl", "_SecItemAdd")]), ["STO-008"])
+        self.assertEqual(_ids([("adrp_ldr", 9, "got", "_kSecAttrAccessibleAlways"),
+                               ("bl", "_free"), ("bl", "_SecItemAdd")]), [])
+
+    def test_no_protection_writing_option(self):
+        self.assertEqual(_ids([("mov", 3, 0x10000000),
+                               ("adrp_ldr", 1, "sel", "writeToFile:options:error:"),
+                               ("bl", "_objc_msgSend")]), ["STO-009"])
+
+    def test_credential_key_in_user_defaults(self):
+        code = DEFAULTS + [("mov_reg", 0, 19),
+                           ("adrp_add", 2, "cfstring", "53cr3tP"),
+                           ("adrp_add", 3, "cfstring", "password")] + SET_OBJ
+        self.assertEqual(_ids(code), ["STO-006"])
+
+    def test_swift_pin_key_in_user_defaults(self):
+        code = DEFAULTS + [
+            ("swift_str", 0, "PIN"),
+            ("bl", "_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF"),
+            ("mov_reg", 3, 0), ("mov_reg", 0, 19)] + SET_OBJ
+        self.assertEqual(_ids(code), ["STO-006"])
+
+    def test_input_value_in_user_defaults(self):
+        code = DEFAULTS + TEXT + [("mov_reg", 2, 0), ("mov_reg", 0, 19),
+                                  ("adrp_add", 3, "cfstring", "DemoValue")] + SET_OBJ
+        self.assertEqual(_ids(code), ["STO-006"])
+
+    def test_key_carrying_several_strings_is_not_judged(self):
+        # a debug Swift build smears a function's strings over its values
+        code = DEFAULTS + [
+            ("adrp_add", 0, "cfstring", "Please enter a password"),
+            ("adrp_add", 1, "cfstring", "loggedIn"),
+            ("bl", "_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF"),
+            ("mov_reg", 3, 0), ("mov_reg", 0, 19)] + SET_OBJ
+        self.assertEqual(_ids(code), [])
+
+    def test_plain_default_is_not_reported(self):
+        code = DEFAULTS + [("mov_reg", 0, 19), ("adrp_add", 2, "cfstring", "dark"),
+                           ("adrp_add", 3, "cfstring", "theme")] + SET_OBJ
+        self.assertEqual(_ids(code), [])
+
+    def test_plist_written_with_a_password(self):
+        code = [("adrp_ldr", 0, "class", "NSMutableDictionary"),
+                ("bl", "_objc_alloc_init"), ("mov_reg", 19, 0)] + TEXT + [
+                ("mov_reg", 2, 0), ("mov_reg", 0, 19),
+                ("adrp_add", 3, "cfstring", "password"),
+                ("adrp_ldr", 1, "sel", "setValue:forKey:"), ("bl", "_objc_msgSend"),
+                ("mov_reg", 0, 19), ("adrp_ldr", 1, "sel", "writeToFile:atomically:"),
+                ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), ["STO-007"])
+
+    def test_pasteboard_gets_input(self):
+        code = [("adrp_ldr", 0, "class", "UIPasteboard"),
+                ("adrp_ldr", 1, "sel", "generalPasteboard"), ("bl", "_objc_msgSend"),
+                ("mov_reg", 19, 0)] + TEXT + [
+                ("mov_reg", 2, 0), ("mov_reg", 0, 19),
+                ("adrp_ldr", 1, "sel", "setString:"), ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), ["PRI-004"])
+
+    def test_sqlite_open_without_key(self):
+        code = [("adrp_add", 1, "cstring",
+                 "CREATE TABLE IF NOT EXISTS creds (id INTEGER)"),
+                ("bl", "_sqlite3_open")]
+        found = _scan(code)[0]
+        self.assertEqual([f.rule.id for f in found], ["STO-004"])
+        self.assertIn("creds", found[0].snippet)
+        self.assertEqual(_ids(code, imports=["_sqlite3_key"]), [])
+
+    def test_store_checks_skip_library_code(self):  # Review Focus 4
+        for cls in ("YDBStore", "CBLStore", "RLMStore"):
+            self.assertEqual(_ids([("bl", "_sqlite3_open")], cls=cls), [])
+
+    def test_core_data_password(self):
+        code = [("adrp_ldr", 1, "sel",
+                 "insertNewObjectForEntityForName:inManagedObjectContext:"),
+                ("bl", "_objc_msgSend"), ("mov_reg", 19, 0)] + TEXT + [
+                ("mov_reg", 2, 0), ("mov_reg", 0, 19),
+                ("adrp_ldr", 1, "sel", "setPassword:"), ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), ["STO-004"])
+
+    def test_yap_and_couchbase_without_keys(self):
+        self.assertEqual(_ids([("adrp_ldr", 0, "class", "YapDatabase"),
+                               ("adrp_ldr", 1, "sel", "initWithPath:"),
+                               ("bl", "_objc_msgSend")]), ["STO-004"])
+        self.assertEqual(_ids([("adrp_ldr", 1, "sel", "databaseNamed:error:"),
+                               ("bl", "_objc_msgSend")]), ["STO-004"])
 
 
 class CallChecksTest(unittest.TestCase):

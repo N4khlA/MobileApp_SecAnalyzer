@@ -8,21 +8,24 @@ named function that calls them (a stripped Swift method behind its @objc
 thunk), else `sub_<hex>`.
 """
 
+import itertools
 import re
 import struct
 from collections import namedtuple
 from typing import List
 
-from . import a64, macho
+from . import a64, ioschecks, iosflow, macho
 
 Function = namedtuple("Function", "start end name")
 Refs = namedtuple("Refs", "calls selectors classes constants strings")
 
 LIBRARY_PREFIXES = ("AF", "SD", "FIR", "GUL", "GTM", "RLM", "PF", "BF", "FB",
                     "AWS", "GPB", "MB", "YY", "Realm", "Parse", "Bolts",
-                    "PodsDummy_", "Flurry", "Yap", "YDB", "CBL", "DD", "FMDB")
+                    "PodsDummy_", "Flurry", "Yap", "YDB", "CBL", "DD", "FMDB",
+                    "RN", "GAI")
 
 _SWIFT_CLASS = re.compile(r"_TtC+(\d+)")
+_BLOCK = re.compile(r"[-+]\[([^\s(\]]+)")   # ___22-[Cls sel]_block_invoke
 _ADDR_WINDOW = 4          # adrp may be up to 4 instructions before its add/ldr
 
 
@@ -127,6 +130,9 @@ def _owner(name):
     """The class part of a function name, or None."""
     if not name:
         return None
+    block = _BLOCK.search(name)
+    if block:
+        return block.group(1)
     if " " in name:
         return name.split(" ", 1)[0]
     if name.count(".") >= 2:
@@ -148,6 +154,7 @@ def _attribute_callees(m, fns):
     a helper of a helper is reached too."""
     index = {f.start: k for k, f in enumerate(fns)}
     callees, thunk_of = {}, {}
+    m._closure_edges = {}                 # creator start -> closure starts
     for k, f in enumerate(fns):
         targets, adrs, bs, calls = set(), [], [], False
         words = _words(m, f.start, f.end)
@@ -167,6 +174,9 @@ def _attribute_callees(m, fns):
             if t in index and t != f.start:
                 targets.add(index[t])
         callees[k] = targets
+        made = {a for a in adrs if a in index and a != f.start}
+        if made:
+            m._closure_edges[f.start] = made
         if f.name and len(words) <= _THUNK_WORDS and bs and not calls:
             for t in [a for a in adrs if a in index] or \
                     [b for b in bs if b in index]:
@@ -260,17 +270,8 @@ def refs(m, fn: Function) -> Refs:
 
 # -- checks -------------------------------------------------------------------
 
-CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020"}
-
-_ALWAYS = {"_kSecAttrAccessibleAlways", "_kSecAttrAccessibleAlwaysThisDeviceOnly"}
-_KEYCHAIN_WRITE = {"_SecItemAdd", "_SecItemUpdate"}
-_PROTECTION_NONE = {"_NSFileProtectionNone", "_NSURLFileProtectionNone"}
-_PROTECTION_WRITE = {
-    "setAttributes:ofItemAtPath:error:", "createFileAtPath:contents:attributes:",
-    "createDirectoryAtPath:withIntermediateDirectories:attributes:error:",
-    "createDirectoryAtURL:withIntermediateDirectories:attributes:error:",
-    "setResourceValue:forKey:error:", "setResourceValues:error:"}
-
+CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020",
+              "STO-004", "STO-006", "STO-007", "PRI-004"}
 
 def _hash_call(calls, c_name, swift_mark):
     """The one-shot or streaming CommonCrypto call, or CryptoKit's."""
@@ -291,19 +292,35 @@ def _checks(r):
     if sha1:
         yield "CRY-003", sha1.lstrip("_") if sha1.startswith("_CC_") \
             else "Insecure.SHA1"
-    always = sorted(r.constants & _ALWAYS)
-    write = sorted(r.calls & _KEYCHAIN_WRITE)
-    if always and write:
-        yield "STO-008", "%s in %s" % (always[0].lstrip("_"), write[0].lstrip("_"))
-    # set, not compared or picked from several (a library mapping an option)
-    classes = {c for c in r.constants
-               if c.startswith(("_NSFileProtection", "_NSURLFileProtection"))
-               and not c.endswith("ProtectionKey")}
-    write = sorted(r.selectors & _PROTECTION_WRITE)
-    if classes and classes <= _PROTECTION_NONE and write:
-        yield "STO-009", "NSFileProtectionNone in %s" % write[0]
     if "UIWebView" in r.classes:
         yield "NET-020", "UIWebView"
+
+
+def _is_app(name, app_module):
+    owner = _owner(name)
+    return owner is not None and is_app_class(owner, app_module)
+
+
+def _url_rule(rules):
+    rule = rules.get("NET-001")
+    try:
+        return re.compile(rule.pattern) if rule is not None and rule.pattern \
+            else None
+    except re.error:
+        return None
+
+
+def _wanted(m, found):
+    """Functions worth tracking: those whose references name a sink, and the
+    functions that create them as closures (three levels up)."""
+    wanted = {fn.start for fn, r in found if ioschecks.wants(r)}
+    edges = getattr(m, "_closure_edges", {})
+    for _ in range(3):
+        more = {c for c, made in edges.items() if made & wanted} - wanted
+        if not more:
+            break
+        wanted |= more
+    return wanted
 
 
 def analyze(data, filename, rules, app_module):
@@ -318,11 +335,21 @@ def analyze(data, filename, rules, app_module):
             return [], set(), False
         fns = functions(m)
         found = [(fn, refs(m, fn)) for fn in fns]
+        app = {fn.start: _is_app(fn.name, app_module) for fn in fns}
+        ctx = ioschecks.Ctx(
+            False, frozenset(m.stubs.values()) | frozenset(m.got.values()),
+            frozenset(s for fn, r in found if app[fn.start]
+                      for s in r.selectors),
+            _url_rule(rules))
+        sites = iosflow.flow(m, fns, _wanted(m, found))
     except (ValueError, MemoryError, RecursionError):
         return [], set(), False
     findings, seen = [], set()
     for fn, r in found:
-        for rid, text in _checks(r):
+        fctx = ctx._replace(app=app[fn.start])
+        for rid, text in itertools.chain(
+                _checks(r), ioschecks.ref_findings(r, fctx),
+                ioschecks.site_findings(sites.get(fn.start, []), fctx)):
             if rid not in rules or (rid, fn.start) in seen:
                 continue
             seen.add((rid, fn.start))

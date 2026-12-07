@@ -82,8 +82,34 @@ def swift_small(lo: int, hi: int) -> Optional[str]:
         return None
 
 
+_RANK = {"entry": 0, "str": 1, "const": 2, "class": 3, "ret": 4, "sel": 5}
+# calls that hand back the object they were given
+_IDENTITY = {"_objc_retain", "_objc_retainAutoreleasedReturnValue",
+             "_objc_unsafeClaimAutoreleasedReturnValue",
+             "_objc_claimAutoreleasedReturnValue", "_objc_retainAutorelease",
+             "_objc_autorelease", "_objc_autoreleaseReturnValue",
+             "_objc_retainAutoreleaseReturnValue", "_swift_retain",
+             "_swift_bridgeObjectRetain", "_swift_unknownObjectRetain"}
+
+
 def _cap(labels: Labels) -> Labels:
-    return labels if len(labels) <= _CAP else frozenset(sorted(labels)[:_CAP])
+    """At most 64 labels, keeping input, literals and constants first."""
+    if len(labels) <= _CAP:
+        return labels
+    def key(lb):
+        rank = _RANK.get(lb[0], 9)
+        if lb[0] == "ret" and lb[1] in INPUT_SELECTORS:
+            rank = 0
+        return rank, lb
+    return frozenset(sorted(labels, key=key)[:_CAP])
+
+
+def _passed_on(labels: Labels) -> Labels:
+    """What a call's result inherits from an argument: not selectors, and not
+    the names of C or Swift functions that produced it (only messages)."""
+    return frozenset(lb for lb in labels if lb[0] != "sel" and not (
+        lb[0] == "ret" and (lb[1].startswith(("_", "sub_"))
+                            or lb[1] in ("blr", "?"))))
 
 
 def _no_sel(labels: Labels) -> Labels:
@@ -267,15 +293,20 @@ class _Pass:
                 put |= v.labels
             self.label_obj(args[0].obj, 0, _no_sel(frozenset(put)))
             args = tuple(self.get(r) for r in range(8))
-        labels = set(self.stack)
-        for v in args + (self.get(20),):
-            labels |= v.labels
-        labels = _no_sel(frozenset(labels)) | {("ret", callee)}
-        result = Val(None, _cap(frozenset(labels)), pc)
-        for r in range(2, 19):
+        if callee in _IDENTITY:
+            result = args[0]
+        else:
+            labels = set(self.stack)
+            for v in args + (self.get(20),):
+                labels |= v.labels
+            labels = _passed_on(frozenset(labels)) | {("ret", callee)}
+            result = Val(None, _cap(frozenset(labels)), pc)
+        for r in range(1, 19):
             self.regs.pop(r, None)
         self.regs.pop(30, None)
-        self.regs[0] = self.regs[1] = result
+        self.regs[0] = result
+        if callee not in _IDENTITY:
+            self.regs[1] = result
         self.stack = frozenset()
 
     # -- the pass -----------------------------------------------------------
@@ -345,6 +376,18 @@ class _Pass:
                     self.set(d, self.exact(src.exact + imm, src.labels)
                              if src.exact is not None
                              else Val(None, src.labels, src.obj))
+                continue
+            mw = a64.mov_wide32(w)
+            if mw is not None:
+                d, kind, imm, shift = mw
+                if kind == "z":
+                    self.set(d, self.exact(imm << shift))
+                elif kind == "n":
+                    self.set(d, self.exact(~(imm << shift) & 0xFFFFFFFF))
+                else:
+                    old = self.get(d).exact
+                    self.set(d, EMPTY if old is None else self.exact(
+                        ((old & ~(0xFFFF << shift)) | imm << shift) & 0xFFFFFFFF))
                 continue
             mw = a64.mov_wide(w)
             if mw is not None:

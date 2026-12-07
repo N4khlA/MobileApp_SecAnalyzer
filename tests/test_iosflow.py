@@ -96,6 +96,38 @@ class TrackTest(unittest.TestCase):
                    ("mov_reg", 0, 19), ("bl", "_puts")], "_puts")
         self.assertIn(("str", "secret"), s.args[0].labels)
 
+    def test_32bit_moves_build_swift_small_strings(self):
+        m, fn = _fn([("bl", "_x")])
+        # mov w0, #0x494e ; movk w0, #0x4e, lsl #16 (built by hand: "NIN")
+        words = [0x528929C0, 0x72A009C0]
+        p = iosflow._Pass(m, fn, frozenset(), ())
+        p.run(words)
+        self.assertEqual(p.get(0).exact, 0x4E494E)
+
+    def test_retain_returns_the_same_object(self):
+        s = _site([("adrp_ldr", 0, "class", "NSMutableDictionary"),
+                   ("bl", "_objc_alloc_init"), ("mov_reg", 20, 0),
+                   ("bl", "_objc_retain"), ("mov_reg", 19, 0),
+                   ("mov_reg", 0, 20), ("adrp_add", 2, "cfstring", "password"),
+                   ("adrp_ldr", 1, "sel", "setValue:forKey:"),
+                   ("bl", "_objc_msgSend"), ("mov_reg", 0, 19),
+                   ("adrp_ldr", 1, "sel", "writeToFile:atomically:"),
+                   ("bl", "_objc_msgSend")], "writeToFile:atomically:")
+        self.assertIn(("str", "password"), s.args[0].labels)
+
+    def test_cap_keeps_strings_and_input_first(self):
+        many = frozenset(("ret", "_f%03d" % i) for i in range(100))
+        kept = iosflow._cap(many | {("str", "pw"), ("ret", "text")})
+        self.assertEqual(len(kept), 64)
+        self.assertIn(("str", "pw"), kept)
+        self.assertIn(("ret", "text"), kept)
+
+    def test_c_function_results_do_not_pass_on_their_names(self):
+        s = _site([("bl", "_objc_retain"), ("bl", "_swift_bridge"),
+                   ("mov_reg", 1, 0), ("bl", "_puts")], "_puts")
+        self.assertNotIn(("ret", "_objc_retain"), s.args[1].labels)
+        self.assertIn(("ret", "_swift_bridge"), s.args[1].labels)
+
     def test_closure_creation_is_reported(self):
         m, fn = _fn([("adrp_add", 19, "cstring", "k"), ("adr", 0, "_c"),
                      ("bl", "_dispatch_async")], extra=[("_c", [("ret",)])])
