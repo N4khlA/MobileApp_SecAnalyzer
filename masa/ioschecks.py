@@ -6,8 +6,7 @@ text that follows the function name in the snippet).
 """
 
 import re
-from typing import (Dict, FrozenSet, Iterator, List, NamedTuple, Optional,
-                    Pattern, Tuple)
+from typing import Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Pattern, Tuple
 
 from .dexcode import _CLIP_SECRET, _LOG_SECRET, _SECRET
 from .iosflow import Site, is_input

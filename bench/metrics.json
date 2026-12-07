@@ -1,10 +1,10 @@
 {
   "ATH-003": {
     "fp": 0,
-    "hit": 1,
-    "miss": 1,
-    "tp": 9,
-    "unlabelled": 0
+    "hit": 2,
+    "miss": 0,
+    "tp": 11,
+    "unlabelled": 1
   },
   "ATH-004": {
     "fp": 0,
@@ -267,16 +267,9 @@
   },
   "LOG-001": {
     "fp": 1,
-    "hit": 5,
-    "miss": 2,
-    "tp": 6,
-    "unlabelled": 0
-  },
-  "NAT-004": {
-    "fp": 0,
-    "hit": 0,
-    "miss": 1,
-    "tp": 0,
+    "hit": 7,
+    "miss": 0,
+    "tp": 8,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -297,7 +290,7 @@
     "fp": 111,
     "hit": 4,
     "miss": 0,
-    "tp": 48,
+    "tp": 55,
     "unlabelled": 0
   },
   "NET-002": {
@@ -315,7 +308,7 @@
     "unlabelled": 0
   },
   "NET-004": {
-    "fp": 4,
+    "fp": 0,
     "hit": 1,
     "miss": 0,
     "tp": 4,
@@ -491,10 +484,10 @@
   },
   "SEC-009": {
     "fp": 2,
-    "hit": 1,
-    "miss": 1,
-    "tp": 2,
-    "unlabelled": 0
+    "hit": 2,
+    "miss": 0,
+    "tp": 3,
+    "unlabelled": 1
   },
   "SEC-010": {
     "fp": 3,
@@ -540,31 +533,31 @@
   },
   "STO-004": {
     "fp": 0,
-    "hit": 2,
-    "miss": 2,
-    "tp": 39,
+    "hit": 4,
+    "miss": 0,
+    "tp": 48,
     "unlabelled": 0
   },
   "STO-006": {
     "fp": 0,
-    "hit": 0,
-    "miss": 2,
-    "tp": 0,
+    "hit": 1,
+    "miss": 1,
+    "tp": 1,
     "unlabelled": 0
   },
   "STO-007": {
     "fp": 0,
-    "hit": 0,
-    "miss": 2,
-    "tp": 0,
+    "hit": 1,
+    "miss": 1,
+    "tp": 2,
     "unlabelled": 0
   },
   "_documented": {
     "AndroGoat": 23,
-    "DVIA-v2": 2,
+    "DVIA-v2": 8,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,
-    "iGoat-Swift": 1
+    "iGoat-Swift": 7
   }
 }

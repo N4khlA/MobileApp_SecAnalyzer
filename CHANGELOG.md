@@ -18,6 +18,20 @@ semantic versioning.
   report the method that makes the call, and only when it does.
   Root-detection and obfuscation evidence counts from the app's own classes.
   Stdlib only; DVIA-v2's 8 MB binary is read in under 3 s.
+- iOS argument checks. Within each function masa now follows literals,
+  constants, call results, a text field's `text` and a URL handler's
+  parameters through registers, frame slots and object fields
+  (`masa/iosflow.py`), and judges what each call receives
+  (`masa/ioschecks.py`): stores opened with no key (STO-004), secrets or
+  input in NSUserDefaults (STO-006), files (STO-007) and the pasteboard
+  (PRI-004), CommonCrypto's algorithm, ECB mode, literal key and IV
+  (CRY-001, CRY-004, CRY-005, CRY-008, CRY-006), PBKDF2 with HMAC-SHA1
+  (CRY-003), a literal `password:` argument (SEC-009), logs of input or
+  secrets (LOG-001), input into web views (NET-018) and SQL (INP-001),
+  `http://` literals reaching a URL constructor (NET-001, replacing the
+  string finding for the same URL), `evaluatePolicy` with no keychain item
+  bound to biometry (ATH-003) and challenge handlers that trust the server
+  without evaluating it (NET-004).
 - NET-020 "UIWebView in Use (iOS)", from a class reference in the binary.
 - Benchmark: iGoat-Swift, DVIA-v2 and UnCrackable iOS Level 2, with the
   weaknesses each app ships as exercises (`bench/LABELLING.md`).
@@ -29,13 +43,18 @@ semantic versioning.
   longer counts. Baselines show them as new. A binary that can't be read
   (encrypted, no arm64 slice, or corrupt) keeps the string checks, and the
   report's coverage block says its code was not analysed.
+- iOS findings for STO-004, STO-006, STO-007, LOG-001, PRI-004, NET-018,
+  INP-001, CRY-001, CRY-004, CRY-005, CRY-006, CRY-008, ATH-003 and NET-004
+  now come from the code when the binary can be read: their fingerprints
+  change and baselines show them as new.
 - STO-009 needs `NSFileProtectionNone` to be set: the only protection class
   in the method, with a file-attribute write. CocoaLumberjack and Couchbase
   Lite, which compare against it or map an option to it, are no longer
   reported.
-- Benchmark: 43 apps. iOS precision rose from 56% to 73% with the call
-  checks and the two string fixes below together; the iOS training apps'
-  documented recall is 3 of 27, unchanged, with the misses listed in
+- Benchmark: 43 apps. iOS precision rose from 56% to 78% (73% after the
+  call checks and the two string fixes below, 78% after the argument
+  checks); the iOS training apps' documented recall rose from 3 of 27 to 15
+  of 26, with the misses and two truth corrections listed in
   `bench/LABELLING.md`.
 
 - Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'

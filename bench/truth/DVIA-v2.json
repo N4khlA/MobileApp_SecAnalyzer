@@ -67,7 +67,8 @@
     {
       "weakness": "Touch ID / Face ID bypass",
       "rule": "ATH-003",
-      "where": "TouchIDBypassViewController"
+      "where": "TouchIDDetail",
+      "why": "evaluatePolicy is called in TouchIDDetailsViewController and TouchIDAuthentication; TouchIDBypassViewController is the menu screen (checked on the Mach-O, 2026-12-07)"
     },
     {
       "weakness": "Phishing",
@@ -273,7 +274,18 @@
     "077695d060b9": "tp",
     "ec347f18fb4a": "tp",
     "9f2549aed79e": "tp",
-    "97da50e6439f": "tp"
+    "97da50e6439f": "tp",
+    "c097656046d8": "tp",
+    "27a385e3f0b0": "tp",
+    "b178b7962a62": "tp",
+    "97b3e1bca5b9": "tp",
+    "65fafd7d1ef6": "tp",
+    "a6bb38a7a9b7": "tp",
+    "633624b085dd": "tp",
+    "ca347e75a86b": "tp",
+    "5f1ffa57af67": "fp",
+    "299c32fa5857": "fp",
+    "79e7d76cf33d": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

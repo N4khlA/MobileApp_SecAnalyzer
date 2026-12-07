@@ -339,3 +339,66 @@ New criteria:
 | NET-020 | iGoat's UIWebView screens | — |
 | STO-009 | — | CocoaLumberjack comparing a level to `NSFileProtectionNone`, Couchbase Lite mapping an option to one of four classes (no longer reported: the rule now needs None as the only class and a file-attribute write) |
 | NET-001 | iGoat's `http://s3…amazonaws.com/…/catty.gif` | the project's GitHub link |
+
+## iOS code analysis, stages 3 and 4 (2026-12-07)
+
+Stages 3 and 4 follow values inside each function (`masa/iosflow.py`):
+literals (C strings, CFStrings, Swift small and large strings), constants,
+call results, a text field's `text` and a URL handler's parameters, through
+registers, frame slots and object fields. The checks in `masa/ioschecks.py`
+judge what a call receives: STO-004, STO-006, STO-007, PRI-004, CRY-001,
+CRY-003 (PBKDF2 PRF), CRY-004, CRY-005, CRY-006, CRY-008, SEC-009, LOG-001,
+NET-018, INP-001, NET-001, ATH-003 and NET-004.
+
+| App | Documented found | Findings | Precision | Before |
+|---|---:|---:|---:|---|
+| iGoat-Swift | 7 of 13 | 45 | 41/45 | 1 of 14, 27/30 |
+| DVIA-v2 | 8 of 13 | 85 | 59/85 | 2 of 13, 50/78 |
+| UnCrackable-iOS-L2 | — | 6 | 6/6 | 6/6 |
+| UnCrackable-iOS-L1 | — | 4 | 3/4 | 3/4 |
+
+iOS precision is 78% (109/140), up from 73% (86/118); Android stays at 87%.
+DVIA-v2 is scanned in 11 s, its 16 MB Realm framework included.
+
+Truth corrections from binary evidence, made before reading the new findings
+for those rules:
+
+- iGoat-Swift "Random key generation with random()" (NAT-004): the
+  `RandomKeyGenerationExerciseVC` code derives its key from
+  `identifierForVendor`, and no app function calls `random`, `rand` or
+  `arc4random`. The entry now has no rule, with that reason, and NAT-004 is
+  no longer an expected rule for the app.
+- DVIA-v2 "Touch ID / Face ID bypass" (ATH-003): `evaluatePolicy` is called
+  in `TouchIDDetailsViewController` and `TouchIDAuthentication`;
+  `TouchIDBypassViewController` is the menu screen. `where` is now
+  `TouchIDDetail`.
+
+Documented weaknesses still missed, and why:
+
+- iGoat NET-001 (`localhost:8080/igoat/token`): the URL text is assembled by
+  string interpolation in one function and turned into a `URL` in another;
+  flow across functions is a non-goal.
+- iGoat STO-007 (`Credentials.plist`): the plist ships in the bundle and is
+  copied, never written with credentials.
+- iGoat CRY-008: the key literal and `CCCrypt` sit in different methods.
+- iGoat INP-001, NET-018 and LOG-001, DVIA NET-018: the input does not reach
+  the call within one function as the pass sees it (it crosses a closure or
+  a helper); not traced.
+- DVIA LOG-001: the logged object crosses into a completion closure.
+- DVIA STO-006: the text-field value is lost through Swift's bridging calls
+  before `setObject:forKey:`.
+- DVIA STO-004 (Core Data): the managed object reaches `setPassword:` through
+  Swift dynamic casts the pass does not follow.
+- DVIA CRY-003: the PBKDF2 PRF is not a constant at the call.
+
+New criteria:
+
+| Rule | tp | fp |
+|---|---|---|
+| STO-004 | a store opened with no key: SQLite with no `sqlite3_key` import, YapDatabase with no cipher key block, Couchbase Lite with no encryption key, a Core Data object given a password | — |
+| STO-006 | a defaults setter whose key is one literal naming a secret ("PIN"), or whose value is text-field input | — |
+| STO-007 | a file write of a credential (DVIA's plist "password") | a write whose bytes are encrypted input and whose quoted literal is an alert text ("Please enter a password") |
+| SEC-009 | a literal passed as a `password:` argument (RNCryptor's `encryptData:withSettings:password:error:`) or to a password setter (`coredbpassword`) | — |
+| ATH-003 | a method calling `evaluatePolicy:localizedReason:reply:` in an app with no `SecAccessControlCreateWithFlags` | — |
+| LOG-001 | `print` of a text field's input (iGoat's SSN); an SDK logging a request body that holds the app's API key | — |
+| NET-001 | an `http://` literal reaching `URL(string:)` / `URLWithString:` in app code (localhost endpoints included) | the project's GitHub link; Couchbase Lite's `http://%@…` template |
