@@ -459,3 +459,48 @@ class CryptoChecksTest(unittest.TestCase):
                 ("adrp_ldr", 1, "sel", "setPassword:"), ("bl", "_objc_msgSend")]
         self.assertEqual(_ids(code), ["SEC-009"])
         self.assertEqual(_ids(code, cls="AFURLHelper"), [])
+
+
+class FlowChecksTest(unittest.TestCase):
+    def test_log_of_input_and_of_secret_format(self):
+        self.assertEqual(_ids(TEXT + [("bl", "_$s10Foundation5NSLogyySS_s7CVarArg_pdtF")]),
+                         ["LOG-001"])
+        self.assertEqual(_ids([("adrp_add", 0, "cfstring", "password: %@"),
+                               ("bl", "_NSLog")]), ["LOG-001"])
+        self.assertEqual(_ids([("adrp_add", 0, "cfstring", "started"),
+                               ("bl", "_NSLog")]), [])
+
+    def test_log_vararg_on_the_stack(self):  # Review Focus 5
+        self.assertEqual(_ids(TEXT + [("str", 0, 31, 0),
+                                      ("adrp_add", 0, "cfstring", "user %@"),
+                                      ("bl", "_NSLog")]), ["LOG-001"])
+
+    def test_input_into_html(self):
+        self.assertEqual(_ids(TEXT + [("mov_reg", 2, 0),
+                                      ("adrp_ldr", 1, "sel", "loadHTMLString:baseURL:"),
+                                      ("bl", "_objc_msgSend")]), ["NET-018"])
+        self.assertEqual(_ids([("adrp_add", 2, "cfstring", "<b>hi</b>"),
+                               ("adrp_ldr", 1, "sel", "loadHTMLString:baseURL:"),
+                               ("bl", "_objc_msgSend")]), [])
+
+    def test_input_into_sql(self):
+        code = TEXT + [("bl", "_$sSS6appendyySSF"), ("mov_reg", 1, 0),
+                       ("bl", "_sqlite3_prepare_v2")]
+        self.assertEqual(_ids(code), ["INP-001"])
+        self.assertEqual(_ids([("adrp_add", 1, "cstring", "SELECT id FROM creds WHERE username=?"),
+                               ("bl", "_sqlite3_prepare_v2")]), [])
+
+    def test_cleartext_url_reaches_constructor(self):
+        found = _scan([("swift_str", 0, "http://localhost:8080/igoat/token?username="),
+                       ("bl", "_$s10Foundation3URLV6stringACSgSSh_tcfC")])[0]
+        self.assertEqual([f.rule.id for f in found], ["NET-001"])
+        self.assertIn("localhost:8080/igoat/token", found[0].snippet)
+        self.assertEqual(_ids([("adrp_add", 2, "cfstring", "http://localhost/x"),
+                               ("adrp_ldr", 1, "sel", "URLWithString:"),
+                               ("bl", "_objc_msgSend")], cls="CBLReachability"), [])
+
+    def test_library_logs_are_not_the_apps(self):
+        code = [("adrp_add", 0, "cfstring", "Start session called with apiKey %@"),
+                ("bl", "_NSLog")]
+        self.assertEqual(_ids(code), ["LOG-001"])
+        self.assertEqual(_ids(code, cls="FlurrySession"), [])

@@ -8,7 +8,7 @@ text that follows the function name in the snippet).
 import re
 from typing import FrozenSet, Iterator, List, NamedTuple, Optional, Pattern, Tuple
 
-from .dexcode import _CLIP_SECRET, _SECRET
+from .dexcode import _CLIP_SECRET, _LOG_SECRET, _SECRET
 from .iosflow import Site, is_input
 
 
@@ -65,8 +65,8 @@ _CRYPTO_CALLS = {"_CCCrypt", "_CCCryptorCreate", "_CCCryptorCreateWithMode",
 def wants(r) -> bool:
     """Does a function's reference list name something a site check reads?"""
     names = r.calls | r.selectors
-    return bool(names & (SINKS | _CRYPTO_CALLS)) or \
-        any(c.startswith(SINK_PREFIXES) for c in r.calls) or \
+    return bool(names & (SINKS | _CRYPTO_CALLS | _FLOW_SINKS)) or \
+        any(c.startswith(SINK_PREFIXES + _FLOW_PREFIXES) for c in r.calls) or \
         any(_PASSWORD_SEL.search(n) for n in r.selectors)
 
 
@@ -188,10 +188,69 @@ def _crypto(s: Site, ctx: Ctx):
                 break
 
 
-def site_findings(sites: List[Site], ctx: Ctx) -> Iterator[Tuple[str, str]]:
+# -- input, logs and URLs -----------------------------------------------------
+
+_LOGS = {"_NSLog", "_NSLogv", "_os_log_impl", "_os_log_error_impl",
+         "_os_log_debug_impl", "_syslog", "_printf"}
+_SWIFT_LOGS = ("_$s10Foundation5NSLog", "_$s2os0A4_log", "_$ss5print_",
+               "_$ss10debugPrint_", "_$ss4dump_")
+_WEB = {"loadHTMLString:baseURL:", "evaluateJavaScript:completionHandler:",
+        "stringByEvaluatingJavaScriptFromString:", "loadRequest:"}
+_SQL_C = {"_sqlite3_exec", "_sqlite3_prepare", "_sqlite3_prepare_v2",
+          "_sqlite3_prepare_v3"}
+_SQL_OBJC = {"executeQuery:", "executeUpdate:"}
+_URL_OBJC = {"URLWithString:", "URLWithString:relativeToURL:", "requestWithURL:"}
+_SWIFT_URL = "_$s10Foundation3URLV6string"
+_HTTP = re.compile(r"(?i)^http://")
+_FLOW_SINKS = _LOGS | _WEB | _SQL_C | _SQL_OBJC | _URL_OBJC | {"initWithString:"}
+_FLOW_PREFIXES = _SWIFT_LOGS + (_SWIFT_URL,)
+
+
+def _input_kind(labels):
+    if any(k == "entry" for k, _ in labels):
+        return "URL-scheme"
+    return "text-field" if is_input(labels) else None
+
+
+def _flow(s: Site, ctx: Ctx):
+    a = s.args
+    if ctx.app and ((not s.objc and s.callee in _LOGS)
+                    or s.callee.startswith(_SWIFT_LOGS)):  # an SDK's own logs aside
+        what = _what(_all(s), _LOG_SECRET)
+        if what:
+            yield "LOG-001", "%s of %s" % (s.callee.lstrip("_"), what)
+    if s.objc and s.callee in _WEB:
+        kind = _input_kind(a[2].labels)
+        if kind:
+            yield "NET-018", "%s with %s input (JavaScript on by default)" % (
+                s.callee, kind)
+    sql = a[1] if not s.objc and s.callee in _SQL_C else \
+        a[2] if s.objc and s.callee in _SQL_OBJC else None
+    if sql is not None and is_input(sql.labels):
+        text = next((t for t in _strs(sql.labels) if _SQL.match(t)), None)
+        yield "INP-001", "%s with input in the SQL" % s.callee.lstrip("_") + \
+            ("; %s" % text[:80] if text else "")
+    url = None
+    if s.objc and (s.callee in _URL_OBJC or (
+            s.callee == "initWithString:" and ("class", "NSURL") in a[0].labels)):
+        url = a[2].labels
+    elif not s.objc and s.callee.startswith(_SWIFT_URL):
+        url = a[0].labels | a[1].labels
+    if url:
+        for text in _strs(url):
+            if _HTTP.match(text) and (ctx.app or (
+                    ctx.url_rule is not None and ctx.url_rule.search(text))):
+                name = "URL(string:)" if s.callee.startswith("_$s") else s.callee
+                yield "NET-001", "%s with %s" % (name, text[:120]), text
+                break
+
+
+def site_findings(sites: List[Site], ctx: Ctx) -> Iterator[tuple]:
+    """(rule id, text) pairs; NET-001 adds the URL as a third item, its match."""
     for s in sites:
         yield from _storage(s, ctx)
         yield from _crypto(s, ctx)
+        yield from _flow(s, ctx)
 
 
 def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:

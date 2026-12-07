@@ -926,6 +926,15 @@ class IosCodeTest(TempTreeMixin, unittest.TestCase):
         self.assertEqual([f.snippet for f in net],
                          ["http://api.example.com/v1/login"])
 
+    def test_ios_code_url_replaces_string_url(self):
+        result = self.scan([
+            ("adrp_add", 2, "cfstring", "http://example.org/api/v1"),
+            ("adrp_ldr", 1, "sel", "URLWithString:"), ("bl", "_objc_msgSend")])
+        net = [f for f in result.findings if f.rule.id == "NET-001"
+               and f.match == "http://example.org/api/v1"]
+        self.assertEqual(len(net), 1, [f.snippet for f in net])
+        self.assertTrue(net[0].snippet.startswith("LoginVC -save:"))
+
     def test_root_detection_credited_from_app_code(self):
         ids = {f.rule.id for f in self.scan(cls="SecurityCheck",
                                             sel="isJailbroken").findings}

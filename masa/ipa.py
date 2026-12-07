@@ -106,6 +106,9 @@ def _code_checks(result, findings, code_keys, data, name, rules, app_module):
         return
     findings[:] = [f for f in findings
                    if not (f.file == name and f.rule.id in ioscode.CALL_RULES)]
+    urls = {f.match for f in code if f.rule.id == "NET-001"}
+    findings[:] = [f for f in findings if not (
+        f.file == name and f.rule.id == "NET-001" and f.match in urls)]
     findings.extend(code)
     if "/Frameworks/" not in "/" + name or _APP_FRAMEWORK.search("/" + name):
         code_keys.update(keys)

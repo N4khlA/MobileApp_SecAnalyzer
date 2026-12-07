@@ -272,7 +272,8 @@ def refs(m, fn: Function) -> Refs:
 
 CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020",
               "STO-004", "STO-006", "STO-007", "PRI-004",
-              "CRY-001", "CRY-004", "CRY-005", "CRY-006", "CRY-008"}
+              "CRY-001", "CRY-004", "CRY-005", "CRY-006", "CRY-008",
+              "LOG-001", "NET-018", "INP-001"}
 
 def _hash_call(calls, c_name, swift_mark):
     """The one-shot or streaming CommonCrypto call, or CryptoKit's."""
@@ -348,15 +349,17 @@ def analyze(data, filename, rules, app_module):
     findings, seen = [], set()
     for fn, r in found:
         fctx = ctx._replace(app=app[fn.start])
-        for rid, text in itertools.chain(
+        for item in itertools.chain(
                 _checks(r), ioschecks.ref_findings(r, fctx),
                 ioschecks.site_findings(sites.get(fn.start, []), fctx)):
+            rid, text = item[:2]
             if rid not in rules or (rid, fn.start) in seen:
                 continue
             seen.add((rid, fn.start))
             findings.append(Finding(
                 rules[rid], file=filename, snippet="%s: %s" % (fn.name, text),
-                match=text, evidence_type="binary", extra={"method": fn.name}))
+                match=item[2] if len(item) > 2 else text,
+                evidence_type="binary", extra={"method": fn.name}))
     keys = set()
     root = re.compile(EVIDENCE["root_detection"])
     app_classes = [c for c in m.classes if is_app_class(c.name, app_module)]
