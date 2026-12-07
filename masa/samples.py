@@ -953,7 +953,6 @@ class MachOAsm:
             if s not in cstr_addr:
                 cstr_addr[s] = cstr_at + len(blob)
                 blob += s.encode() + b"\0"
-        cstring_sec = (cstr_at, blob)
         meth_at = cstr_at + len(blob)
         mblob, name_addr = b"", {}
         for s in list(meth_names) + list(sels) + [c[0] for c in self.classes] \
@@ -1009,7 +1008,7 @@ class MachOAsm:
 
         # class_t pairs live after __objc_const; fill const first
         k = len(self.funcs)
-        ro_of, cls_imps = [], []
+        ro_of = []
         for name, meths, cmeths in self.classes:
             imps = starts[k:k + len(meths)]
             cimps = starts[k + len(meths):k + len(meths) + len(cmeths)]
