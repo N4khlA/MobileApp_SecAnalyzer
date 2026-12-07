@@ -852,6 +852,15 @@ class MachOAsm:
     selref, classref or GOT slot; ("adrp_add", reg, "cfstring"|"cstring",
     text) takes a literal's address; ("call", name) calls a function added
     with function(), stripped or not; ("ret",).
+
+    Value items: ("mov", reg, value) (movz, then movk for each non-zero
+    higher 16-bit chunk); ("mov_reg", dst, src) (31 is sp); ("adr", reg,
+    label) takes a function's address, ("adr", reg, "cstring:<text>") a
+    literal's; ("b", label); ("blr", reg); ("str"|"ldr", reg, base, offset)
+    (unsigned offset, base 31 is sp); ("stp"|"ldp", r1, r2, base, offset)
+    (signed offset); ("orr_hi", dst, src) sets bit 63; ("swift_str", reg,
+    text) builds a Swift string in reg and reg+1 (small string up to 15
+    ASCII bytes, else a large literal in __cstring).
     """
 
     TEXT = 0x100000000
@@ -890,6 +899,44 @@ class MachOAsm:
 
     _SIZE = {"bl": 4, "call": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8, "ret": 4}
 
+    @classmethod
+    def _size(cls, it):
+        if it[0] == "mov":
+            v = it[2] & 0xFFFFFFFFFFFFFFFF
+            return 4 * (1 + sum(1 for k in (1, 2, 3) if (v >> 16 * k) & 0xFFFF))
+        return cls._SIZE.get(it[0], 4)
+
+    @staticmethod
+    def _expand(code):
+        """Swift strings as the primitive items that build them."""
+        out = []
+        for it in code:
+            if it[0] != "swift_str":
+                out.append(it)
+                continue
+            reg, text = it[1], it[2]
+            raw = text.encode()
+            if len(raw) <= 15 and all(b < 0x80 for b in raw):
+                pad = raw.ljust(15, b"\0")
+                lo = int.from_bytes(pad[:8], "little")
+                hi = int.from_bytes(pad[8:], "little") | (0xE0 | len(raw)) << 56
+                out += [("mov", reg, lo), ("mov", reg + 1, hi)]
+            else:
+                out += [("adrp_add", reg + 1, "cstring-0x20", text),
+                        ("orr_hi", reg + 1, reg + 1),
+                        ("mov", reg, 0xD000000000000000 | len(raw))]
+        return out
+
+    @staticmethod
+    def _movs(rd, value):
+        value &= 0xFFFFFFFFFFFFFFFF
+        words = [0xD2800000 | (value & 0xFFFF) << 5 | rd]
+        for k in (1, 2, 3):
+            chunk = (value >> 16 * k) & 0xFFFF
+            if chunk:
+                words.append(0xF2800000 | k << 21 | chunk << 5 | rd)
+        return words
+
     def build(self, encrypted=False, fat_with_armv7=False,
               chained_pointers=False):
         thin = self._thin(encrypted, chained_pointers)
@@ -906,10 +953,10 @@ class MachOAsm:
     def _thin(self, encrypted, chained):
         T = self.TEXT
         local = {c[0] for c in self.classes}
-        bodies = [(n, code) for n, code in self.funcs]
+        bodies = [(n, self._expand(code)) for n, code in self.funcs]
         for name, meths, cmeths in self.classes:
             for sel, code in list(meths.items()) + list(cmeths.items()):
-                bodies.append((None, code))
+                bodies.append((None, self._expand(code)))
         stub_imp, got_imp, sels, crefs, cstrs, cfs, ostubs = \
             {}, {}, {}, {}, {}, {}, {}
         for _n, code in bodies:
@@ -923,8 +970,10 @@ class MachOAsm:
                     pool = {"sel": sels, "class": crefs, "got": got_imp}[it[2]]
                     pool.setdefault(it[3], len(pool))
                 elif it[0] == "adrp_add":
-                    pool = cstrs if it[2] == "cstring" else cfs
+                    pool = cfs if it[2] == "cfstring" else cstrs
                     pool.setdefault(it[3], len(pool))
+                elif it[0] == "adr" and it[2].startswith("cstring:"):
+                    cstrs.setdefault(it[2][8:], len(cstrs))
         if ostubs:
             got_imp.setdefault("_objc_msgSend", len(got_imp))
         if chained:                    # relative method lists name selrefs
@@ -944,7 +993,7 @@ class MachOAsm:
         starts, pc = [], text
         for _n, code in bodies:
             starts.append(pc)
-            pc += sum(self._SIZE[it[0]] for it in code)
+            pc += sum(self._size(it) for it in code)
         stubs = align(pc, 4)
         ostub_at = stubs + 12 * len(stub_imp)
         cstr_at = ostub_at + 32 * len(ostubs)
@@ -1076,11 +1125,41 @@ class MachOAsm:
                            "class": cref_at + 8 * crefs.get(val, 0),
                            "got": got_at + 8 * got_imp.get(val, 0)}[kind]
                     words = [self._adrp(reg, pc, tgt), self._ldr(reg, reg, tgt)]
-                else:
+                elif op == "adrp_add":
                     reg, kind, val = it[1:]
-                    tgt = cstr_addr[val] if kind == "cstring" else \
-                        cf_at + 32 * cfs[val]
+                    tgt = {"cstring": lambda: cstr_addr[val],
+                           "cstring-0x20": lambda: cstr_addr[val] - 0x20,
+                           "cfstring": lambda: cf_at + 32 * cfs[val]}[kind]()
                     words = [self._adrp(reg, pc, tgt), self._add(reg, reg, tgt)]
+                elif op == "mov":
+                    words = self._movs(it[1], it[2])
+                elif op == "mov_reg":
+                    dst, src = it[1:]
+                    words = [0x91000000 | src << 5 | dst] if 31 in (dst, src) \
+                        else [0xAA0003E0 | src << 16 | dst]
+                elif op == "adr":
+                    tgt = cstr_addr[it[2][8:]] if it[2].startswith("cstring:") \
+                        else starts[self.labels.index(it[2])]
+                    imm = tgt - pc
+                    words = [0x10000000 | (imm & 3) << 29 |
+                             ((imm >> 2) & 0x7FFFF) << 5 | it[1]]
+                elif op == "b":
+                    tgt = starts[self.labels.index(it[1])]
+                    words = [0x14000000 | ((tgt - pc) >> 2) & 0x3FFFFFF]
+                elif op == "blr":
+                    words = [0xD63F0000 | it[1] << 5]
+                elif op in ("str", "ldr"):
+                    reg, base, off = it[1:]
+                    words = [(0xF9000000 if op == "str" else 0xF9400000) |
+                             (off // 8) << 10 | base << 5 | reg]
+                elif op in ("stp", "ldp"):
+                    r1, r2, base, off = it[1:]
+                    words = [(0xA9000000 if op == "stp" else 0xA9400000) |
+                             ((off // 8) & 0x7F) << 15 | r2 << 10 | base << 5 | r1]
+                elif op == "orr_hi":
+                    words = [0xB2410000 | it[2] << 5 | it[1]]
+                else:
+                    raise ValueError("unknown code item %r" % (it,))
                 for w in words:
                     code_buf.extend(struct.pack("<I", w))
                     pc += 4

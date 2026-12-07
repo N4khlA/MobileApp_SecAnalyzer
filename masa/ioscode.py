@@ -136,19 +136,47 @@ def _owner(name):
     return None
 
 
+_ATTRIBUTION_DEPTH = 8  # closures nest: method, closure, closure of closure…
+_THUNK_WORDS = 4      # a named function this short that ends in a `b` and
+                      # makes no call only forwards to another
+
+
 def _attribute_callees(m, fns):
-    """Name each unnamed function after the class of its named callers, when
-    they agree; repeat so a helper of a helper is reached too."""
+    """Name each unnamed function: first the target of an `@objc` thunk takes
+    the thunk's own name; then a function reached by `bl`, `b` or `adr` (a
+    closure) takes the class of its named callers, when they agree; repeat so
+    a helper of a helper is reached too."""
     index = {f.start: k for k, f in enumerate(fns)}
-    callees = {}
+    callees, thunk_of = {}, {}
     for k, f in enumerate(fns):
-        targets = set()
-        for i, w in enumerate(_words(m, f.start, f.end)):
-            t = a64.bl_target(w, f.start + 4 * i)
+        targets, adrs, bs, calls = set(), [], [], False
+        words = _words(m, f.start, f.end)
+        for i, w in enumerate(words):
+            pc = f.start + 4 * i
+            t = a64.bl_target(w, pc)
+            calls = calls or t is not None
+            if t is None:
+                t = a64.b_target(w, pc)
+                if t is not None:
+                    bs.append(t)
+            if t is None:
+                a = a64.adr(w, pc)
+                if a is not None:
+                    t = a[1]
+                    adrs.append(t)
             if t in index and t != f.start:
                 targets.add(index[t])
         callees[k] = targets
-    for _ in range(4):
+        if f.name and len(words) <= _THUNK_WORDS and bs and not calls:
+            for t in [a for a in adrs if a in index] or \
+                    [b for b in bs if b in index]:
+                if t != f.start:
+                    thunk_of.setdefault(index[t], set()).add(f.name)
+                break
+    for t, names in thunk_of.items():
+        if len(names) == 1 and fns[t].name is None:
+            fns[t] = fns[t]._replace(name=next(iter(names)))
+    for _ in range(_ATTRIBUTION_DEPTH):
         owners = {}
         for k, targets in callees.items():
             owner = _owner(fns[k].name)
@@ -214,6 +242,11 @@ def refs(m, fn: Function) -> Refs:
         p = a64.adrp(w, pc)
         if p is not None:
             pages[p[0]] = (p[1], i)
+            continue
+        a = a64.adr(w, pc)
+        if a is not None:
+            address(a[1])
+            pages.pop(a[0], None)
             continue
         op = a64.add_imm(w) or a64.ldr_imm64(w)
         if op is not None:

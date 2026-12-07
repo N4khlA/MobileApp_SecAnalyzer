@@ -118,6 +118,41 @@ class IosCodeTest(unittest.TestCase):
         self.assertTrue(any(n.startswith("iGoat_Swift.LoginVC sub_")
                             for n in names), names)
 
+    def _named(self, asm):
+        m = macho.parse(asm.build())
+        return m, ioscode.functions(m)
+
+    def test_thunk_target_takes_the_thunk_name(self):
+        asm = MachOAsm()
+        asm.function("_impl", [("bl", "_CC_MD5"), ("ret",)], stripped=True)
+        asm.function("_impl2", [("bl", "_CC_SHA1"), ("ret",)], stripped=True)
+        asm.function("_tramp", [("blr", 3), ("ret",)], stripped=True)
+        asm.objc_class("LoginVC", {"login:": [("adr", 3, "_impl"), ("b", "_tramp")]})
+        asm.objc_class("SaveVC", {"save:": [("adr", 3, "_impl2"), ("b", "_tramp")]})
+        m, fns = self._named(asm)
+        by_call = {c: f.name for f in fns for c in ioscode.refs(m, f).calls}
+        self.assertEqual(by_call["_CC_MD5"], "LoginVC -login:")
+        self.assertEqual(by_call["_CC_SHA1"], "SaveVC -save:")
+        tramp = [f for f in fns if f.name == "sub_%x" % f.start]
+        self.assertEqual(len(tramp), 1)       # shared by two classes: unnamed
+
+    def test_closure_by_adr_is_attributed(self):
+        asm = MachOAsm()
+        asm.function("_closure", [("bl", "_CCCrypt"), ("ret",)], stripped=True)
+        asm.objc_class("CryptoVC", {"go": [("adr", 0, "_closure"),
+                                           ("bl", "_dispatch_async"), ("ret",)]})
+        m = macho.parse(asm.build())
+        f = [f for f in ioscode.functions(m)
+             if "_CCCrypt" in ioscode.refs(m, f).calls][0]
+        self.assertTrue(f.name.startswith("CryptoVC sub_"))
+
+    def test_adr_literal_is_a_reference(self):
+        asm = MachOAsm()
+        asm.objc_class("A", {"f": [("adr", 0, "cstring:http://x.test/a"), ("ret",)]})
+        m = macho.parse(asm.build())
+        self.assertIn("http://x.test/a",
+                      ioscode.refs(m, ioscode.functions(m)[0]).strings)
+
     def test_swift_symbol_demangled(self):
         self.assertEqual(ioscode.demangle(
             "_$s7DVIA_v224DeviceLogsViewControllerC12signupTappedyyypF"),
