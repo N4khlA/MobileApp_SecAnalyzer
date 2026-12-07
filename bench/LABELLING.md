@@ -352,12 +352,13 @@ NET-018, INP-001, NET-001, ATH-003 and NET-004.
 
 | App | Documented found | Findings | Precision | Before |
 |---|---:|---:|---:|---|
-| iGoat-Swift | 7 of 13 | 45 | 41/45 | 1 of 14, 27/30 |
-| DVIA-v2 | 8 of 13 | 85 | 59/85 | 2 of 13, 50/78 |
+| iGoat-Swift | 7 of 13 | 43 | 40/43 | 1 of 14, 27/30 |
+| DVIA-v2 | 8 of 13 | 83 | 58/83 | 2 of 13, 50/78 |
 | UnCrackable-iOS-L2 | — | 6 | 6/6 | 6/6 |
 | UnCrackable-iOS-L1 | — | 4 | 3/4 | 3/4 |
 
-iOS precision is 78% (109/140), up from 73% (86/118); Android stays at 87%.
+iOS precision is 79% (107/136), up from 73% (86/118); Android stays at 87%.
+A URL found by both the code and the string scan is reported once.
 DVIA-v2 is scanned in 11 s, its 16 MB Realm framework included.
 
 Truth corrections from binary evidence, made before reading the new findings

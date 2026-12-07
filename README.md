@@ -234,7 +234,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **86%** (1,485/1,717) |
+| Precision (findings that are true) | **87%** (1,483/1,713) |
 | Documented weaknesses found, one by one (four Android training apps) | **100%** (59/59) |
 | ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 58% (15/26) |
 | ... and documented weaknesses no masa rule covers | 37 more |
@@ -243,7 +243,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 iOS is behind Android. Since 2026-12 masa reads the arm64 code and follows
 values within each function to the calls that receive them: a literal
 password passed to RNCryptor, a PIN key in NSUserDefaults, a store opened
-with no key, an `http://` URL. iOS precision went from 56% to 78%, and
+with no key, an `http://` URL. iOS precision went from 56% to 79%, and
 documented recall on iGoat-Swift and DVIA-v2 from 3 of 27 to 15 of 26. What
 is still missed mostly crosses a function or a closure
 ([bench/LABELLING.md](bench/LABELLING.md), "iOS code analysis, stages 3 and 4").

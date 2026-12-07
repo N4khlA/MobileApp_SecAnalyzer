@@ -3,8 +3,8 @@
     "fp": 0,
     "hit": 2,
     "miss": 0,
-    "tp": 11,
-    "unlabelled": 1
+    "tp": 12,
+    "unlabelled": 0
   },
   "ATH-004": {
     "fp": 0,
@@ -290,7 +290,7 @@
     "fp": 111,
     "hit": 4,
     "miss": 0,
-    "tp": 55,
+    "tp": 51,
     "unlabelled": 0
   },
   "NET-002": {
@@ -486,8 +486,8 @@
     "fp": 2,
     "hit": 2,
     "miss": 0,
-    "tp": 3,
-    "unlabelled": 1
+    "tp": 4,
+    "unlabelled": 0
   },
   "SEC-010": {
     "fp": 3,
@@ -546,10 +546,10 @@
     "unlabelled": 0
   },
   "STO-007": {
-    "fp": 0,
+    "fp": 1,
     "hit": 1,
     "miss": 1,
-    "tp": 2,
+    "tp": 1,
     "unlabelled": 0
   },
   "_documented": {
