@@ -55,13 +55,19 @@ SINKS: FrozenSet[str] = frozenset(
     | _PROTECTION_WRITE | _WRITE_OPTIONS | _DEFAULTS_SET | _FILE_WRITE
     | _PASTE_SET)
 SINK_PREFIXES: Tuple[str, ...] = _SWIFT_WRITE
+_PASSWORD_SEL = re.compile(r"(?i)password:")
+
+
+_CRYPTO_CALLS = {"_CCCrypt", "_CCCryptorCreate", "_CCCryptorCreateWithMode",
+                 "_CCKeyDerivationPBKDF"}
 
 
 def wants(r) -> bool:
     """Does a function's reference list name something a site check reads?"""
     names = r.calls | r.selectors
-    return bool(names & SINKS) or any(c.startswith(SINK_PREFIXES)
-                                      for c in r.calls)
+    return bool(names & (SINKS | _CRYPTO_CALLS)) or \
+        any(c.startswith(SINK_PREFIXES) for c in r.calls) or \
+        any(_PASSWORD_SEL.search(n) for n in r.selectors)
 
 
 def _strs(labels):
@@ -127,9 +133,65 @@ def _storage(s: Site, ctx: Ctx):
         yield "STO-004", "Core Data object given %s (store not encrypted)" % s.callee
 
 
+# -- crypto -------------------------------------------------------------------
+
+_ALGORITHMS = {1: ("CRY-001", "kCCAlgorithmDES"), 2: ("CRY-001", "kCCAlgorithm3DES"),
+               4: ("CRY-004", "kCCAlgorithmRC4")}
+_ECB_OPTION = 2                                  # kCCOptionECBMode
+_ECB_MODE = 1                                    # kCCModeECB
+_PRF_SHA1 = 1                                    # kCCPRFHmacAlgSHA1
+_PASSWORD_PART = re.compile(r"(?i)password$")
+
+
+def _literal(labels):
+    """The first string of 4+ characters a value carries, unless it holds input."""
+    if is_input(labels):
+        return None
+    return next((s for s in _strs(labels) if len(s) >= 4), None)
+
+
+def _cipher(s: Site):
+    a = s.args
+    if s.callee in ("_CCCrypt", "_CCCryptorCreate"):
+        name = s.callee.lstrip("_")
+        alg, key, iv, ecb = a[1], a[3], a[5], \
+            a[2].exact is not None and a[2].exact & _ECB_OPTION
+    elif s.callee == "_CCCryptorCreateWithMode":
+        name = "CCCryptorCreateWithMode"
+        alg, key, iv, ecb = a[2], a[5], a[4], a[1].exact == _ECB_MODE
+    else:
+        return
+    if alg.exact in _ALGORITHMS:
+        rid, what = _ALGORITHMS[alg.exact]
+        yield rid, "%s with %s" % (name, what)
+    if ecb:
+        yield "CRY-005", "%s with kCCOptionECBMode" % name
+    literal = _literal(key.labels)
+    if literal:
+        yield "CRY-008", '%s key from the literal "%s"' % (name, literal[:16])
+    if _strs(iv.labels):
+        yield "CRY-006", "%s IV from a literal" % name
+
+
+def _crypto(s: Site, ctx: Ctx):
+    yield from _cipher(s)
+    if s.callee == "_CCKeyDerivationPBKDF":
+        if s.args[5].exact == _PRF_SHA1:
+            yield "CRY-003", "CCKeyDerivationPBKDF with HMAC-SHA1"
+        if ctx.app and _literal(s.args[1].labels):
+            yield "SEC-009", "hardcoded password passed to CCKeyDerivationPBKDF"
+    if ctx.app and s.objc and ":" in s.callee:  # libraries mask ("*****")
+        parts = s.callee.split(":")[:-1]
+        for i, part in enumerate(parts[:6]):
+            if _PASSWORD_PART.search(part) and _literal(s.args[2 + i].labels):
+                yield "SEC-009", "hardcoded password passed to %s" % s.callee
+                break
+
+
 def site_findings(sites: List[Site], ctx: Ctx) -> Iterator[Tuple[str, str]]:
     for s in sites:
         yield from _storage(s, ctx)
+        yield from _crypto(s, ctx)
 
 
 def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:

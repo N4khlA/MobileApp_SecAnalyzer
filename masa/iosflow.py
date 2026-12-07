@@ -104,6 +104,9 @@ def _cap(labels: Labels) -> Labels:
     return frozenset(sorted(labels, key=key)[:_CAP])
 
 
+_VARIADIC = re.compile(r"(?i)format|log|printf|WithObjects")
+
+
 def _passed_on(labels: Labels) -> Labels:
     """What a call's result inherits from an argument: not selectors, and not
     the names of C or Swift functions that produced it (only messages)."""
@@ -149,6 +152,7 @@ class _Pass:
             self.regs[r] = Val(None, frozenset(entry), None)
         self.slots: Dict[object, Val] = {}
         self.sp, self.fp = 0, None
+        self.frame: Dict[int, int] = {}    # register -> the sp offset it holds
         self.stack: Labels = frozenset()
         self.sites: List[Site] = []
         self.closures: List[Tuple[int, Labels]] = []
@@ -160,6 +164,7 @@ class _Pass:
     def set(self, r: int, v: Val):
         if r != 31:
             self.regs[r] = v
+            self.frame.pop(r, None)
 
     def addr_labels(self, a: int) -> Labels:
         m = self.m
@@ -229,6 +234,8 @@ class _Pass:
             return self.sp + off
         if base == 29:
             return self.fp + off if self.fp is not None else ("fp", off)
+        if base in self.frame:
+            return self.frame[base] + off
         return None
 
     def mem(self, op, regs, base, off, mode):
@@ -268,6 +275,8 @@ class _Pass:
                     self.set(r, Val(None, _no_sel(b.labels), None))
         if mode == "post" and base == 31:
             self.sp += off
+        elif mode != "offset" and base in self.frame:
+            self.frame[base] += off
         elif mode != "offset" and base not in (29, 31):
             b = self.get(base)
             if b.exact is not None:
@@ -285,10 +294,13 @@ class _Pass:
         if objc and callee in _MSGSEND:
             sels = sorted(d for k, d in args[1].labels if k == "sel")
             callee = sels[0] if sels else "?"
-        site = Site(pc, callee, objc, args, self.get(20), self.stack)
+        # only a variadic callee reads stack arguments; elsewhere [sp, #n]
+        # holds a debug build's locals
+        stack = self.stack if _VARIADIC.search(callee) else frozenset()
+        site = Site(pc, callee, objc, args, self.get(20), stack)
         self.sites.append(site)
         if objc and callee.startswith(_MUTATORS):
-            put = set(self.stack)
+            put = set(stack)
             for v in args[2:]:
                 put |= v.labels
             self.label_obj(args[0].obj, 0, _no_sel(frozenset(put)))
@@ -296,14 +308,15 @@ class _Pass:
         if callee in _IDENTITY:
             result = args[0]
         else:
-            labels = set(self.stack)
+            labels = set(stack)
             for v in args + (self.get(20),):
                 labels |= v.labels
             labels = _passed_on(frozenset(labels)) | {("ret", callee)}
             result = Val(None, _cap(frozenset(labels)), pc)
-        for r in range(1, 19):
+        for r in list(range(1, 19)) + [30]:
             self.regs.pop(r, None)
-        self.regs.pop(30, None)
+            self.frame.pop(r, None)
+        self.frame.pop(0, None)
         self.regs[0] = result
         if callee not in _IDENTITY:
             self.regs[1] = result
@@ -350,6 +363,8 @@ class _Pass:
                     if d == 29:
                         self.fp = self.sp
                     self.set(d, EMPTY)
+                    if d != 29:
+                        self.frame[d] = self.sp   # a frame base (-Onone)
                 elif d == 31:                     # to sp
                     if s == 29 and self.fp is not None:
                         self.sp = self.fp
@@ -371,6 +386,11 @@ class _Pass:
                         self.set(d, EMPTY)
                     else:
                         self.set(d, EMPTY)
+                        self.frame[d] = self.sp + imm
+                elif n in self.frame:
+                    base = self.frame[n] + imm
+                    self.set(d, EMPTY)
+                    self.frame[d] = base
                 else:
                     src = self.get(n)
                     self.set(d, self.exact(src.exact + imm, src.labels)

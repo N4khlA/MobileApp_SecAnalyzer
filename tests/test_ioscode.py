@@ -419,3 +419,43 @@ class CallChecksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CryptoChecksTest(unittest.TestCase):
+    def test_algorithm_and_mode(self):
+        self.assertEqual(_ids([("mov", 1, 1), ("bl", "_CCCrypt")]), ["CRY-001"])
+        self.assertEqual(_ids([("mov", 1, 4), ("bl", "_CCCrypt")]), ["CRY-004"])
+        self.assertEqual(_ids([("mov", 1, 0), ("mov", 2, 3), ("bl", "_CCCrypt")]), ["CRY-005"])
+        self.assertEqual(_ids([("mov", 1, 0), ("mov", 2, 1), ("bl", "_CCCrypt")]), [])
+
+    def test_literal_key_and_iv(self):
+        self.assertEqual(_ids([("adrp_add", 3, "cstring", "abcdefghijklmnop"),
+                               ("bl", "_CCCrypt")]), ["CRY-008"])
+        self.assertEqual(_ids([("adrp_add", 5, "cstring", "0000000000000000"),
+                               ("bl", "_CCCryptorCreate")]), ["CRY-006"])
+
+    def test_swift_literal_key_through_data(self):
+        self.assertEqual(_ids([("swift_str", 0, "abcdefghijklmnop"),
+                               ("bl", "_$sSy10FoundationE4data5using20allowLossyConversionAA4DataVSgSSAAE8EncodingV_SbtF"),
+                               ("mov_reg", 3, 0), ("bl", "_CCCrypt")]), ["CRY-008"])
+
+    def test_input_key_is_not_a_literal_key(self):
+        self.assertEqual(_ids(TEXT + [("mov_reg", 3, 0), ("bl", "_CCCrypt")]), [])
+
+    def test_pbkdf2_with_sha1(self):
+        self.assertEqual(_ids([("mov", 5, 1), ("bl", "_CCKeyDerivationPBKDF")]), ["CRY-003"])
+        self.assertEqual(_ids([("mov", 5, 3), ("bl", "_CCKeyDerivationPBKDF")]), [])
+
+    def test_hardcoded_password_argument(self):
+        code = [("adrp_add", 4, "cfstring", "@daloq3as$qweasdlasasjdnj"),
+                ("adrp_ldr", 1, "sel", "encryptData:withSettings:password:error:"),
+                ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), ["SEC-009"])
+        code[0] = ("adrp_add", 2, "cfstring", "@daloq3as$qweasdlasasjdnj")   # data, not password
+        self.assertEqual(_ids(code), [])
+
+    def test_hardcoded_password_only_in_app_code(self):
+        code = [("adrp_add", 2, "cfstring", "*****"),
+                ("adrp_ldr", 1, "sel", "setPassword:"), ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), ["SEC-009"])
+        self.assertEqual(_ids(code, cls="AFURLHelper"), [])

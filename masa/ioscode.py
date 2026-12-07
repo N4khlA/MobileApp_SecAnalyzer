@@ -271,7 +271,8 @@ def refs(m, fn: Function) -> Refs:
 # -- checks -------------------------------------------------------------------
 
 CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020",
-              "STO-004", "STO-006", "STO-007", "PRI-004"}
+              "STO-004", "STO-006", "STO-007", "PRI-004",
+              "CRY-001", "CRY-004", "CRY-005", "CRY-006", "CRY-008"}
 
 def _hash_call(calls, c_name, swift_mark):
     """The one-shot or streaming CommonCrypto call, or CryptoKit's."""

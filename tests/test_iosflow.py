@@ -80,6 +80,23 @@ class TrackTest(unittest.TestCase):
                   "_NSLog")
         self.assertIn(("str", "hunter2"), s.stack)
 
+    def test_stack_reaches_only_variadic_calls(self):
+        # a debug build keeps locals at [sp, #n]: not arguments of every call
+        m, fn = _fn([("adrp_add", 9, "cstring", "hunter2"), ("str", 9, 31, 0),
+                     ("bl", "_strlen"), ("mov_reg", 2, 0), ("bl", "_puts")])
+        sites, _ = iosflow.track(m, fn)
+        strlen, puts = sites[0], sites[1]
+        self.assertEqual(strlen.stack, frozenset())
+        self.assertNotIn(("str", "hunter2"), puts.args[2].labels)
+
+    def test_frame_base_copied_from_sp_keeps_slots_apart(self):
+        # -Onone: `mov x19, sp`, then locals at [x19, #n]
+        s = _site([("mov_reg", 19, 31),
+                   ("adrp_add", 9, "cstring", "k3yk3y"), ("str", 9, 19, 8),
+                   ("adrp_add", 10, "cstring", "other"), ("str", 10, 19, 16),
+                   ("ldr", 3, 19, 8), ("bl", "_CCCrypt")], "_CCCrypt")
+        self.assertEqual(s.args[3].labels, frozenset({("str", "k3yk3y")}))
+
     def test_setter_labels_the_receiver_object(self):
         s = _site([("adrp_ldr", 0, "class", "NSMutableDictionary"),
                    ("bl", "_objc_alloc_init"), ("mov_reg", 19, 0),
