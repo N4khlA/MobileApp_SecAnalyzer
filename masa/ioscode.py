@@ -231,6 +231,11 @@ CALL_RULES = {"CRY-002", "CRY-003", "STO-008", "STO-009", "NET-020"}
 
 _ALWAYS = {"_kSecAttrAccessibleAlways", "_kSecAttrAccessibleAlwaysThisDeviceOnly"}
 _KEYCHAIN_WRITE = {"_SecItemAdd", "_SecItemUpdate"}
+_PROTECTION_WRITE = {
+    "setAttributes:ofItemAtPath:error:", "createFileAtPath:contents:attributes:",
+    "createDirectoryAtPath:withIntermediateDirectories:attributes:error:",
+    "createDirectoryAtURL:withIntermediateDirectories:attributes:error:",
+    "setResourceValue:forKey:error:", "setResourceValues:error:"}
 
 
 def _hash_call(calls, c_name, swift_mark):
@@ -252,8 +257,12 @@ def _checks(r):
     write = sorted(r.calls & _KEYCHAIN_WRITE)
     if always and write:
         yield "STO-008", "%s in %s" % (always[0].lstrip("_"), write[0].lstrip("_"))
-    if "_NSFileProtectionNone" in r.constants:
-        yield "STO-009", "NSFileProtectionNone"
+    # set, not compared or picked from several (a library mapping an option)
+    classes = {c for c in r.constants if c.startswith("_NSFileProtection")
+               and c != "_NSFileProtectionKey"}
+    write = sorted(r.selectors & _PROTECTION_WRITE)
+    if classes == {"_NSFileProtectionNone"} and write:
+        yield "STO-009", "NSFileProtectionNone in %s" % write[0]
     if "UIWebView" in r.classes:
         yield "NET-020", "UIWebView"
 

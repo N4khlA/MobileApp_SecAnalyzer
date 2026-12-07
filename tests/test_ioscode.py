@@ -134,10 +134,26 @@ class CallChecksTest(unittest.TestCase):
                                ("bl", "_SecItemAdd")]), [])
 
     def test_file_protection_none(self):
-        self.assertEqual(_ids([("adrp_ldr", 0, "got", "_NSFileProtectionNone")]),
+        none = ("adrp_ldr", 0, "got", "_NSFileProtectionNone")
+        write = ("bl_objc", "setAttributes:ofItemAtPath:error:")
+        self.assertEqual(_ids([none, write]), ["STO-009"])
+        self.assertEqual(_ids([none, ("bl_objc",
+                                      "createFileAtPath:contents:attributes:")]),
                          ["STO-009"])
         self.assertEqual(_ids([("adrp_ldr", 0, "got",
-                                "_NSFileProtectionComplete")]), [])
+                                "_NSFileProtectionComplete"), write]), [])
+
+    def test_file_protection_none_compared_is_not_set(self):
+        # CocoaLumberjack compares a level against None (isEqualToString:)
+        none = ("adrp_ldr", 0, "got", "_NSFileProtectionNone")
+        self.assertEqual(_ids([none, ("bl_objc", "isEqualToString:")]), [])
+
+    def test_file_protection_chosen_from_several_is_not_set(self):
+        # Couchbase Lite maps an option to one of the classes, then sets it
+        self.assertEqual(_ids([
+            ("adrp_ldr", 0, "got", "_NSFileProtectionNone"),
+            ("adrp_ldr", 1, "got", "_NSFileProtectionComplete"),
+            ("bl_objc", "setAttributes:ofItemAtPath:error:")]), [])
 
     def test_uiwebview_class_ref(self):
         self.assertEqual(_ids([("adrp_ldr", 0, "class", "UIWebView")]),
