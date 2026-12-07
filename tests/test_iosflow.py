@@ -117,5 +117,70 @@ class TrackTest(unittest.TestCase):
         self.assertLess(time.monotonic() - t, 10)
 
 
+class SwiftTest(unittest.TestCase):
+    def test_small_string(self):
+        self.assertEqual(iosflow.swift_small(0x4E4950, 0xE3 << 56), "PIN")
+        self.assertEqual(iosflow.swift_small(
+            int.from_bytes(b"53cr3tP\0", "little"), 0xE7 << 56), "53cr3tP")
+        self.assertIsNone(iosflow.swift_small(0x4E4950, 0xE2 << 56))   # Review Focus 3
+        self.assertIsNone(iosflow.swift_small(0xFF, 0xE1 << 56))       # not ASCII
+        self.assertIsNone(iosflow.swift_small(0x4E4950, 0x13 << 56))   # not small
+
+    def test_small_and_large_literals_reach_calls(self):
+        bridge = "_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF"
+        s = _site([("swift_str", 0, "PIN"), ("bl", bridge)], bridge)
+        self.assertIn(("str", "PIN"), s.args[0].labels)
+        url = "_$s10Foundation3URLV6stringACSgSSh_tcfC"
+        s = _site([("swift_str", 0, "http://localhost:8080/igoat/token?username="),
+                   ("bl", url)], url)
+        self.assertIn(("str", "http://localhost:8080/igoat/token?username="),
+                      s.args[1].labels)
+        s = _site([("mov", 1, (1 << 63) | 0x1234), ("bl", "_puts")], "_puts")
+        self.assertEqual(s.args[1].labels, frozenset())       # Review Focus 3
+
+    def test_input_from_text(self):
+        s = _site([("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+                   ("mov_reg", 1, 0), ("bl", "_sqlite3_prepare_v2")],
+                  "_sqlite3_prepare_v2")
+        self.assertTrue(iosflow.is_input(s.args[1].labels))
+
+
+class FlowTest(unittest.TestCase):
+    def _flow(self, cls_methods, extra):
+        asm = MachOAsm()
+        for n, c in extra:
+            asm.function(n, c, stripped=True)
+        asm.objc_class("AppDelegate", cls_methods)
+        m = macho.parse(asm.build())
+        fns = ioscode.functions(m)
+        return m, fns, iosflow.flow(m, fns, {f.start for f in fns})
+
+    def _sites(self, sites, callee):
+        return [s for v in sites.values() for s in v if s.callee == callee]
+
+    def test_open_url_parameter_is_input(self):
+        m, fns, sites = self._flow({"application:openURL:options:": [
+            ("adrp_ldr", 1, "sel", "loadRequest:"),
+            ("bl", "_objc_msgSend"), ("ret",)]}, [])
+        s = self._sites(sites, "loadRequest:")[0]
+        self.assertTrue(iosflow.is_input(s.args[2].labels))
+
+    def test_closure_inherits_creator_labels(self):
+        m, fns, sites = self._flow({"save": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("mov_reg", 20, 0), ("adr", 0, "_c"), ("bl", "_dispatch_async"),
+            ("ret",)]},
+            [("_c", [("mov_reg", 0, 20), ("bl", "_NSLog"), ("ret",)])])
+        self.assertTrue(any(iosflow.is_input(s.args[0].labels)
+                            for s in self._sites(sites, "_NSLog")))
+
+    def test_closure_cycle_terminates(self):  # Review Focus 1
+        m, fns, sites = self._flow(
+            {"go": [("adr", 0, "_a"), ("bl", "_x"), ("ret",)]},
+            [("_a", [("adr", 0, "_b"), ("bl", "_x"), ("ret",)]),
+             ("_b", [("adr", 0, "_a"), ("bl", "_x"), ("ret",)])])
+        self.assertTrue(sites)
+
+
 if __name__ == "__main__":
     unittest.main()

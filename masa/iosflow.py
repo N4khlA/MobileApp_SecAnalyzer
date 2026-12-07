@@ -19,7 +19,9 @@ sink through bridging, interpolation and formatting calls. Storing into an
 object, or sending it a setter, adds the stored labels to the object.
 """
 
-from typing import Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Tuple
+import re
+from typing import (Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Set,
+                    Tuple)
 
 from . import a64
 
@@ -46,6 +48,38 @@ _MASK = 0xFFFFFFFFFFFFFFFF
 _CAP = 64
 _MSGSEND = {"_objc_msgSend", "_objc_msgSendSuper2"}
 _MUTATORS = ("set", "add", "insert", "append", "replace")
+
+
+INPUT_SELECTORS = {"text", "attributedText"}
+OPEN_URL = re.compile(r"application:(?:open|handleOpen)URL:|scene:openURLContexts:"
+                      r"|\.application\.open\.|\.scene\.openURLContexts")
+_CLOSURE_REGS = tuple(range(8)) + (20,)
+_CLOSURE_DEPTH = 3
+
+
+def is_input(labels: Labels) -> bool:
+    """Does a value carry user input: a text field's text or a parameter of a
+    URL handler?"""
+    return any((k == "ret" and d in INPUT_SELECTORS) or k == "entry"
+               for k, d in labels)
+
+
+def swift_small(lo: int, hi: int) -> Optional[str]:
+    """The text of a Swift small string held in a register pair, or None."""
+    disc, count = hi >> 60, (hi >> 56) & 0xF
+    if disc not in (0xE, 0xA) or count > 15:
+        return None
+    raw = (lo & _MASK).to_bytes(8, "little") + \
+        (hi & 0x00FFFFFFFFFFFFFF).to_bytes(7, "little")
+    if any(raw[count:]) or count == 0:
+        return None
+    text = raw[:count]
+    if disc == 0xE and any(b >= 0x80 for b in text):
+        return None
+    try:
+        return text.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def _cap(labels: Labels) -> Labels:
@@ -103,6 +137,10 @@ class _Pass:
 
     def addr_labels(self, a: int) -> Labels:
         m = self.m
+        if a >> 63:                                    # Swift large literal
+            a2 = (a & 0x7FFFFFFFFFFFFFFF) + 0x20
+            return frozenset([("str", self.cstrs[a2])]) if a2 in self.cstrs \
+                else frozenset()
         if a in m.selrefs:
             return frozenset([("sel", m.selrefs[a])])
         if a in m.classrefs:
@@ -153,6 +191,12 @@ class _Pass:
             out |= v.labels
         return _cap(_no_sel(frozenset(out)))
 
+    def swift_pair(self, a: Val, b: Val) -> Labels:
+        if a.exact is None or b.exact is None:
+            return frozenset()
+        text = swift_small(a.exact, b.exact)
+        return frozenset([("str", text)]) if text else frozenset()
+
     # -- memory -------------------------------------------------------------
     def slot_key(self, base: int, off: int):
         if base == 31:
@@ -169,8 +213,12 @@ class _Pass:
                 access = 0
         key = self.slot_key(base, access)
         if op in ("str", "stp"):
+            small = self.swift_pair(self.get(regs[0]), self.get(regs[1])) \
+                if op == "stp" and 31 not in regs else frozenset()
             for k, r in enumerate(regs):
                 v = self.get(r) if r != 31 else EMPTY
+                if small:
+                    v = v._replace(labels=_cap(v.labels | small))
                 if key is not None:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
@@ -201,6 +249,12 @@ class _Pass:
 
     # -- calls --------------------------------------------------------------
     def call(self, pc: int, callee: str, objc: bool):
+        for r in range(7):
+            small = self.swift_pair(self.get(r), self.get(r + 1))
+            if small:
+                for q in (r, r + 1):
+                    v = self.get(q)
+                    self.set(q, v._replace(labels=_cap(v.labels | small)))
         args = tuple(self.get(r) for r in range(8))
         if objc and callee in _MSGSEND:
             sels = sorted(d for k, d in args[1].labels if k == "sel")
@@ -330,3 +384,37 @@ def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = ()
     p = _Pass(m, fn, entry, entry_regs)
     p.run(_words(m, fn.start, fn.end))
     return p.sites, p.closures
+
+
+def _entry(fn):
+    """Entry labels and registers for a URL handler, else nothing."""
+    if not fn.name or not OPEN_URL.search(fn.name):
+        return frozenset(), ()
+    regs = tuple(range(2, 8)) if " -" in fn.name or " +" in fn.name \
+        else _CLOSURE_REGS
+    return frozenset([("entry", "openURL")]), regs
+
+
+def flow(m, fns, wanted: Set[int]) -> Dict[int, List[Site]]:
+    """Call sites of the wanted functions, by function start. A closure that a
+    tracked function creates is tracked again with its creator's labels on
+    x0-x7 and x20 (depth 3, once per creator and closure)."""
+    by_start = {f.start: f for f in fns}
+    out: Dict[int, List[Site]] = {}
+    seen = set()
+
+    def run(fn, entry, regs, depth):
+        sites, closures = track(m, fn, entry, regs)
+        out.setdefault(fn.start, []).extend(sites)
+        if depth >= _CLOSURE_DEPTH:
+            return
+        for target, labels in closures:
+            if labels and target in wanted and target in by_start and \
+                    (fn.start, target) not in seen:
+                seen.add((fn.start, target))
+                run(by_start[target], labels, _CLOSURE_REGS, depth + 1)
+
+    for f in fns:
+        if f.start in wanted:
+            run(f, *_entry(f), 0)
+    return out
