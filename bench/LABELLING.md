@@ -294,3 +294,44 @@ per slice and leaves the top-level list empty. And a string match cannot
 name the screen it belongs to. Stages 1 and 2 of
 `docs/superpowers/specs/2026-12-06-ios-code-analysis-design.md` are judged
 against these numbers.
+
+## iOS code analysis (2026-12-07)
+
+After stages 1 and 2 (Mach-O reading, call checks for CRY-002, CRY-003,
+STO-008, STO-009 and NET-020, fat-binary strings, code signature left out):
+
+| App | Documented found | Findings | Precision | Before |
+|---|---:|---:|---:|---|
+| iGoat-Swift | 1 of 14 | 17 | 14/17 | 1 of 14, 7/8 |
+| DVIA-v2 | 2 of 13 | 63 | 35/63 | 2 of 13, 52/100 |
+| UnCrackable-iOS-L2 | — | 6 | 6/6 | 3/4 |
+| UnCrackable-iOS-L1 | — | 4 | 3/4 | 3/4 |
+
+iOS precision is 64% (58/90), up from 56% (65/116). DVIA-v2's 37 fewer
+findings are the string matches of `CC_MD5`/`CC_SHA1` symbol names, now one
+finding per calling method. Documented recall did not move: every missed
+weakness belongs to a rule that has no call check yet. The list for stages 3
+and 4:
+
+- STO-004: Core Data, SQLite, YapDatabase and Couchbase Lite in clear (both
+  apps): needs the store's open call and the absence of a key.
+- STO-006, STO-007: NSUserDefaults and plist writes of credentials (both):
+  needs the value passed to `setObject:forKey:` / `writeToFile:`.
+- LOG-001: device logs (both): needs the argument of `NSLog`/`print`.
+- NET-018: web-view injection (both): needs `loadHTMLString:` fed by input.
+- NET-001: iGoat's two `localhost` endpoints (the rule leaves localhost
+  out) and DVIA's `http://example.com/` (found as a string, but the finding
+  names no screen).
+- INP-001, CRY-008, NAT-004 (iGoat), ATH-003, SEC-009, CRY-003 (DVIA): the
+  SQL concatenation, the literal key, `random()`, `evaluatePolicy` without a
+  keychain item, the literal password, and the PIN's SHA-1, which is not
+  attributed to its screen.
+
+New criteria:
+
+| Rule | tp | fp |
+|---|---|---|
+| CRY-002, CRY-003 | a method that calls `CC_MD5`/`CC_SHA1` (Flurry, Google Analytics, CocoaLumberjack, RNCryptor's OpenSSL key derivation, a WebSocket handshake) | — |
+| NET-020 | iGoat's UIWebView screens | — |
+| STO-009 | — | CocoaLumberjack comparing a level to `NSFileProtectionNone`, Couchbase Lite mapping an option to one of four classes (no longer reported: the rule now needs None as the only class and a file-attribute write) |
+| NET-001 | iGoat's `http://s3…amazonaws.com/…/catty.gif` | the project's GitHub link |

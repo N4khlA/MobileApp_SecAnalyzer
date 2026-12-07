@@ -21,7 +21,7 @@
     "unlabelled": 0
   },
   "BIN-003": {
-    "fp": 4,
+    "fp": 3,
     "hit": 0,
     "miss": 0,
     "tp": 28,
@@ -136,14 +136,14 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 31,
+    "tp": 23,
     "unlabelled": 0
   },
   "CRY-003": {
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 17,
+    "tp": 14,
     "unlabelled": 0
   },
   "CRY-004": {
@@ -294,10 +294,10 @@
     "unlabelled": 0
   },
   "NET-001": {
-    "fp": 130,
-    "hit": 3,
-    "miss": 1,
-    "tp": 47,
+    "fp": 111,
+    "hit": 4,
+    "miss": 0,
+    "tp": 48,
     "unlabelled": 0
   },
   "NET-002": {
@@ -329,10 +329,10 @@
     "unlabelled": 0
   },
   "NET-010": {
-    "fp": 53,
+    "fp": 54,
     "hit": 0,
     "miss": 0,
-    "tp": 227,
+    "tp": 228,
     "unlabelled": 0
   },
   "NET-011": {
@@ -377,6 +377,13 @@
     "tp": 27,
     "unlabelled": 0
   },
+  "NET-020": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 1,
+    "unlabelled": 0
+  },
   "PERM-001": {
     "fp": 0,
     "hit": 0,
@@ -409,7 +416,7 @@
     "fp": 1,
     "hit": 0,
     "miss": 0,
-    "tp": 9,
+    "tp": 10,
     "unlabelled": 0
   },
   "PRI-002": {

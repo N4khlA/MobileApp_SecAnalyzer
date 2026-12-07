@@ -6,7 +6,36 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- iOS code analysis. masa reads the arm64 Mach-O (`masa/macho.py`): imports
+  through stubs and the GOT, `__objc_stubs`, selector and class references,
+  CFStrings, Objective-C classes and methods, with dyld bind opcodes or
+  chained fixups. It decodes the instructions that form calls and addresses
+  (`masa/a64.py`), and attributes each function to `Class -method`, a Swift
+  symbol, or, when the binary is stripped, the class of the methods that call
+  it (`masa/ioscode.py`). CRY-002, CRY-003, STO-008, STO-009 and NET-020 now
+  report the method that makes the call, and only when it does.
+  Root-detection and obfuscation evidence counts from the app's own classes.
+  Stdlib only; DVIA-v2's 8 MB binary is read in under 3 s.
+- NET-020 "UIWebView in Use (iOS)", from a class reference in the binary.
+- Benchmark: iGoat-Swift, DVIA-v2 and UnCrackable iOS Level 2, with the
+  weaknesses each app ships as exercises (`bench/LABELLING.md`).
+
 ### Changed
+
+- The fingerprints of iOS CRY-002, CRY-003, STO-008 and STO-009 findings
+  change: each now names a method, and a string that only mentions an API no
+  longer counts. Baselines show them as new. A binary that can't be read
+  (encrypted, no arm64 slice, or corrupt) keeps the string checks, and the
+  report's coverage block says its code was not analysed.
+- STO-009 needs `NSFileProtectionNone` to be set: the only protection class
+  in the method, with a file-attribute write. CocoaLumberjack and Couchbase
+  Lite, which compare against it or map an option to it, are no longer
+  reported.
+- Benchmark: 43 apps, precision 86% (1,434/1,667). iOS precision rose from
+  56% to 64%; the iOS training apps' documented recall is 3 of 27, unchanged,
+  with the misses listed in `bench/LABELLING.md`.
 
 - Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'
   bytecode and native libraries (`bench/LABELLING.md`). Precision is 87%
@@ -14,6 +43,11 @@ semantic versioning.
 
 ### Fixed
 
+- The strings of a fat Mach-O (armv7 and arm64) were never scanned: they were
+  kept per slice and the top-level list was empty. iGoat-Swift and
+  UnCrackable iOS L2 had no string findings at all.
+- Mach-O strings no longer include the code signature, whose certificates
+  carry Apple's OCSP and CRL URLs (NET-001 false positives on every binary).
 - PRI-005 reads the bytecode: `getWindow().addFlags(0x2000)` or
   `setFlags(0x2000, ...)` counts as screen protection. `FLAG_SECURE` is an
   int in compiled code, so the string search missed it; six benchmark apps

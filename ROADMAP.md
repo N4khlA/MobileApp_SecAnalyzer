@@ -6,15 +6,16 @@ Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
-and ships as a GitHub Action. On a labelled benchmark of 40 real apps its
-findings are 87% precise. Recall is measured on the published weakness
-lists of four training apps: 100% (59/59) of the weaknesses masa has a rule
-for, plus 11 no rule covers.
+and ships as a GitHub Action. On a labelled benchmark of 43 real apps its
+findings are 86% precise. Recall is measured on the published weakness
+lists of training apps: 100% (59/59) on the four Android ones, 11% (3/27) on
+iGoat-Swift and DVIA-v2.
 
 What holds it back: apps built with Flutter, Xamarin or Unity are read as
 strings only (the report's coverage block now names the framework and says
 so; React Native bundles are scanned, Hermes ones as strings only), iOS code
-is still read as strings only, and data is followed into another
+is read per method for calls, selectors, classes and literals but not yet
+for the values passed to them or across functions, and data is followed into another
 component only through explicit Intent extras (not through implicit
 Intents, services' binders or shared storage).
 

@@ -5,7 +5,13 @@
     "2219c15b7ef0": "tp",
     "1b20964cb4d3": "tp",
     "a53f9ae97d5c": "tp",
-    "70f9e099b32b": "fp"
+    "70f9e099b32b": "fp",
+    "c23c935d6b4f": "fp",
+    "e79f07525c1e": "fp",
+    "7519966a8437": "fp",
+    "5921c7ea9607": "tp",
+    "12480f18bda0": "tp",
+    "9dfa88488ec5": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

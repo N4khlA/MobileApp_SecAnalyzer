@@ -222,9 +222,10 @@ scan is not proof that an app is secure.
 
 ## Benchmark
 
-masa is measured on 40 real apps: nine deliberately vulnerable apps
-(InsecureBankv2, the four OWASP UnCrackable apps, AndroGoat, OVAA, Damn
-Vulnerable Bank, InsecureShop) and 31 F-Droid apps (among them two React
+masa is measured on 43 real apps: twelve deliberately vulnerable apps
+(InsecureBankv2, the five OWASP UnCrackable apps, AndroGoat, OVAA, Damn
+Vulnerable Bank, InsecureShop, and for iOS iGoat-Swift and DVIA-v2) and 31
+F-Droid apps (among them two React
 Native apps, Jitsi Meet with a plain JS bundle and Standard Notes with
 Hermes, a Flutter app, Obtainium, a Cordova app, Acode, and a Capacitor
 app, Logseq),
@@ -233,10 +234,18 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **87%** (1,379/1,581) |
-| Documented weaknesses found, one by one (four training apps) | **100%** (59/59) |
-| ... and documented weaknesses no masa rule covers | 11 more |
-| Recall per app and rule (all vulnerable apps) | 100% (62/62) |
+| Precision (findings that are true) | **86%** (1,434/1,667) |
+| Documented weaknesses found, one by one (four Android training apps) | **100%** (59/59) |
+| ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 11% (3/27) |
+| ... and documented weaknesses no masa rule covers | 36 more |
+| Recall per app and rule (all vulnerable apps) | 82% (68/83) |
+
+iOS is behind. masa reads the arm64 code since 2026-12 (calls, selectors,
+classes and literals per method), which made its iOS findings more precise
+(64%, from 56%), but most of what iGoat-Swift and DVIA-v2 teach, such as
+credentials written to NSUserDefaults or a log, needs the values passed to
+those calls, which is the next step
+([bench/LABELLING.md](bench/LABELLING.md), "iOS code analysis").
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
@@ -247,7 +256,7 @@ what masa couldn't see in a compiled app (string resources in
 WebView file-access settings, an `onReceivedSslError` that proceeds) and
 are now found, as are the last two, which needed tracking across
 components (an OVAA deep link handing its URL to a non-exported WebView, and
-a logged object whose `toString()` reads the password). The 11 out of
+a logged object whose `toString()` reads the password). The 11 Android ones out of
 reach (deserialization, memory corruption, implicit activity Intents,
 plaintext credentials in app files, a known-vulnerable library) are listed in
 [bench/BENCHMARK.md](bench/BENCHMARK.md) rather than left out.
