@@ -47,6 +47,13 @@ semantic versioning.
   INP-001, CRY-001, CRY-004, CRY-005, CRY-006, CRY-008, ATH-003 and NET-004
   now come from the code when the binary can be read: their fingerprints
   change and baselines show them as new.
+- iOS code analysis edge cases: a binary with no function-start table is
+  now "not analysed" and keeps its string findings; closures reached through
+  `adrp`+`add` are followed and attributed; `add ..., lsl #12` is decoded;
+  an address 32 bytes before a C string is no longer read as a Swift
+  literal; Swift small strings with NUL bytes are rejected; object stores
+  stay linear in long functions. SEC-009 also checks functions that belong
+  to no class, and a masked password (`"*****"`) is not reported.
 - STO-009 needs `NSFileProtectionNone` to be set: the only protection class
   in the method, with a file-attribute write. CocoaLumberjack and Couchbase
   Lite, which compare against it or map an option to it, are no longer

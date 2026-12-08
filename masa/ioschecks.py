@@ -17,6 +17,7 @@ class Ctx(NamedTuple):
     imports: FrozenSet[str]         # every imported symbol of the binary
     app_selectors: FrozenSet[str]   # selectors referenced by app-code functions
     url_rule: Optional[Pattern]     # NET-001's pattern, None if absent
+    owned: bool = True              # the function belongs to a known class
 
 
 SECRET = re.compile(_SECRET.pattern + r"|\bpin\b")
@@ -158,6 +159,15 @@ def _literal(labels):
     return next((s for s in _strs(labels) if len(s) >= 4), None)
 
 
+_MASK_TEXT = re.compile(r"[*\u2022xX.#-]+")
+
+
+def _password(labels):
+    """A literal password, but not a mask such as "*****"."""
+    text = _literal(labels)
+    return None if text is None or _MASK_TEXT.fullmatch(text) else text
+
+
 def _cipher(s: Site):
     a = s.args
     if s.callee in ("_CCCrypt", "_CCCryptorCreate"):
@@ -186,12 +196,12 @@ def _crypto(s: Site, ctx: Ctx):
     if s.callee == "_CCKeyDerivationPBKDF":
         if s.args[5].exact == _PRF_SHA1:
             yield "CRY-003", "CCKeyDerivationPBKDF with HMAC-SHA1"
-        if ctx.app and _literal(s.args[1].labels):
+        if (ctx.app or not ctx.owned) and _password(s.args[1].labels):
             yield "SEC-009", "hardcoded password passed to CCKeyDerivationPBKDF"
-    if ctx.app and s.objc and ":" in s.callee:  # libraries mask ("*****")
+    if (ctx.app or not ctx.owned) and s.objc and ":" in s.callee:
         parts = s.callee.split(":")[:-1]
         for i, part in enumerate(parts[:6]):
-            if _PASSWORD_PART.search(part) and _literal(s.args[2 + i].labels):
+            if _PASSWORD_PART.search(part) and _password(s.args[2 + i].labels):
                 yield "SEC-009", "hardcoded password passed to %s" % s.callee
                 break
 

@@ -74,6 +74,8 @@ def swift_small(lo: int, hi: int) -> Optional[str]:
     if any(raw[count:]) or count == 0:
         return None
     text = raw[:count]
+    if 0 in text:
+        return None
     if disc == 0xE and any(b >= 0x80 for b in text):
         return None
     try:
@@ -151,6 +153,7 @@ class _Pass:
         for r in entry_regs:
             self.regs[r] = Val(None, frozenset(entry), None)
         self.slots: Dict[object, Val] = {}
+        self.obj_slots: Dict[int, Set[object]] = {}   # object -> its slots
         self.sp, self.fp = 0, None
         self.frame: Dict[int, int] = {}    # register -> the sp offset it holds
         self.stack: Labels = frozenset()
@@ -180,8 +183,6 @@ class _Pass:
             return frozenset([("str", m.cfstrings[a])])
         if a in self.cstrs:
             return frozenset([("str", self.cstrs[a])])
-        if a + 0x20 in self.cstrs:                     # Swift: address - 32
-            return frozenset([("str", self.cstrs[a + 0x20])])
         return frozenset()
 
     def exact(self, v: int, extra: Labels = frozenset()) -> Val:
@@ -198,6 +199,14 @@ class _Pass:
             return frozenset([("const", m.got[a])])
         return frozenset()
 
+    def put_slot(self, k, v: Val):
+        old = self.slots.get(k)
+        if old is not None and old.obj is not None and old.obj != v.obj:
+            self.obj_slots[old.obj].discard(k)
+        self.slots[k] = v
+        if v.obj is not None:
+            self.obj_slots.setdefault(v.obj, set()).add(k)
+
     def label_obj(self, obj, base_reg, labels: Labels):
         """Add labels to every holder of obj (or to base_reg alone)."""
         if not labels:
@@ -209,9 +218,9 @@ class _Pass:
         for r, v in list(self.regs.items()):
             if v.obj == obj:
                 self.regs[r] = v._replace(labels=_cap(v.labels | labels))
-        for k, v in list(self.slots.items()):
-            if v.obj == obj:
-                self.slots[k] = v._replace(labels=_cap(v.labels | labels))
+        for k in self.obj_slots.get(obj, ()):
+            v = self.slots[k]
+            self.slots[k] = v._replace(labels=_cap(v.labels | labels))
 
     def held(self) -> Labels:
         out = set()
@@ -255,7 +264,7 @@ class _Pass:
                 if key is not None:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
-                    self.slots[kk] = v
+                    self.put_slot(kk, v)
                     if (base == 31 and access >= 0) or (
                             base in self.frame and kk >= self.sp):  # -O0 varargs
                         self.stack = _cap(self.stack | _no_sel(v.labels))
@@ -394,9 +403,14 @@ class _Pass:
                     self.frame[d] = base
                 else:
                     src = self.get(n)
-                    self.set(d, self.exact(src.exact + imm, src.labels)
-                             if src.exact is not None
-                             else Val(None, src.labels, src.obj))
+                    if src.exact is not None and not sub and \
+                            src.exact + imm in self.starts:
+                        self.closures.append((src.exact + imm, self.held()))
+                        self.set(d, Val(src.exact + imm, frozenset(), None))
+                    else:
+                        self.set(d, self.exact(src.exact + imm, src.labels)
+                                 if src.exact is not None
+                                 else Val(None, src.labels, src.obj))
                 continue
             mw = a64.mov_wide32(w)
             if mw is not None:

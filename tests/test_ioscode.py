@@ -28,6 +28,7 @@ class A64Test(unittest.TestCase):
     def test_add_and_ldr(self):
         self.assertEqual(a64.add_imm(0x91004021), (1, 1, 0x10))
         self.assertIsNone(a64.add_imm(0xF9400421))
+        self.assertEqual(a64.add_imm(0x91400421), (1, 1, 0x1000))  # lsl #12
         self.assertEqual(a64.ldr_imm64(0xF9400421), (1, 1, 8))
         self.assertIsNone(a64.ldr_imm64(0x91004021))
 
@@ -398,7 +399,9 @@ class CallChecksTest(unittest.TestCase):
                          ([], set(), False))
 
     def test_corrupt_and_foreign_input_not_analysed(self):
-        data = MachOAsm().build()
+        asm = MachOAsm()
+        asm.function("_f", [("ret",)])
+        data = asm.build()
         self.assertEqual(ioscode.analyze(data[:600], "Demo", BY_ID, "Demo"),
                          ([], set(), False))
         self.assertEqual(ioscode.analyze(b"PK\x03\x04", "Demo", BY_ID, "Demo"),
@@ -455,7 +458,7 @@ class CryptoChecksTest(unittest.TestCase):
         self.assertEqual(_ids(code), [])
 
     def test_hardcoded_password_only_in_app_code(self):
-        code = [("adrp_add", 2, "cfstring", "*****"),
+        code = [("adrp_add", 2, "cfstring", "hunter22"),
                 ("adrp_ldr", 1, "sel", "setPassword:"), ("bl", "_objc_msgSend")]
         self.assertEqual(_ids(code), ["SEC-009"])
         self.assertEqual(_ids(code, cls="AFURLHelper"), [])
@@ -561,3 +564,53 @@ class ReviewFixesTest(unittest.TestCase):
                                ("bl", "_objc_msgSend")]), ["NET-004"])
         self.assertEqual(_ids([("adrp_ldr", 3, "got", "_kCFStreamSSLAllowsAnyRoot"),
                                ("bl", "_free")]), ["NET-004"])
+
+
+def _without_function_starts(data):
+    """The binary with its LC_FUNCTION_STARTS command renamed away."""
+    import struct
+    data = bytearray(data)
+    off, ncmds = 32, struct.unpack_from("<I", data, 16)[0]
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd == 0x26:
+            struct.pack_into("<I", data, off, 0x7F)
+        off += size
+    return bytes(data)
+
+
+class DeferredMinorsTest(unittest.TestCase):
+    def test_no_function_starts_means_not_analysed(self):
+        asm = MachOAsm()
+        asm.objc_class("LoginVC", {"save:": [("bl", "_CC_MD5"), ("ret",)]})
+        data = asm.build()
+        self.assertTrue(ioscode.analyze(data, "Demo", BY_ID, "Demo")[2])
+        self.assertFalse(ioscode.analyze(_without_function_starts(data),
+                                         "Demo", BY_ID, "Demo")[2])
+
+    def test_closure_through_adrp_add_takes_its_creator_class(self):
+        asm = MachOAsm()
+        asm.function("_c", [("bl", "_CC_MD5"), ("ret",)], stripped=True)
+        asm.objc_class("LoginVC", {"save:": [("adrp_add_fn", 0, "_c"),
+                                             ("bl", "_dispatch_async"),
+                                             ("ret",)]})
+        names = [f.name for f in ioscode.functions(macho.parse(asm.build()))]
+        self.assertTrue(any(n.startswith("LoginVC sub_") for n in names), names)
+
+    def test_hardcoded_password_in_unattributed_function(self):
+        asm = MachOAsm()
+        asm.function("_derive", [("adrp_add", 1, "cstring", "s3cr3tPassw0rd"),
+                                 ("mov", 5, 3), ("bl", "_CCKeyDerivationPBKDF"),
+                                 ("ret",)], stripped=True)
+        found = ioscode.analyze(asm.build(), "Payload/Demo.app/Demo", BY_ID,
+                                "Demo")[0]
+        self.assertEqual([f.rule.id for f in found], ["SEC-009"])
+
+    def test_masked_password_is_not_a_password(self):
+        asm = MachOAsm()
+        asm.function("_sanitize", [("adrp_add", 2, "cfstring", "*****"),
+                                   ("adrp_ldr", 1, "sel", "setPassword:"),
+                                   ("bl", "_objc_msgSend"), ("ret",)],
+                     stripped=True)
+        self.assertEqual(ioscode.analyze(asm.build(), "Payload/Demo.app/Demo",
+                                         BY_ID, "Demo")[0], [])

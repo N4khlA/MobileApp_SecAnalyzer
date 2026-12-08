@@ -233,3 +233,37 @@ class FlowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeferredMinorsTest(unittest.TestCase):
+    def test_address_32_bytes_before_a_string_is_not_a_literal(self):
+        s = _site([("adrp_add", 0, "cstring-0x20", "x" * 40), ("bl", "_puts")],
+                  "_puts")
+        self.assertEqual(s.args[0].labels, frozenset())
+
+    def test_small_string_with_nul_inside_is_rejected(self):
+        self.assertIsNone(iosflow.swift_small(
+            int.from_bytes(b"hel\0\0", "little"), 0xE5 << 56))
+
+    def test_object_stores_stay_linear_when_sp_drifts(self):
+        block = [("bl", "_objc_msgSend"), ("str", 0, 31, 0),
+                 ("adrp_add", 1, "cstring", "k"), ("str", 1, 0, 8),
+                 ("word", 0x910043FF)]                 # add sp, sp, #16
+        m, fn = _fn(block * 12000)
+        t = time.monotonic()
+        iosflow.track(m, fn)
+        self.assertLess(time.monotonic() - t, 4)
+
+    def test_closure_through_adrp_add(self):
+        m, fn = _fn([("adrp_add", 19, "cstring", "k"), ("adrp_add_fn", 0, "_c"),
+                     ("bl", "_dispatch_async")], extra=[("_c", [("ret",)])])
+        _sites, closures = iosflow.track(m, fn)
+        self.assertEqual(len(closures), 1)
+        self.assertIn(("str", "k"), closures[0][1])
+
+    def test_frame_base_from_add_with_lsl_12(self):
+        s = _site([("adrp_add", 1, "cstring", "k"),
+                   ("word", 0x914007F3),               # add x19, sp, #1, lsl #12
+                   ("str", 1, 19, 0), ("ldr", 2, 31, 4096), ("bl", "_puts")],
+                  "_puts")
+        self.assertIn(("str", "k"), s.args[2].labels)

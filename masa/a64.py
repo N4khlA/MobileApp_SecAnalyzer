@@ -29,10 +29,13 @@ def adrp(word: int, pc: int) -> Optional[Tuple[int, int]]:
 
 
 def add_imm(word: int) -> Optional[Tuple[int, int, int]]:
-    """`add xd, xn, #imm12` (64-bit, unshifted): (d, n, imm)."""
-    if word & 0xFFC00000 != 0x91000000:
+    """`add xd, xn, #imm12{, lsl #12}` (64-bit): (d, n, imm)."""
+    if word & 0xFF800000 != 0x91000000:
         return None
-    return word & 31, (word >> 5) & 31, (word >> 10) & 0xFFF
+    imm = (word >> 10) & 0xFFF
+    if word & 0x00400000:
+        imm <<= 12
+    return word & 31, (word >> 5) & 31, imm
 
 
 def ldr_imm64(word: int) -> Optional[Tuple[int, int, int]]:
@@ -88,7 +91,7 @@ def mov_reg(word: int) -> Optional[Tuple[int, int]]:
     if word & 0xFFE0FFE0 == 0xAA0003E0:
         m = (word >> 16) & 31
         return None if m == 31 else (word & 31, m)
-    if word & 0xFFFFFC00 == 0x91000000:
+    if word & 0xFFFFFC00 == 0x91000000 and 31 in (word & 31, (word >> 5) & 31):
         return word & 31, (word >> 5) & 31
     return None
 

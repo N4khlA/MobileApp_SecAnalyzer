@@ -856,7 +856,9 @@ class MachOAsm:
     Value items: ("mov", reg, value) (movz, then movk for each non-zero
     higher 16-bit chunk); ("mov_reg", dst, src) (31 is sp); ("adr", reg,
     label) takes a function's address, ("adr", reg, "cstring:<text>") a
-    literal's; ("b", label); ("blr", reg); ("str"|"ldr", reg, base, offset)
+    literal's; ("adrp_add_fn", reg, label) a function's address through
+    adrp and add; ("word", w) emits w as it is; ("b", label); ("blr", reg);
+    ("str"|"ldr", reg, base, offset)
     (unsigned offset, base 31 is sp); ("stp"|"ldp", r1, r2, base, offset)
     (signed offset); ("orr_hi", dst, src) sets bit 63; ("swift_str", reg,
     text) builds a Swift string in reg and reg+1 (small string up to 15
@@ -897,7 +899,8 @@ class MachOAsm:
     def _bl(pc, target):
         return 0x94000000 | ((target - pc) >> 2) & 0x3ffffff
 
-    _SIZE = {"bl": 4, "call": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8, "ret": 4}
+    _SIZE = {"bl": 4, "call": 4, "bl_objc": 4, "adrp_ldr": 8, "adrp_add": 8,
+             "adrp_add_fn": 8, "ret": 4}
 
     @classmethod
     def _size(cls, it):
@@ -1158,6 +1161,12 @@ class MachOAsm:
                              ((off // 8) & 0x7F) << 15 | r2 << 10 | base << 5 | r1]
                 elif op == "orr_hi":
                     words = [0xB2410000 | it[2] << 5 | it[1]]
+                elif op == "adrp_add_fn":
+                    tgt = starts[self.labels.index(it[2])]
+                    words = [self._adrp(it[1], pc, tgt),
+                             self._add(it[1], it[1], tgt)]
+                elif op == "word":
+                    words = [it[1]]
                 else:
                     raise ValueError("unknown code item %r" % (it,))
                 for w in words:

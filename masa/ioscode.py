@@ -149,14 +149,15 @@ _THUNK_WORDS = 4      # a named function this short that ends in a `b` and
 
 def _attribute_callees(m, fns):
     """Name each unnamed function: first the target of an `@objc` thunk takes
-    the thunk's own name; then a function reached by `bl`, `b` or `adr` (a
-    closure) takes the class of its named callers, when they agree; repeat so
+    the thunk's own name; then a function reached by `bl`, `b`, `adr` or
+    `adrp`+`add` (a closure) takes the class of its named callers, when they agree; repeat so
     a helper of a helper is reached too."""
     index = {f.start: k for k, f in enumerate(fns)}
     callees, thunk_of = {}, {}
     m._closure_edges = {}                 # creator start -> closure starts
     for k, f in enumerate(fns):
         targets, adrs, bs, calls = set(), [], [], False
+        pages = {}                                  # reg -> page from adrp
         words = _words(m, f.start, f.end)
         for i, w in enumerate(words):
             pc = f.start + 4 * i
@@ -171,6 +172,16 @@ def _attribute_callees(m, fns):
                 if a is not None:
                     t = a[1]
                     adrs.append(t)
+            if t is None:
+                p = a64.adrp(w, pc)
+                if p is not None:
+                    pages[p[0]] = p[1]
+                    continue
+                op = a64.add_imm(w)
+                if op is not None and op[1] in pages:
+                    t = pages[op[1]] + op[2]
+                    if t in index:
+                        adrs.append(t)
             if t in index and t != f.start:
                 targets.add(index[t])
         callees[k] = targets
@@ -328,12 +339,14 @@ def _wanted(m, found):
 def analyze(data, filename, rules, app_module):
     """Findings and positive-practice evidence from one Mach-O. Returns
     (findings, evidence_keys, analysed); analysed is False when the binary
-    is not an arm64 Mach-O, is encrypted or does not parse."""
+    is not an arm64 Mach-O, is encrypted, has no function starts or does not
+    parse."""
     from .ipa import EVIDENCE
     from .models import Finding
     try:
         m = macho.parse(data)
-        if m is None or m.encrypted or "__TEXT,__text" not in m.sections:
+        if m is None or m.encrypted or "__TEXT,__text" not in m.sections \
+                or not m.function_starts:
             return [], set(), False
         fns = functions(m)
         found = [(fn, refs(m, fn)) for fn in fns]
@@ -348,7 +361,8 @@ def analyze(data, filename, rules, app_module):
         return [], set(), False
     findings, seen = [], set()
     for fn, r in found:
-        fctx = ctx._replace(app=app[fn.start])
+        fctx = ctx._replace(app=app[fn.start],
+                            owned=_owner(fn.name) is not None)
         for item in itertools.chain(
                 _checks(r), ioschecks.ref_findings(r, fctx),
                 ioschecks.site_findings(sites.get(fn.start, []), fctx)):
