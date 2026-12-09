@@ -629,6 +629,14 @@ class LogLiteralTest(unittest.TestCase):
     def test_error_message_naming_a_password_is_not_a_secret(self):
         self.assertEqual(self._log("Error reading password from keychain - "), [])
 
+    def test_x20_is_not_logged_by_a_global_log_function(self):
+        from masa import ioschecks, iosflow
+        text = iosflow.Val(None, frozenset([("ret", "text")]), None)
+        site = iosflow.Site(0, "_$ss5print_9separator10terminatoryypd_S2StF",
+                            False, (iosflow.EMPTY,) * 8, text, frozenset())
+        ctx = ioschecks.Ctx(True, frozenset(), frozenset(), None)
+        self.assertEqual(list(ioschecks.site_findings([site], ctx)), [])
+
     def test_password_label_is_still_a_secret(self):
         self.assertEqual(self._log("password: "), ["LOG-001"])
 

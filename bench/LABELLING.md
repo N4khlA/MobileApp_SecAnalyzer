@@ -422,18 +422,36 @@ fp relative). LOG-001 no longer counts an error message that names a secret
 | iGoat-Swift | 10 of 13 | 47 | 43/47 | 7 of 13, 40/43 |
 | DVIA-v2 | 10 of 13 | 88 | 61/88 | 8 of 13, 58/83 |
 
-iOS precision is 78% (113/145), from 79% (107/136); Android is unchanged.
-LOG-001 falls to 69% (9/13) and STO-007 to 33% (1/3), and `metrics.json`
-records the new floor. The new false positives:
+This first cut added four false positives (LOG-001 69%, STO-007 33%),
+each traced and removed in the same change:
 
-- LOG-001, iGoat `RemoteAuthenticationExerciseVC`: `print("Error: cannot
-  create URL")`; the print's argument array picks up the field text on
-  the way; not traced further. fp.
-- LOG-001, DVIA `TransportLayerProtectionViewController.sendRequestOverUrl`:
-  prints of `response = ` and `error=`. fp.
-- LOG-001 and STO-007, DVIA `BrokenCryptographyPinDetailsViewController`:
-  a print and a file write of the key derived from the PIN, not the PIN.
-  fp, as for STO-007's encrypted writes.
+- iGoat `RemoteAuthenticationExerciseVC`, `print("Error: cannot create
+  URL")`: the field text sat in x20, and LOG-001 counted x20 as logged; it
+  also reached the print's argument array through the type metadata call
+  and `swift_allocObject`, which inherited x20. LOG-001 now reads the
+  arguments and stack only (print, NSLog and os_log are global functions),
+  C and Objective-C calls no longer inherit x20, and a type metadata
+  accessor's result carries no labels.
+- DVIA `TransportLayerProtectionViewController.sendRequestOverUrl`, prints
+  of `response = ` and `error=` in the request's completion closure: the
+  closure inherited every stack slot of its creator. A closure now inherits
+  what its creator's registers hold (captures and the context travel
+  there).
+- DVIA `BrokenCryptographyPinDetailsViewController`, a print and a file
+  write of the key derived from the PIN: `pbkdf2(password:...)` reaches
+  `CCKeyDerivationPBKDF` through a closure thunk, a helper and a second
+  closure. A call to a function that hashes, derives a key or encrypts
+  (directly, or through its closures, tail jumps and the calls its closures
+  make) now returns derived data, not input.
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 10 of 13 | 46 | 43/46 |
+| DVIA-v2 | 10 of 13 | 85 | 61/85 |
+
+iOS precision is 80% (113/141), from 79% (107/136) before this change;
+LOG-001 is at 90% (9/10) and STO-007 at 50% (1/2). Android is unchanged.
+The four findings keep their fp labels in the truth files.
 
 Reworded, same label: DVIA's plist write is now "of text-field input" (tp),
 its encrypted-data write likewise (fp), and NET-001 `http://google.com?`

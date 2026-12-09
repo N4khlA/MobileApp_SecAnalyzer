@@ -155,14 +155,18 @@ def _attribute_callees(m, fns):
     index = {f.start: k for k, f in enumerate(fns)}
     callees, thunk_of = {}, {}
     m._closure_edges = {}                 # creator start -> closure starts
+    m._jump_edges = {}                    # function start -> tail-jump targets
+    m._call_edges = {}                    # function start -> bl targets
     for k, f in enumerate(fns):
-        targets, adrs, bs, calls = set(), [], [], False
+        targets, adrs, bs, calls, bls = set(), [], [], False, set()
         pages = {}                                  # reg -> page from adrp
         words = _words(m, f.start, f.end)
         for i, w in enumerate(words):
             pc = f.start + 4 * i
             t = a64.bl_target(w, pc)
             calls = calls or t is not None
+            if t is not None and t in index:
+                bls.add(t)
             if t is None:
                 t = a64.b_target(w, pc)
                 if t is not None:
@@ -188,6 +192,11 @@ def _attribute_callees(m, fns):
         made = {a for a in adrs if a in index and a != f.start}
         if made:
             m._closure_edges[f.start] = made
+        jumps = {b for b in bs if b in index and not f.start <= b < f.end}
+        if jumps:
+            m._jump_edges[f.start] = jumps
+        if bls:
+            m._call_edges[f.start] = bls
         if f.name and len(words) <= _THUNK_WORDS and bs and not calls:
             for t in [a for a in adrs if a in index] or \
                     [b for b in bs if b in index]:
@@ -336,6 +345,32 @@ def _wanted(m, found):
     return wanted
 
 
+def _derived(m, found):
+    """Functions that hash, derive a key or encrypt: they call such an
+    import, or reach a function that does through the closures they create,
+    their tail jumps, and the calls a closure makes (up to four steps, as
+    Swift's pbkdf2 -> closure thunk -> helper -> withUnsafeBytes closure).
+    A function's own calls are not followed, so a method that merely calls
+    a hashing helper somewhere is not one."""
+    out = {fn.start for fn, r in found
+           if any(iosflow.DERIVE.match(c) for c in r.calls)}
+    closures = set().union(*m._closure_edges.values()) if m._closure_edges \
+        else set()
+    edges = {}
+    for table in (m._closure_edges, m._jump_edges):
+        for s, t in table.items():
+            edges.setdefault(s, set()).update(t)
+    for s, t in m._call_edges.items():
+        if s in closures:
+            edges.setdefault(s, set()).update(t)
+    for _ in range(4):
+        more = {s for s, t in edges.items() if t & out} - out
+        if not more:
+            break
+        out |= more
+    return frozenset(out)
+
+
 def analyze(data, filename, rules, app_module):
     """Findings and positive-practice evidence from one Mach-O. Returns
     (findings, evidence_keys, analysed); analysed is False when the binary
@@ -356,7 +391,7 @@ def analyze(data, filename, rules, app_module):
             frozenset(s for fn, r in found if app[fn.start]
                       for s in r.selectors),
             _url_rule(rules))
-        sites = iosflow.flow(m, fns, _wanted(m, found))
+        sites = iosflow.flow(m, fns, _wanted(m, found), _derived(m, found))
     except (ValueError, MemoryError, RecursionError):
         return [], set(), False
     findings, seen = [], set()

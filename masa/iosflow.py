@@ -61,6 +61,11 @@ _CLOSURE_REGS = tuple(range(8)) + (20,)
 _CLOSURE_DEPTH = 3
 
 
+# calls whose result is derived data (a hash, a key, ciphertext), not input
+DERIVE = re.compile(r"_(?:CC_(?:MD[245]|SHA)|CCKeyDerivationPBKDF|CCCrypt|CCHmac"
+                    r"|SecKeyCreateEncryptedData|SecKeyEncrypt)")
+
+
 def is_input(labels: Labels) -> bool:
     """Does a value carry user input: a text field's text or a parameter of a
     URL handler?"""
@@ -110,6 +115,8 @@ def _cap(labels: Labels) -> Labels:
     return frozenset(sorted(labels, key=key)[:_CAP])
 
 
+# Swift type metadata accessors (`...CMa`) return a type, not a value
+_METADATA = re.compile(r"_\$s\w*Ma$")
 _VARIADIC = re.compile(r"(?i)format|log|printf|WithObjects")
 
 
@@ -167,7 +174,7 @@ def _clobbered(w: int):
 
 
 class _Pass:
-    def __init__(self, m, fn, entry, entry_regs):
+    def __init__(self, m, fn, entry, entry_regs, derived=frozenset()):
         from .ioscode import _cstring_starts
         self.m, self.fn = m, fn
         self.cstrs = _cstring_starts(m)
@@ -182,6 +189,7 @@ class _Pass:
         self.stack: Labels = frozenset()
         self.sites: List[Site] = []
         self.closures: List[Tuple[int, Labels]] = []
+        self.derived = derived             # starts of functions that hash or encrypt
 
     # -- values -------------------------------------------------------------
     def get(self, r: int) -> Val:
@@ -250,8 +258,6 @@ class _Pass:
         for r, v in self.regs.items():
             if r <= 28:
                 out |= v.labels
-        for v in self.slots.values():
-            out |= v.labels
         return _cap(_no_sel(frozenset(out)))
 
     def swift_pair(self, a: Val, b: Val) -> Labels:
@@ -366,11 +372,19 @@ class _Pass:
             args = tuple(self.get(r) for r in range(8))
         if callee in _IDENTITY:
             result = args[0]
+        elif _METADATA.match(callee):            # a type, never data
+            result = Val(None, frozenset([("ret", callee)]), pc)
         else:
             labels = set(stack)
-            for v in args + (self.get(20),):
+            # x20 is Swift's self or context: only Swift code reads it
+            swift = callee.startswith(("_$s", "sub_")) or callee == "blr"
+            for v in args + ((self.get(20),) if swift else ()):
                 labels |= v.labels
             labels = _passed_on(frozenset(labels)) | {("ret", callee)}
+            if DERIVE.match(callee) or (callee.startswith("sub_") and
+                                        int(callee[4:], 16) in self.derived):
+                labels = frozenset(lb for lb in labels
+                                   if not is_input(frozenset([lb])))
             result = Val(None, _cap(frozenset(labels)), pc)
             for r in _CLOSURE_REGS:          # a local it is given the address of
                 if r in self.frame:
@@ -528,12 +542,16 @@ class _Pass:
                 self.regs.pop(r, None)
 
 
-def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = ()
+def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = (),
+          derived: FrozenSet[int] = frozenset()
           ) -> Tuple[List[Site], List[Tuple[int, Labels]]]:
     """The call sites of fn, with what each argument may hold, and the
-    closures fn creates (target address, labels held when it does)."""
+    closures fn creates (target address, labels its registers hold when it
+    does: captures and the context travel in registers, while the frame's
+    other slots stay behind). A call to a function in derived (it hashes or
+    encrypts) returns derived data, not input."""
     from .ioscode import _words
-    p = _Pass(m, fn, entry, entry_regs)
+    p = _Pass(m, fn, entry, entry_regs, derived)
     p.run(_words(m, fn.start, fn.end))
     return p.sites, p.closures
 
@@ -547,16 +565,18 @@ def _entry(fn):
     return frozenset([("entry", "openURL")]), regs
 
 
-def flow(m, fns, wanted: Set[int]) -> Dict[int, List[Site]]:
+def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
+         ) -> Dict[int, List[Site]]:
     """Call sites of the wanted functions, by function start. A closure that a
-    tracked function creates is tracked again with its creator's labels on
-    x0-x7 and x20 (depth 3, once per creator and closure)."""
+    tracked function creates is tracked again with the labels its creator's
+    registers hold on x0-x7 and x20 (depth 3, once per creator and
+    closure)."""
     by_start = {f.start: f for f in fns}
     out: Dict[int, List[Site]] = {}
     seen = set()
 
     def run(fn, entry, regs, depth):
-        sites, closures = track(m, fn, entry, regs)
+        sites, closures = track(m, fn, entry, regs, derived)
         out.setdefault(fn.start, []).extend(sites)
         if depth >= _CLOSURE_DEPTH:
             return

@@ -266,7 +266,7 @@
     "unlabelled": 0
   },
   "LOG-001": {
-    "fp": 4,
+    "fp": 1,
     "hit": 7,
     "miss": 0,
     "tp": 9,
@@ -546,7 +546,7 @@
     "unlabelled": 0
   },
   "STO-007": {
-    "fp": 2,
+    "fp": 1,
     "hit": 1,
     "miss": 1,
     "tp": 1,

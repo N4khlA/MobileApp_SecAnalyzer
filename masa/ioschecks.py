@@ -239,7 +239,12 @@ def _flow(s: Site, ctx: Ctx):
     a = s.args
     if ctx.app and ((not s.objc and s.callee in _LOGS)
                     or s.callee.startswith(_SWIFT_LOGS)):  # an SDK's own logs aside
-        labels = frozenset(lb for lb in _all(s) if not (
+        # what is logged: arguments and stack, not x20 (the log functions
+        # are global and never read it)
+        logged = set(s.stack)
+        for v in s.args:
+            logged |= v.labels
+        labels = frozenset(lb for lb in logged if not (
             lb[0] == "str" and _ERROR_TEXT.match(lb[1])))
         what = _what(labels, _LOG_SECRET)
         if what:

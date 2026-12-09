@@ -231,6 +231,86 @@ class FlowTest(unittest.TestCase):
         self.assertTrue(sites)
 
 
+
+class PrecisionTest(unittest.TestCase):
+    _sites = FlowTest._sites
+
+    def _flow(self, cls_methods, extra):
+        asm = MachOAsm()
+        for n, c in extra:
+            asm.function(n, c, stripped=True)
+        asm.objc_class("AppDelegate", cls_methods)
+        m = macho.parse(asm.build())
+        fns = ioscode.functions(m)
+        found = [(f, ioscode.refs(m, f)) for f in fns]
+        return m, fns, iosflow.flow(m, fns, {f.start for f in fns},
+                                    ioscode._derived(m, found))
+
+    def test_closure_does_not_inherit_frame_slots(self):
+        # the creator keeps input in a stack slot only; the closure gets
+        # what registers hold (captures, the context), not the whole frame
+        m, fns, sites = self._flow({"save": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("str", 0, 31, 8), ("mov", 0, 0), ("mov", 1, 0), ("adr", 0, "_c"),
+            ("bl", "_dispatch_async"), ("ret",)]},
+            [("_c", [("mov_reg", 0, 20), ("bl", "_NSLog"), ("ret",)])])
+        self.assertFalse(any(iosflow.is_input(s.args[0].labels)
+                             for s in self._sites(sites, "_NSLog")))
+
+    def test_key_derivation_helper_returns_derived_data(self):
+        # pbkdf2(password:) hands the bytes to a closure that jumps to the
+        # body calling CCKeyDerivationPBKDF; its result is not the input
+        m, fns, sites = self._flow({"go": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("call", "_pbkdf2"), ("bl", "_NSLog"), ("ret",)]},
+            [("_body", [("bl", "_CCKeyDerivationPBKDF"), ("ret",)]),
+             ("_thunk", [("b", "_body")]),
+             ("_pbkdf2", [("adr", 0, "_thunk"), ("bl", "_withUnsafeBytes"),
+                          ("ret",)])])
+        s = self._sites(sites, "_NSLog")[0]
+        self.assertFalse(iosflow.is_input(s.args[0].labels))
+
+    def test_key_derivation_through_a_closure_that_calls(self):
+        # DVIA: pbkdf2 -> closure thunk --bl--> inner -> closure -> KDF
+        m, fns, sites = self._flow({"go": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("call", "_pbkdf2"), ("bl", "_NSLog"), ("ret",)]},
+            [("_body", [("bl", "_CCKeyDerivationPBKDF"), ("ret",)]),
+             ("_inner", [("adr", 0, "_body"), ("bl", "_withUnsafeBytes"),
+                         ("ret",)]),
+             ("_thunk", [("call", "_inner"), ("ret",)]),
+             ("_pbkdf2", [("adr", 0, "_thunk"), ("bl", "_withUnsafeBytes"),
+                          ("ret",)])])
+        s = self._sites(sites, "_NSLog")[0]
+        self.assertFalse(iosflow.is_input(s.args[0].labels))
+
+    def test_c_call_result_ignores_x20(self):
+        # x20 is Swift's self or context; swift_allocObject never reads it
+        s = _site([("adrp_add", 20, "cstring", "input"),
+                   ("bl", "_swift_allocObject"), ("bl", "_puts")], "_puts")
+        self.assertNotIn(("str", "input"), s.args[0].labels)
+
+    def test_swift_call_result_keeps_x20(self):
+        s = _site([("adrp_add", 20, "cstring", "input"),
+                   ("bl", "_$s3App4UserC4nameSSvg"), ("bl", "_puts")], "_puts")
+        self.assertIn(("str", "input"), s.args[0].labels)
+
+    def test_type_metadata_accessor_result_is_not_data(self):
+        s = _site([("adrp_add", 20, "cstring", "input"),
+                   ("adrp_add", 5, "cstring", "input"),
+                   ("bl", "_$ss23_ContiguousArrayStorageCMa"), ("bl", "_puts")],
+                  "_puts")
+        self.assertNotIn(("str", "input"), s.args[0].labels)
+
+    def test_plain_helper_still_passes_input_on(self):
+        m, fns, sites = self._flow({"go": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("call", "_trim"), ("bl", "_NSLog"), ("ret",)]},
+            [("_trim", [("bl", "_strlen"), ("ret",)])])
+        s = self._sites(sites, "_NSLog")[0]
+        self.assertTrue(iosflow.is_input(s.args[0].labels))
+
+
 if __name__ == "__main__":
     unittest.main()
 

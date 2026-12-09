@@ -14,10 +14,17 @@ semantic versioning.
   of a local (Swift string interpolation) adds its labels to that local.
   Five more documented weaknesses of the iOS training apps are found (iGoat
   SQL injection, XSS and device logs; DVIA NSUserDefaults and Core Data):
-  documented recall on the training apps rises from 74 to 79 of 85. iOS
-  precision moves from 79% to 78% (four new false positives, listed in
-  `bench/LABELLING.md`).
-- LOG-001 on iOS skips a literal that is an error message naming a secret
+  documented recall on the training apps rises from 74 to 79 of 85, and
+  iOS precision from 79% to 80%.
+- iOS value tracking is tighter where it over-reached: a closure inherits
+  what its creator's registers hold, not every stack slot; C and
+  Objective-C calls no longer inherit x20 (Swift's self); a type metadata
+  accessor's result carries no labels; and a call to a function that
+  hashes, derives a key or encrypts (directly, or through its closures,
+  tail jumps and the calls its closures make) returns derived data, not
+  input.
+- LOG-001 on iOS reads what a log call is given (arguments and stack), not
+  x20, and skips a literal that is an error message naming a secret
   ("Error reading password from keychain - ").
 
 ## [2.7.0] - 2026-12-09

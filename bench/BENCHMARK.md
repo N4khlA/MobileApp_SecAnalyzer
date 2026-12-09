@@ -5,7 +5,7 @@ masa 2.7.0, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 96% (79/82) |
-| Precision (labelled findings) | 86% (1489/1722) |
+| Precision (labelled findings) | 87% (1489/1718) |
 | Findings not labelled yet | 6 |
 | Documented weaknesses found (training apps) | 93% (79/85), and 37 more no rule covers |
 
@@ -13,49 +13,49 @@ masa 2.7.0, scanned without a decompiler (dex and binary strings, resources, man
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 93 | complete | 3.7 |
+| InsecureBankv2 | vulnerable | 93 | complete | 6.0 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
-| UnCrackable-Android-L2 | hardened | 3 | complete | 0.6 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.4 |
+| UnCrackable-Android-L2 | hardened | 3 | complete | 1.1 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 2.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
-| AndroGoat | vulnerable | 36 | complete | 6.7 |
-| OVAA | vulnerable | 34 | complete | 6.3 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
-| InsecureShop | vulnerable | 45 | complete | 4.2 |
-| de.danoeh.antennapod | clean | 44 | complete | 9.0 |
-| org.schabi.newpipe | clean | 64 | complete | 14.8 |
-| org.tasks | clean | 75 | complete | 23.4 |
-| eu.faircode.email | clean | 84 | complete | 33.7 |
-| com.fsck.k9 | clean | 43 | complete | 11.3 |
-| org.fossify.notes | clean | 20 | complete | 5.2 |
-| com.github.libretube | clean | 65 | complete | 6.2 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.4 |
-| org.connectbot | clean | 21 | complete | 7.7 |
-| eu.siacs.conversations | clean | 60 | complete | 11.3 |
-| eu.faircode.netguard | clean | 19 | complete | 1.7 |
-| at.bitfire.davdroid | clean | 45 | complete | 12.1 |
-| org.fdroid.fdroid | clean | 48 | complete | 13.9 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 8.0 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.3 |
-| com.amaze.filemanager | clean | 52 | complete | 9.8 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 30.2 |
-| org.quantumbadger.redreader | clean | 31 | complete | 6.0 |
-| com.aurora.store | clean | 25 | complete | 7.1 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.8 |
-| org.joinmastodon.android | clean | 18 | complete | 2.6 |
-| org.fossify.messages | clean | 26 | complete | 6.6 |
-| dev.imranr.obtainium.fdroid | clean | 71 | complete | 11.0 |
-| org.jellyfin.mobile | clean | 14 | complete | 7.4 |
-| com.github.gotify | clean | 16 | complete | 9.2 |
-| org.isoron.uhabits | clean | 22 | complete | 7.0 |
-| com.standardnotes | clean | 47 | complete | 87.9 |
-| org.jitsi.meet | clean | 36 | complete | 97.7 |
-| com.foxdebug.acode | clean | 70 | complete | 215.0 |
-| com.logseq.app | clean | 75 | complete | 225.9 |
-| iGoat-Swift | vulnerable | 47 | complete | 22.7 |
-| DVIA-v2 | vulnerable | 88 | complete | 41.4 |
-| UnCrackable-iOS-L2 | hardened | 6 | complete | 0.3 |
+| AndroGoat | vulnerable | 36 | complete | 11.8 |
+| OVAA | vulnerable | 34 | complete | 7.3 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 2.4 |
+| InsecureShop | vulnerable | 45 | complete | 13.8 |
+| de.danoeh.antennapod | clean | 44 | complete | 26.4 |
+| org.schabi.newpipe | clean | 64 | complete | 25.3 |
+| org.tasks | clean | 75 | complete | 41.8 |
+| eu.faircode.email | clean | 84 | complete | 46.7 |
+| com.fsck.k9 | clean | 43 | complete | 14.2 |
+| org.fossify.notes | clean | 20 | complete | 6.5 |
+| com.github.libretube | clean | 65 | complete | 7.8 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 5.7 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 18.2 |
+| org.connectbot | clean | 21 | complete | 8.7 |
+| eu.siacs.conversations | clean | 60 | complete | 12.0 |
+| eu.faircode.netguard | clean | 19 | complete | 2.0 |
+| at.bitfire.davdroid | clean | 45 | complete | 14.5 |
+| org.fdroid.fdroid | clean | 48 | complete | 17.5 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 10.1 |
+| me.zhanghai.android.files | clean | 31 | complete | 7.9 |
+| com.amaze.filemanager | clean | 52 | complete | 12.2 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 37.2 |
+| org.quantumbadger.redreader | clean | 31 | complete | 7.6 |
+| com.aurora.store | clean | 25 | complete | 9.1 |
+| de.dennisguse.opentracks | clean | 43 | complete | 12.4 |
+| org.joinmastodon.android | clean | 18 | complete | 3.0 |
+| org.fossify.messages | clean | 26 | complete | 6.9 |
+| dev.imranr.obtainium.fdroid | clean | 71 | complete | 12.7 |
+| org.jellyfin.mobile | clean | 14 | complete | 8.3 |
+| com.github.gotify | clean | 16 | complete | 9.5 |
+| org.isoron.uhabits | clean | 22 | complete | 6.3 |
+| com.standardnotes | clean | 47 | complete | 75.5 |
+| org.jitsi.meet | clean | 36 | complete | 38.4 |
+| com.foxdebug.acode | clean | 70 | complete | 79.7 |
+| com.logseq.app | clean | 75 | complete | 79.2 |
+| iGoat-Swift | vulnerable | 46 | complete | 8.7 |
+| DVIA-v2 | vulnerable | 85 | complete | 15.5 |
+| UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
 
@@ -173,7 +173,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | IPC-006 | Dynamic Receiver Without Export Flag | 100% (1/1) | 100% (15/15) | 0 |
 | IPC-007 | Implicit Broadcast Carries Data | 100% (2/2) | 100% (9/9) | 0 |
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
-| LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 69% (9/13) | 0 |
+| LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 90% (9/10) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 73% (22/30) | 0 |
 | NET-001 | Cleartext HTTP URL | 100% (4/4) | 32% (52/162) | 0 |
@@ -213,4 +213,4 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | STO-003 | External Storage Used for App Data | 100% (2/2) | 91% (109/120) | 6 |
 | STO-004 | Plaintext SQLite Database | 100% (4/4) | 100% (49/49) | 0 |
 | STO-006 | Sensitive Data in NSUserDefaults (iOS) | 100% (2/2) | 100% (2/2) | 0 |
-| STO-007 | Sensitive Data Written to Files (iOS) | 50% (1/2) | 33% (1/3) | 0 |
+| STO-007 | Sensitive Data Written to Files (iOS) | 50% (1/2) | 50% (1/2) | 0 |
