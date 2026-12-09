@@ -6,6 +6,13 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-09
+
+iOS code analysis: masa reads the arm64 binary and judges what each call
+receives. The iOS training apps' documented recall rises from 3 of 27 to 15
+of 26 and iOS precision from 56% to 79%; precision on the 43-app benchmark
+stays at 87%.
+
 ### Added
 
 - iOS code analysis. masa reads the arm64 Mach-O (`masa/macho.py`): imports
@@ -63,10 +70,9 @@ semantic versioning.
   checks); the iOS training apps' documented recall rose from 3 of 27 to 15
   of 26, with the misses and two truth corrections listed in
   `bench/LABELLING.md`.
-
 - Benchmark: 71 of the 77 unlabelled findings are labelled from the APKs'
   bytecode and native libraries (`bench/LABELLING.md`). Precision is 87%
-  over 1,581 findings, with 6 left unlabelled.
+  over 1,713 findings, with 6 left unlabelled.
 
 ### Fixed
 
