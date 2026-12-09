@@ -20,8 +20,7 @@ object, or sending it a setter, adds the stored labels to the object.
 """
 
 import re
-from typing import (Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Set,
-                    Tuple)
+from typing import Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from . import a64
 
