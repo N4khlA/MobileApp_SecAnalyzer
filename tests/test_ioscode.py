@@ -614,3 +614,30 @@ class DeferredMinorsTest(unittest.TestCase):
                      stripped=True)
         self.assertEqual(ioscode.analyze(asm.build(), "Payload/Demo.app/Demo",
                                          BY_ID, "Demo")[0], [])
+
+
+class LogLiteralTest(unittest.TestCase):
+    def _log(self, text):
+        from masa import ioschecks, iosflow
+        v = iosflow.Val(None, frozenset([("str", text)]), None)
+        site = iosflow.Site(0, "_$ss5print_9separator10terminatoryypd_S2StF",
+                            False, (v,) + (iosflow.EMPTY,) * 7,
+                            iosflow.EMPTY, frozenset())
+        ctx = ioschecks.Ctx(True, frozenset(), frozenset(), None)
+        return [f[0] for f in ioschecks.site_findings([site], ctx)]
+
+    def test_error_message_naming_a_password_is_not_a_secret(self):
+        self.assertEqual(self._log("Error reading password from keychain - "), [])
+
+    def test_password_label_is_still_a_secret(self):
+        self.assertEqual(self._log("password: "), ["LOG-001"])
+
+
+class CondTargetTest(unittest.TestCase):
+    def test_conditional_branch_targets(self):
+        pc = 0x1000
+        self.assertEqual(a64.cond_target(0xB4000040, pc), pc + 8)      # cbz x0, +8
+        self.assertEqual(a64.cond_target(0xB5FFFFE0, pc), pc - 4)      # cbnz x0, -4
+        self.assertEqual(a64.cond_target(0x54000061, pc), pc + 12)     # b.ne +12
+        self.assertEqual(a64.cond_target(0x36000080, pc), pc + 16)     # tbz w0, #0, +16
+        self.assertIsNone(a64.cond_target(0x14000002, pc))             # b

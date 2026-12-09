@@ -403,3 +403,47 @@ New criteria:
 | ATH-003 | a method calling `evaluatePolicy:localizedReason:reply:` in an app with no `SecAccessControlCreateWithFlags` | — |
 | LOG-001 | `print` of a text field's input (iGoat's SSN); an SDK logging a request body that holds the app's API key | — |
 | NET-001 | an `http://` literal reaching `URL(string:)` / `URLWithString:` in app code (localhost endpoints included) | the project's GitHub link; Couchbase Lite's `http://%@…` template |
+
+## iOS branch joins and local writes (2026-12-09)
+
+The causes noted above for the iOS misses were wrong for five of them. The
+pass read each function top to bottom, so Swift's "field is empty" and nil
+branches overwrote the field's text before the sink (iGoat device logs,
+DVIA NSUserDefaults and Core Data); and Swift string interpolation writes
+its buffer through the address of a local, which the pass did not follow
+(iGoat SQL injection and XSS). The pass now joins the saved state at branch
+targets (slots and callee-saved registers), restarts from it after `b` and
+`ret`, and adds a call's labels to a local whose address it receives (sp or
+fp relative). LOG-001 no longer counts an error message that names a secret
+("Error reading password from keychain - ") as logging it.
+
+| App | Documented found | Findings | Precision | Before |
+|---|---:|---:|---:|---|
+| iGoat-Swift | 10 of 13 | 47 | 43/47 | 7 of 13, 40/43 |
+| DVIA-v2 | 10 of 13 | 88 | 61/88 | 8 of 13, 58/83 |
+
+iOS precision is 78% (113/145), from 79% (107/136); Android is unchanged.
+LOG-001 falls to 69% (9/13) and STO-007 to 33% (1/3), and `metrics.json`
+records the new floor. The new false positives:
+
+- LOG-001, iGoat `RemoteAuthenticationExerciseVC`: `print("Error: cannot
+  create URL")`; the print's argument array picks up the field text on
+  the way; not traced further. fp.
+- LOG-001, DVIA `TransportLayerProtectionViewController.sendRequestOverUrl`:
+  prints of `response = ` and `error=`. fp.
+- LOG-001 and STO-007, DVIA `BrokenCryptographyPinDetailsViewController`:
+  a print and a file write of the key derived from the PIN, not the PIN.
+  fp, as for STO-007's encrypted writes.
+
+Reworded, same label: DVIA's plist write is now "of text-field input" (tp),
+its encrypted-data write likewise (fp), and NET-001 `http://google.com?`
+now names `FlurryLeakDetailsViewController` (tp).
+
+Documented weaknesses still missed, and why:
+
+- iGoat CRY-008: the key literal reaches `CCCrypt` through a helper's
+  parameter; calls into the app's own functions are not followed.
+- DVIA CRY-003: `CCKeyDerivationPBKDF` sits in a helper function.
+- DVIA LOG-001: the logged `user` object is built in a helper.
+- DVIA NET-018: the field text is lost before `loadHTMLString:baseURL:`;
+  not yet traced.

@@ -6,6 +6,20 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- iOS value tracking joins the paths of a branch: where a branch lands, the
+  saved slots and callee-saved registers join the path walked, and code that
+  only a jump reaches starts from the jump's state. A call given the address
+  of a local (Swift string interpolation) adds its labels to that local.
+  Five more documented weaknesses of the iOS training apps are found (iGoat
+  SQL injection, XSS and device logs; DVIA NSUserDefaults and Core Data):
+  documented recall on the training apps rises from 74 to 79 of 85. iOS
+  precision moves from 79% to 78% (four new false positives, listed in
+  `bench/LABELLING.md`).
+- LOG-001 on iOS skips a literal that is an error message naming a secret
+  ("Error reading password from keychain - ").
+
 ## [2.7.0] - 2026-12-09
 
 iOS code analysis: masa reads the arm64 binary and judges what each call

@@ -267,3 +267,70 @@ class DeferredMinorsTest(unittest.TestCase):
                    ("str", 1, 19, 0), ("ldr", 2, 31, 4096), ("bl", "_puts")],
                   "_puts")
         self.assertIn(("str", "k"), s.args[2].labels)
+
+
+def _b(n):          # b to n words ahead
+    return ("word", 0x14000000 | n)
+
+
+def _cbz(reg, n):   # cbz xreg to n words ahead
+    return ("word", 0xB4000000 | n << 5 | reg)
+
+
+_WRITE = "_$sSS5write2toyxz_ts16TextOutputStreamRzlF"
+
+
+class BranchJoinTest(unittest.TestCase):
+    def test_value_from_a_branch_survives_the_other_path(self):
+        # x19 holds input on the path that jumps; the path that falls
+        # through clears it (Swift's "field is empty" branch)
+        s = _site([("adrp_add", 19, "cstring", "input"), _cbz(0, 2),
+                   ("mov", 19, 0), ("mov_reg", 0, 19), ("bl", "_puts")],
+                  "_puts")
+        self.assertIn(("str", "input"), s.args[0].labels)
+
+    def test_frame_slot_from_a_branch_survives_the_other_path(self):
+        # -Onone keeps values in slots; both paths store before the join
+        s = _site([("adrp_add", 8, "cstring", "input"), ("str", 8, 31, 16),
+                   _cbz(0, 3), ("mov", 9, 0), ("str", 9, 31, 16),
+                   ("ldr", 2, 31, 16), ("bl", "_puts")], "_puts")
+        self.assertIn(("str", "input"), s.args[2].labels)
+
+    def test_code_after_a_jump_starts_from_its_branch(self):
+        # the code after "b" is reached only from the cbz, before x2 was set
+        s = _site([_cbz(0, 4), ("adrp_add", 2, "cstring", "stale"), _b(2),
+                   ("bl", "_puts")], "_puts")
+        self.assertEqual(s.args[2].labels, frozenset())
+
+    def test_selector_comes_from_the_path_walked(self):
+        s = _site([("adrp_ldr", 1, "sel", "aaa"), _cbz(0, 3),
+                   ("adrp_ldr", 1, "sel", "zzz"), ("bl", "_objc_msgSend")],
+                  "zzz")
+        self.assertTrue(s.objc)
+
+    def test_backward_branch_does_not_loop(self):
+        m, fn = _fn([("bl", "_puts"), ("word", 0xB5FFFFE0)])  # cbnz x0, -1
+        t = time.monotonic()
+        iosflow.track(m, fn)
+        self.assertLess(time.monotonic() - t, 1)
+
+
+class LocalWriteTest(unittest.TestCase):
+    def test_call_writes_a_local_it_is_given_by_sp(self):
+        # String interpolation: write(to: &buffer) with the buffer on the stack
+        s = _site([("adrp_add", 1, "cstring", "SELECT * FROM t WHERE a='"),
+                   ("word", 0x910043E2),               # add x2, sp, #16
+                   ("bl", _WRITE), ("ldr", 0, 31, 16),
+                   ("bl", "_sqlite3_prepare_v2")], "_sqlite3_prepare_v2")
+        self.assertIn(("str", "SELECT * FROM t WHERE a='"), s.args[0].labels)
+
+    def test_call_writes_a_local_it_is_given_by_fp(self):
+        s = _site([("word", 0x910003FD),               # mov x29, sp
+                   ("word", 0xD10083FF),               # sub sp, sp, #32
+                   ("adrp_add", 1, "cstring", "SELECT * FROM t WHERE a='"),
+                   ("word", 0xD10043A2),               # sub x2, x29, #16
+                   ("bl", _WRITE),
+                   ("word", 0xF85F03A0),               # ldur x0, [x29, #-16]
+                   ("bl", "_sqlite3_prepare_v2")], "_sqlite3_prepare_v2")
+        self.assertIn(("str", "SELECT * FROM t WHERE a='"), s.args[0].labels)
+

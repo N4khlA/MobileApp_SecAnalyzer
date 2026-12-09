@@ -87,6 +87,11 @@ def _all(site: Site):
     return frozenset(out)
 
 
+# an error message that names a secret ("Error reading password ...") does
+# not log the secret
+_ERROR_TEXT = re.compile(r"(?i)\s*(?:error|failed|failure|unable|cannot|could ?not)\b")
+
+
 def _what(labels, pattern=SECRET):
     if is_input(labels):
         return "text-field input"
@@ -234,7 +239,9 @@ def _flow(s: Site, ctx: Ctx):
     a = s.args
     if ctx.app and ((not s.objc and s.callee in _LOGS)
                     or s.callee.startswith(_SWIFT_LOGS)):  # an SDK's own logs aside
-        what = _what(_all(s), _LOG_SECRET)
+        labels = frozenset(lb for lb in _all(s) if not (
+            lb[0] == "str" and _ERROR_TEXT.match(lb[1])))
+        what = _what(labels, _LOG_SECRET)
         if what:
             yield "LOG-001", "%s of %s" % (s.callee.lstrip("_"), what)
     if s.objc and s.callee in _WEB:

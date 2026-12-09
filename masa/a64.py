@@ -64,6 +64,15 @@ def b_target(word: int, pc: int) -> Optional[int]:
     return pc + _signed(word & 0x3FFFFFF, 26) * 4
 
 
+def cond_target(word: int, pc: int) -> Optional[int]:
+    """Target of `b.cond`, `cbz`/`cbnz` (imm19) or `tbz`/`tbnz` (imm14)."""
+    if word & 0xFF000010 == 0x54000000 or word & 0x7E000000 == 0x34000000:
+        return pc + _signed((word >> 5) & 0x7FFFF, 19) * 4
+    if word & 0x7E000000 == 0x36000000:
+        return pc + _signed((word >> 5) & 0x3FFF, 14) * 4
+    return None
+
+
 _BRANCH_REG = {0xD63F0000: "blr", 0xD61F0000: "br", 0xD65F0000: "ret"}
 
 

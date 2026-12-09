@@ -204,9 +204,9 @@
   },
   "INP-001": {
     "fp": 0,
-    "hit": 1,
-    "miss": 1,
-    "tp": 8,
+    "hit": 2,
+    "miss": 0,
+    "tp": 9,
     "unlabelled": 0
   },
   "INP-002": {
@@ -266,10 +266,10 @@
     "unlabelled": 0
   },
   "LOG-001": {
-    "fp": 1,
+    "fp": 4,
     "hit": 7,
     "miss": 0,
-    "tp": 8,
+    "tp": 9,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -287,10 +287,10 @@
     "unlabelled": 0
   },
   "NET-001": {
-    "fp": 111,
+    "fp": 110,
     "hit": 4,
     "miss": 0,
-    "tp": 51,
+    "tp": 52,
     "unlabelled": 0
   },
   "NET-002": {
@@ -365,9 +365,9 @@
   },
   "NET-018": {
     "fp": 0,
-    "hit": 2,
-    "miss": 2,
-    "tp": 27,
+    "hit": 3,
+    "miss": 1,
+    "tp": 28,
     "unlabelled": 0
   },
   "NET-020": {
@@ -535,18 +535,18 @@
     "fp": 0,
     "hit": 4,
     "miss": 0,
-    "tp": 48,
+    "tp": 49,
     "unlabelled": 0
   },
   "STO-006": {
     "fp": 0,
-    "hit": 1,
-    "miss": 1,
-    "tp": 1,
+    "hit": 2,
+    "miss": 0,
+    "tp": 2,
     "unlabelled": 0
   },
   "STO-007": {
-    "fp": 1,
+    "fp": 2,
     "hit": 1,
     "miss": 1,
     "tp": 1,
@@ -554,10 +554,10 @@
   },
   "_documented": {
     "AndroGoat": 23,
-    "DVIA-v2": 8,
+    "DVIA-v2": 10,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,
-    "iGoat-Swift": 7
+    "iGoat-Swift": 10
   }
 }

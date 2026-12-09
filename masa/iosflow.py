@@ -2,7 +2,10 @@
 
 One forward pass over the function's words (not per basic block: Swift
 splits every optional unwrap with a branch, so clearing values at block
-boundaries would lose almost every flow). Each register and frame slot holds
+boundaries would lose almost every flow). A forward branch saves the state
+for its target. There, the saved slots and callee-saved registers join the
+path walked; code that only a jump reaches (after `b` or `ret`) starts from
+the saved state instead. Each register and frame slot holds
 a `Val`: the exact value when only constants built it, a set of labels saying
 where it came from, and the id of the object it is (the pc of the call that
 returned it). Labels are (kind, detail) pairs:
@@ -15,8 +18,10 @@ returned it). Labels are (kind, detail) pairs:
     ("entry", tag)      a parameter the caller gave us, e.g. a URL handler's
 
 A call's result carries the labels of all its arguments, so input reaches a
-sink through bridging, interpolation and formatting calls. Storing into an
-object, or sending it a setter, adds the stored labels to the object.
+sink through bridging, interpolation and formatting calls, and so does a
+local whose address a call receives (Swift interpolation writes its buffer
+that way). Storing into an object, or sending it a setter, adds the stored
+labels to the object.
 """
 
 import re
@@ -118,6 +123,25 @@ def _passed_on(labels: Labels) -> Labels:
 
 def _no_sel(labels: Labels) -> Labels:
     return frozenset(lb for lb in labels if lb[0] != "sel")
+
+
+def _meet(a: Val, b: Val) -> Val:
+    """a, the value on the path just walked, joined with b from a branch.
+    A selector comes from one side only: a's when it has one."""
+    if a == b:
+        return a
+    bl = b.labels
+    if any(k == "sel" for k, _ in a.labels):
+        bl = _no_sel(bl)
+    return Val(a.exact if a.exact == b.exact else None, _cap(a.labels | bl),
+               a.obj if a.obj == b.obj else None)
+
+
+def _merged(old: dict, new: dict) -> dict:
+    out = dict(old)
+    for k, v in new.items():
+        out[k] = _meet(out[k], v) if k in out else v
+    return out
 
 
 def _starts(m):
@@ -291,6 +315,32 @@ class _Pass:
             if b.exact is not None:
                 self.set(base, Val((b.exact + off) & _MASK, b.labels, b.obj))
 
+    # -- branches -----------------------------------------------------------
+    def state(self):
+        return dict(self.regs), dict(self.slots), dict(self.frame)
+
+    def restore(self, saved):
+        """Code only a jump reaches: start from the state saved there."""
+        regs, slots, frame = saved
+        self.regs, self.frame = dict(regs), dict(frame)
+        self.slots, self.obj_slots = {}, {}
+        for k, v in slots.items():
+            self.put_slot(k, v)
+
+    def join(self, saved):
+        """A branch target the walked path also reaches: add the saved slots
+        and callee-saved registers (scratch ones rarely live across)."""
+        regs, slots, _frame = saved
+        for r, v in regs.items():
+            if 19 <= r <= 28:
+                cur = self.regs.get(r)
+                self.regs[r] = Val(None, v.labels, None) if cur is None \
+                    else _meet(cur, v)
+        for k, v in slots.items():
+            cur = self.slots.get(k)
+            self.put_slot(k, Val(None, v.labels, None) if cur is None
+                          else _meet(cur, v))
+
     # -- calls --------------------------------------------------------------
     def call(self, pc: int, callee: str, objc: bool):
         for r in range(7):
@@ -322,6 +372,13 @@ class _Pass:
                 labels |= v.labels
             labels = _passed_on(frozenset(labels)) | {("ret", callee)}
             result = Val(None, _cap(frozenset(labels)), pc)
+            for r in _CLOSURE_REGS:          # a local it is given the address of
+                if r in self.frame:
+                    for off in (0, 8):
+                        k = self.frame[r] + off
+                        v = self.slots.get(k, EMPTY)
+                        self.put_slot(k, v._replace(
+                            labels=_cap(v.labels | result.labels)))
         for r in list(range(1, 19)) + [30]:
             self.regs.pop(r, None)
             self.frame.pop(r, None)
@@ -334,8 +391,24 @@ class _Pass:
     # -- the pass -----------------------------------------------------------
     def run(self, words):
         m, fn = self.m, self.fn
+        pending: Dict[int, tuple] = {}     # branch target -> saved state
+        dead = False                       # the previous word never falls through
         for i, w in enumerate(words):
             pc = fn.start + 4 * i
+            saved = pending.pop(pc, None)
+            if saved is not None and dead:
+                self.restore(saved)
+            elif saved is not None:
+                self.join(saved)
+            br = a64.branch_reg(w)
+            jump = a64.b_target(w, pc)
+            dead = jump is not None or (br is not None and br[0] != "blr")
+            target = jump if jump is not None else a64.cond_target(w, pc)
+            if target is not None and pc < target < fn.end:
+                old = pending.get(target)
+                pending[target] = self.state() if old is None else (
+                    _merged(old[0], self.regs), _merged(old[1], self.slots),
+                    {**old[2], **self.frame})
             t = a64.bl_target(w, pc)
             if t is not None:
                 if t in m.stubs:
@@ -346,12 +419,11 @@ class _Pass:
                 else:
                     self.call(pc, "sub_%x" % t, False)
                 continue
-            br = a64.branch_reg(w)
             if br is not None:
                 if br[0] == "blr":
                     self.call(pc, "blr", False)
                 continue
-            if a64.b_target(w, pc) is not None:
+            if jump is not None:
                 continue
             p = a64.adrp(w, pc)
             if p is not None:
@@ -396,6 +468,9 @@ class _Pass:
                     else:
                         self.set(d, EMPTY)
                         self.frame[d] = self.sp + imm
+                elif n == 29 and self.fp is not None:     # a local below fp
+                    self.set(d, EMPTY)
+                    self.frame[d] = self.fp + imm
                 elif n in self.frame:
                     base = self.frame[n] + imm
                     self.set(d, EMPTY)
