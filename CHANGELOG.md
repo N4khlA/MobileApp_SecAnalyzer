@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-09
+
+iOS value tracking follows both paths of a branch and the strings Swift
+builds through a local buffer. The iOS training apps' documented recall
+rises from 15 to 20 of 26 and iOS precision from 79% to 80%.
+
 ### Changed
 
 - iOS value tracking joins the paths of a branch: where a branch lands, the
