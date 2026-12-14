@@ -182,10 +182,14 @@ class _Pass:
         self.regs: Dict[int, Val] = {}
         for r in entry_regs:
             self.regs[r] = Val(None, frozenset(entry), None)
+        # a closure's context as it arrived: read when copied or loaded
+        # from, not by every Swift call while it sits in x20
+        self.context = self.regs.get(20)
         self.slots: Dict[object, Val] = {}
         self.obj_slots: Dict[int, Set[object]] = {}   # object -> its slots
         self.sp, self.fp = 0, None
         self.frame: Dict[int, int] = {}    # register -> the sp offset it holds
+        self.spilled: Dict[object, int] = {}  # slot -> the local address it holds
         self.stack: Labels = frozenset()
         self.sites: List[Site] = []
         self.closures: List[Tuple[int, Labels]] = []
@@ -294,6 +298,10 @@ class _Pass:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
                     self.put_slot(kk, v)
+                    if r in self.frame:
+                        self.spilled[kk] = self.frame[r]
+                    else:
+                        self.spilled.pop(kk, None)
                     if (base == 31 and access >= 0) or (
                             base in self.frame and kk >= self.sp):  # -O0 varargs
                         self.stack = _cap(self.stack | _no_sel(v.labels))
@@ -307,6 +315,8 @@ class _Pass:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
                     self.set(r, self.slots.get(kk, EMPTY))
+                    if kk in self.spilled:        # a local's address, reloaded
+                        self.frame[r] = self.spilled[kk]
                 elif b.exact is not None:
                     self.set(r, Val(None, self.loaded(b.exact + access + 8 * k),
                                     None))
@@ -378,8 +388,15 @@ class _Pass:
             labels = set(stack)
             # x20 is Swift's self or context: only Swift code reads it
             swift = callee.startswith(("_$s", "sub_")) or callee == "blr"
-            for v in args + ((self.get(20),) if swift else ()):
+            reads20 = swift and self.get(20) != self.context
+            for v in args + ((self.get(20),) if reads20 else ()):
                 labels |= v.labels
+            # a local passed by address (Swift generics take values so)
+            for r in tuple(range(8)) + ((20,) if reads20 else ()):
+                if r in self.frame:
+                    for off in (0, 8):
+                        labels |= self.slots.get(self.frame[r] + off,
+                                                 EMPTY).labels
             labels = _passed_on(frozenset(labels)) | {("ret", callee)}
             if DERIVE.match(callee) or (callee.startswith("sub_") and
                                         int(callee[4:], 16) in self.derived):
@@ -465,6 +482,8 @@ class _Pass:
                         self.sp = self.fp
                 else:
                     self.set(d, self.get(s))
+                    if s in self.frame:           # a local's address, copied
+                        self.frame[d] = self.frame[s]
                 continue
             op = a64.add_imm(w)
             sub = op is None
@@ -565,12 +584,25 @@ def _entry(fn):
     return frozenset([("entry", "openURL")]), regs
 
 
+def _capture_regs(fn) -> Tuple[int, ...]:
+    """Where a closure's captures arrive: a block's in x0 (the block), a
+    Swift closure's in x20 (its context), while the other registers are its
+    own parameters (a completion handler's data, response, error). A C
+    callback or a function without a name keeps all of x0-x7 and x20."""
+    name = fn.name or ""
+    if "block_invoke" in name:
+        return (0,)
+    if "." in name and " " not in name and not name.startswith(("_", "sub_")):
+        return (20,)
+    return _CLOSURE_REGS
+
+
 def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
          ) -> Dict[int, List[Site]]:
     """Call sites of the wanted functions, by function start. A closure that a
     tracked function creates is tracked again with the labels its creator's
-    registers hold on x0-x7 and x20 (depth 3, once per creator and
-    closure)."""
+    registers hold, on the registers its captures arrive in (depth 3, once
+    per creator and closure)."""
     by_start = {f.start: f for f in fns}
     out: Dict[int, List[Site]] = {}
     seen = set()
@@ -584,7 +616,8 @@ def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
             if labels and target in wanted and target in by_start and \
                     (fn.start, target) not in seen:
                 seen.add((fn.start, target))
-                run(by_start[target], labels, _CLOSURE_REGS, depth + 1)
+                run(by_start[target], labels,
+                    _capture_regs(by_start[target]), depth + 1)
 
     for f in fns:
         if f.start in wanted:

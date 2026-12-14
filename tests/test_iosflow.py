@@ -235,10 +235,10 @@ class FlowTest(unittest.TestCase):
 class PrecisionTest(unittest.TestCase):
     _sites = FlowTest._sites
 
-    def _flow(self, cls_methods, extra):
+    def _flow(self, cls_methods, extra, named=()):
         asm = MachOAsm()
         for n, c in extra:
-            asm.function(n, c, stripped=True)
+            asm.function(n, c, stripped=n not in named)
         asm.objc_class("AppDelegate", cls_methods)
         m = macho.parse(asm.build())
         fns = ioscode.functions(m)
@@ -256,6 +256,35 @@ class PrecisionTest(unittest.TestCase):
             [("_c", [("mov_reg", 0, 20), ("bl", "_NSLog"), ("ret",)])])
         self.assertFalse(any(iosflow.is_input(s.args[0].labels)
                              for s in self._sites(sites, "_NSLog")))
+
+    _SWIFT_CLOSURE = "_$s3App2VCC4sendyyFyycfU_"      # App.VC.send, closure
+    _BLOCK = "___10-[VC send]_block_invoke"
+
+    def _closure_sees(self, target, body):
+        # the creator holds input in x0 and x1 and hands `target` on
+        m, fns, sites = self._flow({"save": [
+            ("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+            ("adr", 2, target), ("bl", "_dispatch_async"), ("ret",)]},
+            [(target, body + [("bl", "_NSLog"), ("ret",)])], named=(target,))
+        return any(iosflow.is_input(s.args[0].labels)
+                   for s in self._sites(sites, "_NSLog"))
+
+    def test_swift_closure_parameters_are_not_captures(self):
+        # URLSession's completion closure: x0-x2 are data, response, error
+        self.assertFalse(self._closure_sees(self._SWIFT_CLOSURE, []))
+
+    def test_swift_closure_reads_captures_from_its_context(self):
+        self.assertTrue(self._closure_sees(
+            self._SWIFT_CLOSURE, [("mov_reg", 9, 20), ("ldr", 0, 9, 16)]))
+
+    def test_block_parameters_are_not_captures(self):
+        self.assertFalse(self._closure_sees(self._BLOCK, [("mov_reg", 0, 1)]))
+
+    def test_block_reads_captures_from_the_block(self):
+        self.assertTrue(self._closure_sees(self._BLOCK, [("ldr", 0, 0, 32)]))
+
+    def test_unnamed_closure_keeps_every_register(self):
+        self.assertTrue(self._closure_sees("_c", [("mov_reg", 0, 1)]))
 
     def test_key_derivation_helper_returns_derived_data(self):
         # pbkdf2(password:) hands the bytes to a closure that jumps to the
@@ -294,6 +323,20 @@ class PrecisionTest(unittest.TestCase):
         s = _site([("adrp_add", 20, "cstring", "input"),
                    ("bl", "_$s3App4UserC4nameSSvg"), ("bl", "_puts")], "_puts")
         self.assertIn(("str", "input"), s.args[0].labels)
+
+    def test_closure_context_is_not_read_by_a_swift_call(self):
+        # DVIA's URLSession completion closure keeps its creator's context in
+        # x20 without reading it; a Swift helper it calls does not see it
+        m, fn = _fn([("bl", "_$s3App4JSONV5parseSSyF"), ("bl", "_puts")])
+        sites, _ = iosflow.track(m, fn, frozenset([("ret", "text")]), (20,))
+        s = [x for x in sites if x.callee == "_puts"][0]
+        self.assertFalse(iosflow.is_input(s.args[0].labels))
+
+    def test_closure_context_read_explicitly_is_tracked(self):
+        m, fn = _fn([("mov_reg", 9, 20), ("ldr", 0, 9, 16), ("bl", "_puts")])
+        sites, _ = iosflow.track(m, fn, frozenset([("ret", "text")]), (20,))
+        s = [x for x in sites if x.callee == "_puts"][0]
+        self.assertTrue(iosflow.is_input(s.args[0].labels))
 
     def test_type_metadata_accessor_result_is_not_data(self):
         s = _site([("adrp_add", 20, "cstring", "input"),
@@ -400,6 +443,36 @@ class LocalWriteTest(unittest.TestCase):
         # String interpolation: write(to: &buffer) with the buffer on the stack
         s = _site([("adrp_add", 1, "cstring", "SELECT * FROM t WHERE a='"),
                    ("word", 0x910043E2),               # add x2, sp, #16
+                   ("bl", _WRITE), ("ldr", 0, 31, 16),
+                   ("bl", "_sqlite3_prepare_v2")], "_sqlite3_prepare_v2")
+        self.assertIn(("str", "SELECT * FROM t WHERE a='"), s.args[0].labels)
+
+    def test_call_reads_a_local_it_is_given(self):
+        # appendInterpolation(_:) takes the value by address (x0) and
+        # appends it to the buffer whose address is in x20
+        s = _site([("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+                   ("str", 0, 31, 32), ("mov", 1, 0),
+                   ("word", 0x910083E0),               # add x0, sp, #32
+                   ("word", 0x910043F4),               # add x20, sp, #16
+                   ("bl", "_$ss26DefaultStringInterpolationV06appendC0yyxs06"
+                          "CustomB11ConvertibleRzs20TextOutputStreamableRzlF"),
+                   ("ldr", 2, 31, 16), ("bl", "_puts")], "_puts")
+        self.assertIn(("ret", "text"), s.args[2].labels)
+
+    def test_local_address_survives_a_register_copy(self):
+        # -Onone: sub x9, x29, #k; mov x20, x9; then x20 is the buffer
+        s = _site([("adrp_add", 1, "cstring", "SELECT * FROM t WHERE a='"),
+                   ("word", 0x910043E9),               # add x9, sp, #16
+                   ("mov_reg", 20, 9), ("mov", 9, 0),
+                   ("bl", _WRITE), ("ldr", 0, 31, 16),
+                   ("bl", "_sqlite3_prepare_v2")], "_sqlite3_prepare_v2")
+        self.assertIn(("str", "SELECT * FROM t WHERE a='"), s.args[0].labels)
+
+    def test_local_address_survives_a_spill(self):
+        # -Onone spills the buffer's address and reloads it before each call
+        s = _site([("adrp_add", 1, "cstring", "SELECT * FROM t WHERE a='"),
+                   ("word", 0x910043E9),               # add x9, sp, #16
+                   ("str", 9, 31, 48), ("mov", 9, 0), ("ldr", 20, 31, 48),
                    ("bl", _WRITE), ("ldr", 0, 31, 16),
                    ("bl", "_sqlite3_prepare_v2")], "_sqlite3_prepare_v2")
         self.assertIn(("str", "SELECT * FROM t WHERE a='"), s.args[0].labels)

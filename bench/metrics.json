@@ -269,7 +269,7 @@
     "fp": 1,
     "hit": 7,
     "miss": 0,
-    "tp": 9,
+    "tp": 10,
     "unlabelled": 0
   },
   "NAT-007": {
@@ -365,9 +365,9 @@
   },
   "NET-018": {
     "fp": 0,
-    "hit": 3,
-    "miss": 1,
-    "tp": 28,
+    "hit": 4,
+    "miss": 0,
+    "tp": 29,
     "unlabelled": 0
   },
   "NET-020": {
@@ -554,7 +554,7 @@
   },
   "_documented": {
     "AndroGoat": 23,
-    "DVIA-v2": 10,
+    "DVIA-v2": 12,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,

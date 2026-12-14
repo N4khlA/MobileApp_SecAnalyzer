@@ -465,3 +465,41 @@ Documented weaknesses still missed, and why:
 - DVIA LOG-001: the logged `user` object is built in a helper.
 - DVIA NET-018: the field text is lost before `loadHTMLString:baseURL:`;
   not yet traced.
+
+## iOS values passed by address (2026-12-14)
+
+Two documented DVIA weaknesses were missed because Swift's string
+interpolation takes the value by address: `appendInterpolation(_:)` gets a
+pointer to a local in x0 and the buffer's address in x20, and the -Onone
+code spills that address to the stack and reloads it before each call. A
+call now reads the locals whose addresses its arguments hold, and a local's
+address survives a register copy and a spill. Both new findings are tp:
+
+- NET-018 `ClientSideInjectionDetailViewController.textFieldShouldReturn`:
+  `"Hello \(name), I am inside a WebView!"` built from the field and loaded
+  with `loadHTMLString:baseURL:`.
+- LOG-001 `DeviceLogsViewController.signupTapped`: prints the sign-up
+  fields.
+
+The change brought back the `TransportLayerProtectionViewController`
+completion-closure print (fp). Its cause was the closure's entry state:
+every register carried its creator's labels, so the handler's own
+parameters (data, response, error) looked like text-field input, and x20,
+which the closure only saved, leaked into each Swift call's result. A
+closure now gets its creator's labels where its captures arrive (x20 for a
+Swift closure, x0 for a block; all of x0-x7 and x20 when the function has
+no name), and the context in x20 counts only when the closure copies or
+loads from it.
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 10 of 13 | 46 | 43/46 |
+| DVIA-v2 | 12 of 13 | 87 | 63/87 |
+
+iOS precision is 80% (115/143); documented recall on the training apps is
+81 of 85. LOG-001 is at 91% (10/11) and NET-018 at 100%. Android is
+unchanged. The earlier note on DVIA LOG-001 (a `user` built in a helper)
+was wrong: the field text reached the print by address. Still missed:
+iGoat CRY-008 and DVIA CRY-003 (values handed to a helper function), and
+iGoat NET-001 (the token URL) and STO-007 (the plist write), which were
+missed before these changes too.

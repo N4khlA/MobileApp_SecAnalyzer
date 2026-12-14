@@ -6,6 +6,18 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- iOS value tracking follows values Swift passes by address (string
+  interpolation, generic calls), including addresses copied between
+  registers or spilled to the stack. It now finds DVIA's web view injection
+  (NET-018) and device logs (LOG-001): documented recall on the training
+  apps rises from 79 to 81 of 85.
+- A closure gets its creator's labels only where its captures arrive (x20
+  for a Swift closure, x0 for a block), and its context in x20 counts only
+  when the closure reads it, so a completion handler's own parameters are
+  no longer taken for input.
+
 ## [2.8.0] - 2026-12-09
 
 iOS value tracking follows both paths of a branch and the strings Swift
