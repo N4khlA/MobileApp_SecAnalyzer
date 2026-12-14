@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-14
+
+iOS value tracking follows values Swift passes by address and reads a
+closure's captures where they arrive. DVIA's web view injection and device
+logs are now found, with no new false positive.
+
 ### Changed
 
 - iOS value tracking follows values Swift passes by address (string
