@@ -536,3 +536,35 @@ credentials, so a code-flow rule cannot see it.
 
 Still missed: iGoat CRY-008 and DVIA CRY-003 (values handed into a
 helper's parameters), and iGoat STO-007 (above).
+
+## iOS 32-bit locals and integer conversions (2026-12-17)
+
+The note above on DVIA CRY-003 was wrong: `kCCPRFHmacAlgSHA1` is a
+constant inside the function that calls `CCKeyDerivationPBKDF`
+(`BrokenCryptographyPinDetailsViewController.pbkdf2`), not a helper's
+parameter. Two steps lost it: `UInt32(_:)` (a generic
+`FixedWidthInteger.init`) reads the 1 by address and writes its result
+through x8, and the -Onone code then keeps it in 32-bit locals
+(`stur w8` / `ldur w5`), which the pass did not model. Both are now
+followed. The one new finding is tp:
+
+- CRY-003 `BrokenCryptographyPinDetailsViewController.pbkdf2`:
+  `CCKeyDerivationPBKDF` with HMAC-SHA1.
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 11 of 13 | 47 | 44/47 |
+| DVIA-v2 | 13 of 13 | 88 | 64/88 |
+
+No other finding changed on the four iOS apps. iOS precision is 81%
+(117/145); overall precision 87% (1493/1722); documented recall on the
+training apps is 83 of 85. Android is unchanged.
+
+iGoat CRY-008 traced: the key literal reaches the helper `sub_1000ec6f4`
+in x3/x4, and `CCCrypt` sits four closures down (`withUnsafeMutableBytes`
+and three `withUnsafeBytes`), one past the closure depth. Passing the
+caller's literals into the helper and one more closure level finds it, but
+only through the closures' contexts, which the pass holds as one label
+set: every `CCCrypt` argument then carries both literals, and a CRY-006
+("IV from a literal") false positive comes with it. Not shipped; it needs
+closure contexts tracked per field.

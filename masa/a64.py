@@ -170,6 +170,23 @@ def mem64(word: int) -> Optional[Tuple[str, Tuple[int, ...], int, int, str]]:
     return pair[0], (rt, (word >> 10) & 31), rn, off, pair[1]
 
 
+def mem32(word: int) -> Optional[Tuple[str, Tuple[int, ...], int, int, str]]:
+    """32-bit loads and stores of general registers (w), as mem64 gives
+    them; sign-extending loads and pairs aside."""
+    rt, rn = word & 31, (word >> 5) & 31
+    top = word & 0xFFC00000
+    if top in (0xB9000000, 0xB9400000):
+        op = "str" if top == 0xB9000000 else "ldr"
+        return op, (rt,), rn, ((word >> 10) & 0xFFF) * 4, "offset"
+    if word & 0xFFA00000 == 0xB8000000:            # unscaled, pre, post
+        mode = {0: "offset", 1: "post", 3: "pre"}.get((word >> 10) & 3)
+        if mode is None:
+            return None
+        op = "ldr" if word & 0x00400000 else "str"
+        return op, (rt,), rn, _signed((word >> 12) & 0x1FF, 9), mode
+    return None
+
+
 _MOV_WIDE32 = {0x12800000: "n", 0x52800000: "z", 0x72800000: "k"}
 
 

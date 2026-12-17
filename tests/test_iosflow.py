@@ -354,6 +354,36 @@ class PrecisionTest(unittest.TestCase):
         self.assertTrue(iosflow.is_input(s.args[0].labels))
 
 
+_INT_INIT = "_$sSUss17FixedWidthIntegerRzrlEyxqd__cSzRd__lufC"
+
+
+class IntWidthTest(unittest.TestCase):
+    """DVIA's pbkdf2 converts kCCPRFHmacAlgSHA1 with UInt32(_:) and keeps it
+    in 32-bit locals before CCKeyDerivationPBKDF reads it in w5."""
+
+    def test_32bit_slot_keeps_the_low_word(self):
+        s = _site([("mov", 8, 0x100000001),
+                   ("str", 8, 31, 16),
+                   ("word", 0xB94013E5),               # ldr w5, [sp, #16]
+                   ("word", 0xB90023E5),               # str w5, [sp, #32]
+                   ("word", 0xB94023E5),               # ldr w5, [sp, #32]
+                   ("bl", "_CCKeyDerivationPBKDF")], "_CCKeyDerivationPBKDF")
+        self.assertEqual(s.args[5].exact, 1)
+
+    def test_integer_conversion_by_address_keeps_the_value(self):
+        s = _site([("word", 0x910043FD),               # add x29, sp, #16
+                   ("word", 0x52800028),               # mov w8, #1
+                   ("word", 0xF81803A8),               # stur x8, [x29, #-128]
+                   ("word", 0xD10203A0),               # sub x0, x29, #128
+                   ("word", 0xD101D3A8),               # sub x8, x29, #116
+                   ("bl", _INT_INIT),
+                   ("word", 0xB858C3A8),               # ldur w8, [x29, #-116]
+                   ("word", 0xB81343A8),               # stur w8, [x29, #-204]
+                   ("word", 0xB85343A5),               # ldur w5, [x29, #-204]
+                   ("bl", "_CCKeyDerivationPBKDF")], "_CCKeyDerivationPBKDF")
+        self.assertEqual(s.args[5].exact, 1)
+
+
 class ReturnTest(PrecisionTest):
     """An app function's result carries the literals it returns (iGoat
     builds its token URL in a helper and calls URL(string:) on the result)."""

@@ -5,57 +5,57 @@ masa 2.8.1, scanned without a decompiler (dex and binary strings, resources, man
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 98% (80/82) |
-| Precision (labelled findings) | 87% (1492/1721) |
+| Precision (labelled findings) | 87% (1493/1722) |
 | Findings not labelled yet | 6 |
-| Documented weaknesses found (training apps) | 96% (82/85), and 37 more no rule covers |
+| Documented weaknesses found (training apps) | 98% (83/85), and 37 more no rule covers |
 
 ## Apps
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 93 | complete | 4.9 |
+| InsecureBankv2 | vulnerable | 93 | complete | 5.0 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.7 |
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.7 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
-| AndroGoat | vulnerable | 36 | complete | 9.5 |
-| OVAA | vulnerable | 34 | complete | 8.6 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 3.2 |
-| InsecureShop | vulnerable | 45 | complete | 9.0 |
-| de.danoeh.antennapod | clean | 44 | complete | 18.2 |
-| org.schabi.newpipe | clean | 64 | complete | 22.8 |
-| org.tasks | clean | 75 | complete | 28.2 |
-| eu.faircode.email | clean | 84 | complete | 43.1 |
-| com.fsck.k9 | clean | 43 | complete | 15.6 |
-| org.fossify.notes | clean | 20 | complete | 6.6 |
-| com.github.libretube | clean | 65 | complete | 7.9 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 5.8 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 21.2 |
-| org.connectbot | clean | 21 | complete | 12.8 |
-| eu.siacs.conversations | clean | 60 | complete | 22.0 |
-| eu.faircode.netguard | clean | 19 | complete | 4.7 |
-| at.bitfire.davdroid | clean | 45 | complete | 38.0 |
-| org.fdroid.fdroid | clean | 48 | complete | 39.9 |
-| org.kde.kdeconnect_tp | clean | 57 | complete | 17.8 |
-| me.zhanghai.android.files | clean | 31 | complete | 11.5 |
-| com.amaze.filemanager | clean | 52 | complete | 13.5 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 41.2 |
+| AndroGoat | vulnerable | 36 | complete | 8.7 |
+| OVAA | vulnerable | 34 | complete | 6.9 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 2.4 |
+| InsecureShop | vulnerable | 45 | complete | 5.2 |
+| de.danoeh.antennapod | clean | 44 | complete | 10.5 |
+| org.schabi.newpipe | clean | 64 | complete | 16.9 |
+| org.tasks | clean | 75 | complete | 29.8 |
+| eu.faircode.email | clean | 84 | complete | 44.2 |
+| com.fsck.k9 | clean | 43 | complete | 15.4 |
+| org.fossify.notes | clean | 20 | complete | 6.7 |
+| com.github.libretube | clean | 65 | complete | 9.2 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 5.6 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 18.2 |
+| org.connectbot | clean | 21 | complete | 8.8 |
+| eu.siacs.conversations | clean | 60 | complete | 12.8 |
+| eu.faircode.netguard | clean | 19 | complete | 2.3 |
+| at.bitfire.davdroid | clean | 45 | complete | 15.1 |
+| org.fdroid.fdroid | clean | 48 | complete | 17.9 |
+| org.kde.kdeconnect_tp | clean | 57 | complete | 10.7 |
+| me.zhanghai.android.files | clean | 31 | complete | 9.7 |
+| com.amaze.filemanager | clean | 52 | complete | 12.6 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 37.4 |
 | org.quantumbadger.redreader | clean | 31 | complete | 7.7 |
-| com.aurora.store | clean | 25 | complete | 9.4 |
+| com.aurora.store | clean | 25 | complete | 9.2 |
 | de.dennisguse.opentracks | clean | 43 | complete | 12.8 |
-| org.joinmastodon.android | clean | 18 | complete | 3.0 |
-| org.fossify.messages | clean | 26 | complete | 7.2 |
+| org.joinmastodon.android | clean | 18 | complete | 3.4 |
+| org.fossify.messages | clean | 26 | complete | 6.9 |
 | dev.imranr.obtainium.fdroid | clean | 71 | complete | 13.0 |
-| org.jellyfin.mobile | clean | 14 | complete | 8.6 |
-| com.github.gotify | clean | 16 | complete | 9.8 |
-| org.isoron.uhabits | clean | 22 | complete | 6.6 |
-| com.standardnotes | clean | 47 | complete | 76.5 |
-| org.jitsi.meet | clean | 36 | complete | 39.1 |
-| com.foxdebug.acode | clean | 70 | complete | 81.4 |
-| com.logseq.app | clean | 75 | complete | 79.1 |
-| iGoat-Swift | vulnerable | 47 | complete | 11.7 |
-| DVIA-v2 | vulnerable | 87 | complete | 30.3 |
-| UnCrackable-iOS-L2 | hardened | 6 | complete | 0.2 |
+| org.jellyfin.mobile | clean | 14 | complete | 8.3 |
+| com.github.gotify | clean | 16 | complete | 9.6 |
+| org.isoron.uhabits | clean | 22 | complete | 6.5 |
+| com.standardnotes | clean | 47 | complete | 110.6 |
+| org.jitsi.meet | clean | 36 | complete | 70.5 |
+| com.foxdebug.acode | clean | 70 | complete | 82.2 |
+| com.logseq.app | clean | 75 | complete | 82.3 |
+| iGoat-Swift | vulnerable | 47 | complete | 10.0 |
+| DVIA-v2 | vulnerable | 88 | complete | 18.3 |
+| UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
 
@@ -68,7 +68,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | DamnVulnerableBank | 5 | 0 | 0 |
 | InsecureShop | 18 | 0 | 1 |
 | iGoat-Swift | 11 | 2 | 13 |
-| DVIA-v2 | 12 | 1 | 13 |
+| DVIA-v2 | 13 | 0 | 13 |
 
 ### AndroGoat
 
@@ -113,7 +113,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 
 ### DVIA-v2
 
-- missed: Broken cryptography: PIN hashed with SHA-1 (CRY-003)
 - out of reach: Local data storage: keychain: kSecAttrAccessibleWhenUnlocked, readable on a jailbroken device; STO-008 covers only the Always classes
 - out of reach: Local data storage: WebKit cache: responses cached in Cache.db; no rule
 - out of reach: Local data storage: Realm in clear: an unencrypted Realm file; no rule covers Realm
@@ -152,7 +151,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | CFG-014 | Hybrid App Web Layer Without a Content-Security-Policy | - | 100% (2/2) | 0 |
 | CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (39/39) | 0 |
 | CRY-002 | MD5 Hash Function | 100% (1/1) | 100% (33/33) | 0 |
-| CRY-003 | SHA-1 Hash Function | 100% (1/1) | 100% (32/32) | 0 |
+| CRY-003 | SHA-1 Hash Function | 100% (1/1) | 100% (33/33) | 0 |
 | CRY-004 | RC4 Stream Cipher | - | 100% (30/30) | 0 |
 | CRY-005 | ECB Encryption Mode | 100% (1/1) | 84% (21/25) | 0 |
 | CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 95% (18/19) | 0 |

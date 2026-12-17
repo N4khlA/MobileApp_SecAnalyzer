@@ -143,7 +143,7 @@
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 32,
+    "tp": 33,
     "unlabelled": 0
   },
   "CRY-004": {
@@ -554,7 +554,7 @@
   },
   "_documented": {
     "AndroGoat": 23,
-    "DVIA-v2": 12,
+    "DVIA-v2": 13,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,

@@ -13,6 +13,10 @@ semantic versioning.
   iGoat's credentials sent to `http://localhost:8080/igoat/token` (NET-001),
   a URL built in a helper: documented recall on the training apps rises
   from 81 to 82 of 85, with no new false positive.
+- iOS value tracking keeps values held in 32-bit registers and locals, and
+  through Swift's integer conversions (`UInt32(kCCPRFHmacAlgSHA1)`). It now
+  finds DVIA's PIN derived with HMAC-SHA1 (CRY-003): documented recall on
+  the training apps rises to 83 of 85.
 
 ## [2.8.1] - 2026-12-14
 

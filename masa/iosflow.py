@@ -59,6 +59,8 @@ OPEN_URL = re.compile(r"application:(?:open|handleOpen)URL:|scene:openURLContext
                       r"|\.application\.open\.|\.scene\.openURLContexts")
 _CLOSURE_REGS = tuple(range(8)) + (20,)
 _CLOSURE_DEPTH = 3
+# FixedWidthInteger.init<T: BinaryInteger>(_:), e.g. UInt32(kCCPRFHmacAlgSHA1)
+_INT_INIT = re.compile(r"_\$s\w*FixedWidthInteger\w*xqd__cSzRd__lufC$")
 
 
 # calls whose result is derived data (a hash, a key, ciphertext), not input
@@ -291,8 +293,13 @@ class _Pass:
             return self.frame[base] + off
         return None
 
-    def mem(self, op, regs, base, off, mode):
+    def mem(self, op, regs, base, off, mode, width=8):
         access = 0 if mode == "post" else off
+
+        def low(v: Val) -> Val:             # a w register: the low word
+            if width == 4 and v.exact is not None:
+                return v._replace(exact=v.exact & 0xFFFFFFFF)
+            return v
         if base == 31 and mode != "offset":
             if mode == "pre":
                 self.sp += off
@@ -302,7 +309,7 @@ class _Pass:
             small = self.swift_pair(self.get(regs[0]), self.get(regs[1])) \
                 if op == "stp" and 31 not in regs else frozenset()
             for k, r in enumerate(regs):
-                v = self.get(r) if r != 31 else EMPTY
+                v = low(self.get(r)) if r != 31 else EMPTY
                 if small:
                     v = v._replace(labels=_cap(v.labels | small))
                 if key is not None:
@@ -325,7 +332,7 @@ class _Pass:
                 if key is not None:
                     kk = key + 8 * k if isinstance(key, int) else \
                         ("fp", key[1] + 8 * k)
-                    self.set(r, self.slots.get(kk, EMPTY))
+                    self.set(r, low(self.slots.get(kk, EMPTY)))
                     if kk in self.spilled:        # a local's address, reloaded
                         self.frame[r] = self.spilled[kk]
                 elif b.exact is not None:
@@ -416,6 +423,10 @@ class _Pass:
             if self.returns is not None and callee.startswith("sub_"):
                 labels |= self.returns(int(callee[4:], 16))
             result = Val(None, _cap(frozenset(labels)), pc)
+            if _INT_INIT.match(callee) and 0 in self.frame and 8 in self.frame:
+                # UInt32(x): the value by address in, the result through x8
+                v = self.slots.get(self.frame[0], EMPTY)
+                self.put_slot(self.frame[8], Val(v.exact, v.labels, None))
             for r in _CLOSURE_REGS:          # a local it is given the address of
                 if r in self.frame:
                     for off in (0, 8):
@@ -571,6 +582,10 @@ class _Pass:
                 self.mem(*mm)
                 continue
             if a64.ldr_imm64(w) is not None:      # covered by mem64
+                continue
+            mm = a64.mem32(w)
+            if mm is not None:
+                self.mem(*mm, width=4)
                 continue
             for r in _clobbered(w):
                 self.regs.pop(r, None)
