@@ -354,6 +354,37 @@ class PrecisionTest(unittest.TestCase):
         self.assertTrue(iosflow.is_input(s.args[0].labels))
 
 
+class ReturnTest(PrecisionTest):
+    """An app function's result carries the literals it returns (iGoat
+    builds its token URL in a helper and calls URL(string:) on the result)."""
+
+    def test_helper_returns_its_literal(self):
+        m, fns, sites = self._flow({"go": [
+            ("call", "_url"), ("bl", "_NSURLWithString"), ("ret",)]},
+            [("_url", [("adrp_add", 0, "cstring", "http://x.test/token?u="),
+                       ("ret",)])])
+        s = self._sites(sites, "_NSURLWithString")[0]
+        self.assertIn(("str", "http://x.test/token?u="), s.args[0].labels)
+
+    def test_helper_input_is_not_returned(self):
+        # only literals come back: what a helper reads itself is its own
+        m, fns, sites = self._flow({"go": [
+            ("call", "_read"), ("bl", "_NSLog"), ("ret",)]},
+            [("_read", [("adrp_ldr", 1, "sel", "text"),
+                        ("bl", "_objc_msgSend"), ("ret",)])])
+        s = self._sites(sites, "_NSLog")[0]
+        self.assertFalse(iosflow.is_input(s.args[0].labels))
+
+    def test_literal_only_passed_through_is_not_returned(self):
+        # a literal the helper hands to a call and drops stays behind
+        m, fns, sites = self._flow({"go": [
+            ("call", "_log"), ("bl", "_NSLog"), ("ret",)]},
+            [("_log", [("adrp_add", 0, "cstring", "password reset"),
+                       ("bl", "_puts"), ("mov", 0, 0), ("ret",)])])
+        s = self._sites(sites, "_NSLog")[0]
+        self.assertNotIn(("str", "password reset"), s.args[0].labels)
+
+
 if __name__ == "__main__":
     unittest.main()
 

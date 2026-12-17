@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- iOS value tracking: a call to one of the binary's own functions gets the
+  string literals that function returns (one level deep). It now finds
+  iGoat's credentials sent to `http://localhost:8080/igoat/token` (NET-001),
+  a URL built in a helper: documented recall on the training apps rises
+  from 81 to 82 of 85, with no new false positive.
+
 ## [2.8.1] - 2026-12-14
 
 iOS value tracking follows values Swift passes by address and reads a

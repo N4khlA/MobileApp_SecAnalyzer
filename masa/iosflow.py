@@ -173,8 +173,17 @@ def _clobbered(w: int):
     return []
 
 
+def _returned(x0: Val, x1: Val) -> Set[Tuple[str, str]]:
+    """The literals a function returns: x0's, and x1's when it is the other
+    half of a Swift pair, not a call's result that x0 has moved away from
+    (a C helper returning a status after a call)."""
+    vals = (x0,) if x1.obj is not None and x1.obj != x0.obj else (x0, x1)
+    return {lb for v in vals for lb in v.labels if lb[0] == "str"}
+
+
 class _Pass:
-    def __init__(self, m, fn, entry, entry_regs, derived=frozenset()):
+    def __init__(self, m, fn, entry, entry_regs, derived=frozenset(),
+                 returns=None):
         from .ioscode import _cstring_starts
         self.m, self.fn = m, fn
         self.cstrs = _cstring_starts(m)
@@ -194,6 +203,8 @@ class _Pass:
         self.sites: List[Site] = []
         self.closures: List[Tuple[int, Labels]] = []
         self.derived = derived             # starts of functions that hash or encrypt
+        self.returns = returns             # start -> literals a function returns
+        self.returned: Set[Tuple[str, str]] = set()   # literals this one returns
 
     # -- values -------------------------------------------------------------
     def get(self, r: int) -> Val:
@@ -402,6 +413,8 @@ class _Pass:
                                         int(callee[4:], 16) in self.derived):
                 labels = frozenset(lb for lb in labels
                                    if not is_input(frozenset([lb])))
+            if self.returns is not None and callee.startswith("sub_"):
+                labels |= self.returns(int(callee[4:], 16))
             result = Val(None, _cap(frozenset(labels)), pc)
             for r in _CLOSURE_REGS:          # a local it is given the address of
                 if r in self.frame:
@@ -453,6 +466,8 @@ class _Pass:
             if br is not None:
                 if br[0] == "blr":
                     self.call(pc, "blr", False)
+                elif br[0] == "ret":
+                    self.returned |= _returned(self.get(0), self.get(1))
                 continue
             if jump is not None:
                 continue
@@ -562,15 +577,16 @@ class _Pass:
 
 
 def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = (),
-          derived: FrozenSet[int] = frozenset()
+          derived: FrozenSet[int] = frozenset(), returns=None
           ) -> Tuple[List[Site], List[Tuple[int, Labels]]]:
     """The call sites of fn, with what each argument may hold, and the
     closures fn creates (target address, labels its registers hold when it
     does: captures and the context travel in registers, while the frame's
     other slots stay behind). A call to a function in derived (it hashes or
-    encrypts) returns derived data, not input."""
+    encrypts) returns derived data, not input. returns, if given, maps a
+    function's start to the literals it returns, added to a call's result."""
     from .ioscode import _words
-    p = _Pass(m, fn, entry, entry_regs, derived)
+    p = _Pass(m, fn, entry, entry_regs, derived, returns)
     p.run(_words(m, fn.start, fn.end))
     return p.sites, p.closures
 
@@ -602,13 +618,27 @@ def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
     """Call sites of the wanted functions, by function start. A closure that a
     tracked function creates is tracked again with the labels its creator's
     registers hold, on the registers its captures arrive in (depth 3, once
-    per creator and closure)."""
+    per creator and closure). A call to a function of the binary gets the
+    literals that function returns (one level: a helper building a URL)."""
+    from .ioscode import _words
     by_start = {f.start: f for f in fns}
     out: Dict[int, List[Site]] = {}
     seen = set()
+    returned: Dict[int, Labels] = {}
+
+    def returns(start) -> Labels:
+        if start not in returned:
+            fn = by_start.get(start)
+            if fn is None:
+                returned[start] = frozenset()
+            else:
+                p = _Pass(m, fn, frozenset(), (), derived)
+                p.run(_words(m, fn.start, fn.end))
+                returned[start] = frozenset(p.returned)
+        return returned[start]
 
     def run(fn, entry, regs, depth):
-        sites, closures = track(m, fn, entry, regs, derived)
+        sites, closures = track(m, fn, entry, regs, derived, returns)
         out.setdefault(fn.start, []).extend(sites)
         if depth >= _CLOSURE_DEPTH:
             return

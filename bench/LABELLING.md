@@ -503,3 +503,36 @@ was wrong: the field text reached the print by address. Still missed:
 iGoat CRY-008 and DVIA CRY-003 (values handed to a helper function), and
 iGoat NET-001 (the token URL) and STO-007 (the plist write), which were
 missed before these changes too.
+
+## iOS values returned by a helper (2026-12-17)
+
+iGoat NET-001 (`localhost:8080/igoat/token`) was lost at a call into the
+app's own code. `RemoteAuthenticationExerciseVC` builds
+`"http://localhost:8080/igoat/token?username=\(u)&password=\(p)"` in a
+helper (`sub_1000dee34`) and calls `URL(string:)` on its result; the pass
+gave that result the helper's name and arguments but not the literal it
+returns. A call to one of the binary's own functions now also gets the
+string literals that function returns in x0/x1 (one level deep; x1 only
+when it is the other half of a Swift pair, not a stale call result). The
+one new finding is tp:
+
+- NET-001 `RemoteAuthenticationExerciseVC`: `URL(string:)` with
+  `http://localhost:8080/igoat/token?username=`.
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 11 of 13 | 47 | 44/47 |
+| DVIA-v2 | 12 of 13 | 87 | 63/87 |
+
+No other finding changed on the four iOS apps. iOS precision is 81%
+(116/144); overall precision 87% (1492/1721); documented recall on the
+training apps is 82 of 85. Android is unchanged.
+
+iGoat STO-007 (`Credentials.plist`) was traced and the earlier cause
+holds: the plist ships in the bundle with `User` and `Password` keys, and
+the code only copies it to Documents (`copyItemAtPath:toPath:error:`) and
+reads it back (`initWithContentsOfFile:`). No write ever receives the
+credentials, so a code-flow rule cannot see it.
+
+Still missed: iGoat CRY-008 and DVIA CRY-003 (values handed into a
+helper's parameters), and iGoat STO-007 (above).

@@ -290,7 +290,7 @@
     "fp": 110,
     "hit": 4,
     "miss": 0,
-    "tp": 52,
+    "tp": 53,
     "unlabelled": 0
   },
   "NET-002": {
@@ -558,6 +558,6 @@
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,
-    "iGoat-Swift": 10
+    "iGoat-Swift": 11
   }
 }
