@@ -202,7 +202,10 @@
     "236fe51ec677": "fp",
     "7fe2ae35a4da": "tp",
     "090832336576": "tp",
-    "5980d6abcfb0": "tp"
+    "5980d6abcfb0": "tp",
+    "0753ef0898e2": "tp",
+    "2307cb2a010b": "tp",
+    "b48b8944fb09": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

@@ -24,6 +24,12 @@ semantic versioning.
   one of the app's functions are followed into it; and closures are
   followed four levels deep. It finds iGoat's literal IV (CRY-006), with no
   new false positive; scans of the iOS training apps take about 15% longer.
+- iOS value tracking follows literals through instance variables: a load
+  of a property (through its Objective-C ivar offset variable) gets the
+  literals any method of the app stores there. It finds iGoat's hardcoded
+  encryption key, set in `init` and read by the method that encrypts
+  (CRY-008), and two endpoint URLs kept in properties (NET-001): documented
+  recall on the training apps rises to 84 of 85.
 
 ## [2.8.1] - 2026-12-14
 

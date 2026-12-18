@@ -434,6 +434,55 @@ class HelperArgsTest(PrecisionTest):
         self.assertNotIn(("str", "abcdefghijklmnop"), self._arg(sites, "_CCCrypt", 5))
 
 
+class IvarTest(unittest.TestCase):
+    """A literal one method stores into an instance variable reaches the
+    methods that read it (iGoat's init sets self.key = "myencrytionkey";
+    the method that encrypts reads self.key)."""
+    _arg = ContextTest._arg
+    _sites = FlowTest._sites
+
+    def _flow(self, methods, ivars=("key", "note")):
+        asm = MachOAsm()
+        asm.objc_class("VC", methods, ivars=ivars)
+        m = macho.parse(asm.build())
+        fns = ioscode.functions(m)
+        return m, iosflow.flow(m, fns, {f.start for f in fns})
+
+    _STORE = [("swift_str", 9, "myencrytionkey"),
+              ("adrp_ldr", 8, "ivar", "VC.key"),
+              ("word", 0x8B080008),                 # add x8, x0, x8
+              ("stp", 9, 10, 8, 0), ("ret",)]
+
+    def _read(self, ivar="VC.key"):
+        return [("adrp_ldr", 8, "ivar", ivar),
+                ("word", 0x8B080268),               # add x8, x19, x8
+                ("ldp", 0, 1, 8, 0), ("bl", "_puts"), ("ret",)]
+
+    def test_offset_variables_are_named(self):
+        asm = MachOAsm()
+        asm.objc_class("VC", {"go": [("ret",)]}, ivars=["key", "note"])
+        m = macho.parse(asm.build())
+        self.assertEqual(sorted(m.ivars.values()), ["VC.key", "VC.note"])
+
+    def test_literal_stored_in_init_reaches_a_reader(self):
+        m, sites = self._flow({"init": self._STORE, "go": self._read()})
+        self.assertIn(("str", "myencrytionkey"), self._arg(sites, "_puts", 0))
+
+    def test_other_ivar_holds_nothing(self):
+        m, sites = self._flow({"init": self._STORE,
+                               "go": self._read("VC.note")})
+        self.assertEqual(self._arg(sites, "_puts", 0), frozenset())
+
+    def test_input_stored_in_an_ivar_is_not_carried(self):
+        m, sites = self._flow({
+            "save": [("adrp_ldr", 1, "sel", "text"), ("bl", "_objc_msgSend"),
+                     ("mov_reg", 9, 0), ("adrp_ldr", 8, "ivar", "VC.key"),
+                     ("word", 0x8B080268),          # add x8, x19, x8
+                     ("str", 9, 8, 0), ("ret",)],
+            "go": self._read()})
+        self.assertFalse(iosflow.is_input(self._arg(sites, "_puts", 0)))
+
+
 _INT_INIT = "_$sSUss17FixedWidthIntegerRzrlEyxqd__cSzRd__lufC"
 
 

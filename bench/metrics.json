@@ -176,9 +176,9 @@
   },
   "CRY-008": {
     "fp": 0,
-    "hit": 2,
-    "miss": 1,
-    "tp": 3,
+    "hit": 3,
+    "miss": 0,
+    "tp": 4,
     "unlabelled": 0
   },
   "CRY-009": {
@@ -290,7 +290,7 @@
     "fp": 110,
     "hit": 4,
     "miss": 0,
-    "tp": 53,
+    "tp": 55,
     "unlabelled": 0
   },
   "NET-002": {
@@ -558,6 +558,6 @@
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
     "OVAA": 13,
-    "iGoat-Swift": 11
+    "iGoat-Swift": 12
   }
 }

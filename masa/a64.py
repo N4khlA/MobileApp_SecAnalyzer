@@ -170,6 +170,13 @@ def mem64(word: int) -> Optional[Tuple[str, Tuple[int, ...], int, int, str]]:
     return pair[0], (rt, (word >> 10) & 31), rn, off, pair[1]
 
 
+def add_reg(word: int) -> Optional[Tuple[int, int, int]]:
+    """`add xd, xn, xm` (64-bit, no shift): (d, n, m)."""
+    if word & 0xFFE0FC00 != 0x8B000000:
+        return None
+    return word & 31, (word >> 5) & 31, (word >> 16) & 31
+
+
 def mem32(word: int) -> Optional[Tuple[str, Tuple[int, ...], int, int, str]]:
     """32-bit loads and stores of general registers (w), as mem64 gives
     them; sign-extending loads and pairs aside."""

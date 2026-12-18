@@ -79,6 +79,7 @@ class MachO:
         self.classrefs: Dict[int, str] = {}
         self.cfstrings: Dict[int, str] = {}
         self.classes: List[ObjcClass] = []
+        self.ivars: Dict[int, str] = {}   # ivar offset variable -> Class.ivar
         self.function_starts: List[int] = []
         self._segments = []               # (name, vmaddr, vmsize, fileoff, filesize)
         self._typed = []                  # (Section, type, reserved1, reserved2)
@@ -387,6 +388,7 @@ class MachO:
                 if not name:
                     continue
                 methods = self._methods(self._ro(cls), False)
+                self._ivars(self._ro(cls), name)
                 meta = self._decode(self._raw_or0(cls))
                 if meta and self._offset(meta) is not None:
                     methods += self._methods(self._ro(meta), True)
@@ -409,6 +411,21 @@ class MachO:
         if not ro or self._offset(ro) is None:
             return None
         return self.cstring(self.ptr(ro + 24))
+
+    def _ivars(self, ro, cls_name):
+        """Each instance variable's offset variable (Swift and Objective-C
+        code reach a field through it: ldr x8, [var]; add x8, self, x8)."""
+        lst = self.ptr(ro + 48) if ro and self._offset(ro) is not None else 0
+        if not lst or self._offset(lst) is None:
+            return
+        size, count = struct.unpack("<II", self.read(lst, 8))
+        if size < 32 or count > 4096:
+            return
+        for k in range(count):
+            e = lst + 8 + size * k
+            var, name = self.ptr(e), self.cstring(self.ptr(e + 8))
+            if var and name:
+                self.ivars[var] = "%s.%s" % (cls_name, name)
 
     def _methods(self, ro, is_class):
         if not ro or self._offset(ro) is None:

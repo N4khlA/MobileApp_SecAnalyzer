@@ -17,7 +17,7 @@ from typing import List
 from . import a64, ioschecks, iosflow, macho
 
 Function = namedtuple("Function", "start end name")
-Refs = namedtuple("Refs", "calls selectors classes constants strings")
+Refs = namedtuple("Refs", "calls selectors classes constants strings ivars")
 
 LIBRARY_PREFIXES = ("AF", "SD", "FIR", "GUL", "GTM", "RLM", "PF", "BF", "FB",
                     "AWS", "GPB", "MB", "YY", "Realm", "Parse", "Bolts",
@@ -241,8 +241,9 @@ def _cstring_starts(m):
 
 
 def refs(m, fn: Function) -> Refs:
-    calls, selectors, classes, constants, strings = set(), set(), set(), \
-        set(), set()
+    calls, selectors, classes, constants, strings, ivars = set(), set(), \
+        set(), set(), set(), set()
+    ivar_vars = getattr(m, "ivars", {})
     cstrs = _cstring_starts(m)
     pages = {}                                  # reg -> (page, index)
 
@@ -259,6 +260,8 @@ def refs(m, fn: Function) -> Refs:
             strings.add(cstrs[a])
         elif a + 0x20 in cstrs:                 # Swift literal: address - 32
             strings.add(cstrs[a + 0x20])
+        elif a in ivar_vars:
+            ivars.add(a)
 
     for i, w in enumerate(_words(m, fn.start, fn.end)):
         pc = fn.start + 4 * i
@@ -285,7 +288,7 @@ def refs(m, fn: Function) -> Refs:
             if base is not None and i - base[1] <= _ADDR_WINDOW:
                 address(base[0] + imm)
             pages.pop(dst, None)               # dst now holds something else
-    return Refs(calls, selectors, classes, constants, strings)
+    return Refs(calls, selectors, classes, constants, strings, ivars)
 
 
 # -- checks -------------------------------------------------------------------
@@ -391,7 +394,8 @@ def analyze(data, filename, rules, app_module):
             frozenset(s for fn, r in found if app[fn.start]
                       for s in r.selectors),
             _url_rule(rules))
-        sites = iosflow.flow(m, fns, _wanted(m, found), _derived(m, found))
+        sites = iosflow.flow(m, fns, _wanted(m, found), _derived(m, found),
+                             found)
     except (ValueError, MemoryError, RecursionError):
         return [], set(), False
     findings, seen = [], set()

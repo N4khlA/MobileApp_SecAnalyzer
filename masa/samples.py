@@ -871,14 +871,18 @@ class MachOAsm:
     def __init__(self):
         self.funcs = []           # (symbol or None, code)
         self.classes = []         # (name, methods, class_methods)
+        self.ivars = {}           # class -> its instance variables' names
         self.labels = []          # function() names, for ("call", name)
 
     def function(self, name, code, stripped=False):
         self.funcs.append((None if stripped else name, list(code)))
         self.labels.append(name)
 
-    def objc_class(self, name, methods, class_methods=None):
+    def objc_class(self, name, methods, class_methods=None, ivars=()):
+        """ivars: names of instance variables, each with an offset variable
+        that ("adrp_ldr", reg, "ivar", "Class.name") loads."""
         self.classes.append((name, dict(methods), dict(class_methods or {})))
+        self.ivars[name] = list(ivars)
 
     # -- encoders ----------------------------------------------------------
     @staticmethod
@@ -969,7 +973,7 @@ class MachOAsm:
                 elif it[0] == "bl_objc":
                     ostubs.setdefault(it[1], len(ostubs))
                     sels.setdefault(it[1], len(sels))
-                elif it[0] == "adrp_ldr":
+                elif it[0] == "adrp_ldr" and it[2] != "ivar":
                     pool = {"sel": sels, "class": crefs, "got": got_imp}[it[2]]
                     pool.setdefault(it[3], len(pool))
                 elif it[0] == "adrp_add":
@@ -1007,8 +1011,9 @@ class MachOAsm:
                 blob += s.encode() + b"\0"
         meth_at = cstr_at + len(blob)
         mblob, name_addr = b"", {}
+        ivar_names = [v for c in self.classes for v in self.ivars.get(c[0], [])]
         for s in list(meth_names) + list(sels) + [c[0] for c in self.classes] \
-                + ["v16@0:8"]:
+                + ["v16@0:8"] + ivar_names:
             if s not in name_addr:
                 name_addr[s] = meth_at + len(mblob)
                 mblob += s.encode() + b"\0"
@@ -1022,7 +1027,12 @@ class MachOAsm:
         cref_at = sel_at + 8 * len(sels)
         cf_at = cref_at + 8 * len(crefs)
         clist_at = cf_at + 32 * len(cfs)
-        const_at = clist_at + 8 * len(self.classes)
+        ivar_at = clist_at + 8 * len(self.classes)      # offset variables
+        ivar_addr = {}
+        for c in self.classes:
+            for v in self.ivars.get(c[0], []):
+                ivar_addr["%s.%s" % (c[0], v)] = ivar_at + 8 * len(ivar_addr)
+        const_at = ivar_at + 8 * len(ivar_addr)
         const = bytearray()
         objc_data = bytearray()
 
@@ -1067,13 +1077,24 @@ class MachOAsm:
             k += len(meths) + len(cmeths)
             ml = mlist(list(meths), imps, const_at)
             cml = mlist(list(cmeths), cimps, const_at)
+            il = 0
+            if self.ivars.get(name):
+                const.extend(b"\0" * (-len(const) % 8))
+                il = const_at + len(const)
+                const.extend(struct.pack("<II", 32, len(self.ivars[name])))
+                for v in self.ivars[name]:
+                    const.extend(struct.pack(
+                        "<QQQII", ptr(ivar_addr["%s.%s" % (name, v)]),
+                        ptr(name_addr[v]), ptr(name_addr["v16@0:8"]), 3, 8))
             ros = []
             for flags, lst in ((0, ml), (1, cml)):
                 const.extend(b"\0" * (-len(const) % 8))
                 ros.append(const_at + len(const))
                 const.extend(struct.pack("<IIII", flags, 8, 8, 0))
-                const.extend(struct.pack("<QQQQQQQ", 0, ptr(name_addr[name]),
-                                         ptr(lst) if lst else 0, 0, 0, 0, 0))
+                const.extend(struct.pack(
+                    "<QQQQQQQ", 0, ptr(name_addr[name]),
+                    ptr(lst) if lst else 0, 0,
+                    ptr(il) if il and flags == 0 else 0, 0, 0))
             ro_of.append(ros)
         cdata_at = align(const_at + len(const), 8)
         cls_addr = {}
@@ -1105,6 +1126,8 @@ class MachOAsm:
                                             ptr(cstr_addr[s]), len(s)))
         for i, (name, _m, _c) in enumerate(self.classes):
             put(clist_at + 8 * i, struct.pack("<Q", ptr(cls_addr[name])))
+        for k, at in enumerate(ivar_addr.values()):
+            put(at, struct.pack("<Q", 16 + 8 * k))
         put(const_at, bytes(const))
         put(cdata_at, bytes(objc_data))
 
@@ -1126,7 +1149,8 @@ class MachOAsm:
                     reg, kind, val = it[1:]
                     tgt = {"sel": sel_at + 8 * sels.get(val, 0),
                            "class": cref_at + 8 * crefs.get(val, 0),
-                           "got": got_at + 8 * got_imp.get(val, 0)}[kind]
+                           "got": got_at + 8 * got_imp.get(val, 0),
+                           "ivar": ivar_addr.get(val, 0)}[kind]
                     words = [self._adrp(reg, pc, tgt), self._ldr(reg, reg, tgt)]
                 elif op == "adrp_add":
                     reg, kind, val = it[1:]

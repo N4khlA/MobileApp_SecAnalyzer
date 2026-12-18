@@ -189,7 +189,7 @@ def _returned(x0: Val, x1: Val) -> Set[Tuple[str, str]]:
 
 class _Pass:
     def __init__(self, m, fn, entry, entry_regs, derived=frozenset(),
-                 returns=None, args=None, fields=None):
+                 returns=None, args=None, fields=None, ivars=None):
         from .ioscode import _cstring_starts
         self.m, self.fn = m, fn
         self.cstrs = _cstring_starts(m)
@@ -200,6 +200,14 @@ class _Pass:
         for r, labels in (args or {}).items():  # what a caller passes
             self.regs[r] = Val(None, labels, None)
         self.fields = fields                    # a closure's context, by offset
+        # instance variables: a register holding an ivar's offset variable's
+        # value, or the field's address (self + offset); the literals stored
+        # there by this function; and (var, offset) -> literals any app
+        # method stores there
+        self.ivar_var: Dict[int, int] = {}
+        self.field: Dict[int, int] = {}
+        self.ivar_puts: Dict[Tuple[int, int], Set[Tuple[str, str]]] = {}
+        self.ivars = ivars
         if fields is not None:
             self.regs[20] = Val(None, frozenset(), _CTX)
         # a closure's context as it arrived: read when copied or loaded
@@ -227,6 +235,8 @@ class _Pass:
         if r != 31:
             self.regs[r] = v
             self.frame.pop(r, None)
+            self.ivar_var.pop(r, None)
+            self.field.pop(r, None)
 
     def addr_labels(self, a: int) -> Labels:
         m = self.m
@@ -270,9 +280,9 @@ class _Pass:
         """Add labels to every holder of obj (or to base_reg alone)."""
         if not labels:
             return
-        if obj is None:
+        if obj is None:                    # in place: base_reg still points there
             v = self.get(base_reg)
-            self.set(base_reg, v._replace(labels=_cap(v.labels | labels)))
+            self.regs[base_reg] = v._replace(labels=_cap(v.labels | labels))
             return
         for r, v in list(self.regs.items()):
             if v.obj == obj:
@@ -356,6 +366,10 @@ class _Pass:
                 else:
                     b = self.get(base)
                     self.label_obj(b.obj, base, _no_sel(v.labels))
+                    if base in self.field:         # self.ivar = a literal
+                        self.ivar_puts.setdefault(
+                            (self.field[base], access + 8 * k), set()).update(
+                            lb for lb in v.labels if lb[0] == "str")
         else:
             b = self.get(base)
             for k, r in enumerate(regs):
@@ -367,9 +381,14 @@ class _Pass:
                         self.frame[r] = self.spilled[kk]
                 elif b.obj == _CTX and self.fields is not None:
                     self.set(r, low(self.fields.get(access + 8 * k, EMPTY)))
+                elif base in self.field and self.ivars is not None:
+                    self.set(r, Val(None, self.ivars(
+                        self.field[base], access + 8 * k), None))
                 elif b.exact is not None:
-                    self.set(r, Val(None, self.loaded(b.exact + access + 8 * k),
-                                    None))
+                    a = b.exact + access + 8 * k
+                    self.set(r, Val(None, self.loaded(a), None))
+                    if a in self.m.ivars:
+                        self.ivar_var[r] = a
                 else:
                     self.set(r, Val(None, _no_sel(b.labels), None))
         if mode == "post" and base == 31:
@@ -387,6 +406,7 @@ class _Pass:
 
     def restore(self, saved):
         """Code only a jump reaches: start from the state saved there."""
+        self.ivar_var, self.field = {}, {}
         regs, slots, frame = saved
         self.regs, self.frame = dict(regs), dict(frame)
         self.slots, self.obj_slots = {}, {}
@@ -476,10 +496,12 @@ class _Pass:
                         v = self.slots.get(k, EMPTY)
                         self.put_slot(k, v._replace(
                             labels=_cap(v.labels | result.labels)))
-        for r in list(range(1, 19)) + [30]:
-            self.regs.pop(r, None)
+        for r in list(range(0, 19)) + [30]:
+            if r:
+                self.regs.pop(r, None)
             self.frame.pop(r, None)
-        self.frame.pop(0, None)
+            self.ivar_var.pop(r, None)
+            self.field.pop(r, None)
         self.regs[0] = result
         if callee not in _IDENTITY:
             self.regs[1] = result
@@ -626,6 +648,14 @@ class _Pass:
                 continue
             if a64.ldr_imm64(w) is not None:      # covered by mem64
                 continue
+            ar = a64.add_reg(w)
+            if ar is not None:
+                d, n, mreg = ar
+                var = self.ivar_var.get(mreg, self.ivar_var.get(n))
+                if var is not None:               # self + an ivar's offset
+                    self.set(d, EMPTY)
+                    self.field[d] = var
+                    continue
             mm = a64.mem32(w)
             if mm is not None:
                 self.mem(*mm, width=4)
@@ -636,7 +666,7 @@ class _Pass:
 
 def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = (),
           derived: FrozenSet[int] = frozenset(), returns=None, args=None,
-          fields=None) -> Tuple[List[Site], list]:
+          fields=None, ivars=None) -> Tuple[List[Site], list]:
     """The call sites of fn, with what each argument may hold, and the
     closures fn creates: (target address, labels its registers hold when it
     does, the context's fields if fn builds it on its stack, else None, and
@@ -644,9 +674,10 @@ def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = (),
     derived (it hashes or encrypts) returns derived data, not input.
     returns, if given, maps a function's start to the literals it returns,
     added to a call's result. args gives registers' labels on entry (what a
-    caller passes); fields, a closure's context read per field from x20."""
+    caller passes); fields, a closure's context read per field from x20;
+    ivars maps (offset variable, offset) to the literals stored there."""
     from .ioscode import _words
-    p = _Pass(m, fn, entry, entry_regs, derived, returns, args, fields)
+    p = _Pass(m, fn, entry, entry_regs, derived, returns, args, fields, ivars)
     p.run(_words(m, fn.start, fn.end))
     return p.sites, p.closures
 
@@ -673,8 +704,8 @@ def _capture_regs(fn) -> Tuple[int, ...]:
     return _CLOSURE_REGS
 
 
-def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
-         ) -> Dict[int, List[Site]]:
+def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset(),
+         found=None) -> Dict[int, List[Site]]:
     """Call sites of the wanted functions, by function start. A closure that a
     tracked function creates is tracked again (depth 4, once per creator and
     closure): with its context's fields when the creator builds the context
@@ -682,12 +713,31 @@ def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
     registers its captures arrive in. A wanted function is also tracked with
     the literals each caller passes it (one level). A call to a function of
     the binary gets the literals that function returns (one level: a helper
-    building a URL)."""
+    building a URL), and a load from an instance variable the literals any
+    function of the binary stores there (iGoat's init sets the key). found,
+    the (function, refs) pairs, says which functions use which ivar."""
     from .ioscode import _words
     by_start = {f.start: f for f in fns}
     out: Dict[int, List[Site]] = {}
     seen = set()
     returned: Dict[int, Labels] = {}
+    users: Dict[int, list] = {}            # ivar offset variable -> functions
+    puts: Dict[int, dict] = {}             # function start -> its ivar stores
+    if getattr(m, "ivars", None):
+        from .ioscode import refs as _refs
+        for f, r in (found or [(f, _refs(m, f)) for f in fns]):
+            for v in r.ivars:
+                users.setdefault(v, []).append(f)
+
+    def ivars(var, off) -> Labels:
+        out: Set[Tuple[str, str]] = set()
+        for f in users.get(var, ()):
+            if f.start not in puts:
+                p = _Pass(m, f, frozenset(), (), derived)
+                p.run(_words(m, f.start, f.end))
+                puts[f.start] = p.ivar_puts
+            out |= puts[f.start].get((var, off), set())
+        return frozenset(out)
 
     def returns(start) -> Labels:
         if start not in returned:
@@ -702,7 +752,7 @@ def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
 
     def run(fn, entry, regs, depth, args=None, fields=None, called=False):
         sites, closures = track(m, fn, entry, regs, derived, returns, args,
-                                fields)
+                                fields, ivars if users else None)
         out.setdefault(fn.start, []).extend(sites)
         if not called:                   # literals a call passes a helper
             for s in sites:

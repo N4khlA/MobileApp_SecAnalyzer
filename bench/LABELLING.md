@@ -610,3 +610,36 @@ view controller's `key` property, which `init` sets to the small string
 that encrypts reads the property. Finding it needs a literal stored into
 an instance variable by one method to be followed into another.
 
+
+## iOS literals through instance variables (2026-12-18)
+
+iGoat CRY-008 was lost between two methods: `init` stores the small
+string `"myencrytionkey"` into the view controller's `encryptionKey`
+property, and the method that encrypts reads it back. Both reach the field
+through the class's Objective-C ivar offset variable (`ldr x8, [var]`;
+`add x8, self, x8`). masa now reads each class's ivar list (offset
+variable -> `Class.ivar`); the pass treats `self + offset` as that field,
+records the literals a function stores there, and gives a load from the
+field the literals any function of the binary stores in it (only
+literals: input stored in a property is not carried). The three new
+findings are tp:
+
+- CRY-008 `BrokenCryptographyExerciseVC sub_1000ed040`: `CCCrypt` key from
+  the literal `"myencrytionkey"`.
+- NET-001 `ServerCommunicationExerciseVC`: `URL(string:)` with
+  `http://localhost:8080/igoat/user` (the `serverCommunicationUserUrl`
+  property).
+- NET-001 `WebkitCacheExerciseVC`: `URL(string:)` with
+  `http://localhost:8081/webkit.php` (the `demoEndpoint` property).
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 12 of 13 | 51 | 48/51 |
+| DVIA-v2 | 13 of 13 | 88 | 64/88 |
+
+No other finding changed on any app. Recall is 99% (81/82); iOS
+precision 81% (121/149); overall precision 87% (1497/1726); documented
+recall on the training apps 84 of 85. CRY-008 is at 100% (4/4).
+
+Still missed: iGoat STO-007 (`Credentials.plist`), which no code-flow rule
+can see: the plist ships in the bundle and is only copied and read.
