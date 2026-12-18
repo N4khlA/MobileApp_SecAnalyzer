@@ -6,6 +6,14 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-18
+
+iOS value tracking follows values across functions: literals a helper
+returns, literals a caller passes, closure contexts read field by field,
+and literals stored in properties. The iOS training apps' documented
+recall rises from 22 to 25 of 26 (all of DVIA's), with no new false
+positive; iOS precision is 81%.
+
 ### Changed
 
 - iOS value tracking: a call to one of the binary's own functions gets the
