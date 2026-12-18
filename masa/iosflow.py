@@ -58,7 +58,11 @@ INPUT_SELECTORS = {"text", "attributedText"}
 OPEN_URL = re.compile(r"application:(?:open|handleOpen)URL:|scene:openURLContexts:"
                       r"|\.application\.open\.|\.scene\.openURLContexts")
 _CLOSURE_REGS = tuple(range(8)) + (20,)
-_CLOSURE_DEPTH = 3
+_CLOSURE_DEPTH = 4
+_CTX = -1                  # obj of x20 in a closure whose context fields are known
+_CTX_FIELDS = range(16, 16 + 8 * 32, 8)          # after the 16-byte header
+# calls that hand a closure the bytes of the Data they are called on
+_BYTES = re.compile(r"_\$s10Foundation4DataV\d+withUnsafe(?:Mutable)?Bytes")
 # FixedWidthInteger.init<T: BinaryInteger>(_:), e.g. UInt32(kCCPRFHmacAlgSHA1)
 _INT_INIT = re.compile(r"_\$s\w*FixedWidthInteger\w*xqd__cSzRd__lufC$")
 
@@ -185,7 +189,7 @@ def _returned(x0: Val, x1: Val) -> Set[Tuple[str, str]]:
 
 class _Pass:
     def __init__(self, m, fn, entry, entry_regs, derived=frozenset(),
-                 returns=None):
+                 returns=None, args=None, fields=None):
         from .ioscode import _cstring_starts
         self.m, self.fn = m, fn
         self.cstrs = _cstring_starts(m)
@@ -193,6 +197,11 @@ class _Pass:
         self.regs: Dict[int, Val] = {}
         for r in entry_regs:
             self.regs[r] = Val(None, frozenset(entry), None)
+        for r, labels in (args or {}).items():  # what a caller passes
+            self.regs[r] = Val(None, labels, None)
+        self.fields = fields                    # a closure's context, by offset
+        if fields is not None:
+            self.regs[20] = Val(None, frozenset(), _CTX)
         # a closure's context as it arrived: read when copied or loaded
         # from, not by every Swift call while it sits in x20
         self.context = self.regs.get(20)
@@ -203,7 +212,9 @@ class _Pass:
         self.spilled: Dict[object, int] = {}  # slot -> the local address it holds
         self.stack: Labels = frozenset()
         self.sites: List[Site] = []
-        self.closures: List[Tuple[int, Labels]] = []
+        # closures made: target -> [creator's register labels, context
+        # fields (None until linked), what the closure's x0 is given]
+        self.made: Dict[int, list] = {}
         self.derived = derived             # starts of functions that hash or encrypt
         self.returns = returns             # start -> literals a function returns
         self.returned: Set[Tuple[str, str]] = set()   # literals this one returns
@@ -277,6 +288,23 @@ class _Pass:
                 out |= v.labels
         return _cap(_no_sel(frozenset(out)))
 
+    def link(self, fn: Optional[int], r: int):
+        """A closure value is the pair (function, context): when fn is a
+        closure made here and register r holds the address of a local, the
+        locals from there on are its context's fields."""
+        if fn not in self.made or r not in self.frame or \
+                self.made[fn][1] is not None:
+            return
+        base = self.frame[r]
+        self.made[fn][1] = {off: Val(v.exact, v.labels, None)
+                            for off in _CTX_FIELDS
+                            for v in (self.slots.get(base + off),) if v is not None}
+
+    @property
+    def closures(self) -> List[Tuple[int, Labels, Optional[dict], Labels]]:
+        return [(t, held, fields, given or frozenset())
+                for t, (held, fields, given) in self.made.items()]
+
     def swift_pair(self, a: Val, b: Val) -> Labels:
         if a.exact is None or b.exact is None:
             return frozenset()
@@ -305,6 +333,8 @@ class _Pass:
                 self.sp += off
                 access = 0
         key = self.slot_key(base, access)
+        if op == "stp":
+            self.link(self.get(regs[0]).exact, regs[1])
         if op in ("str", "stp"):
             small = self.swift_pair(self.get(regs[0]), self.get(regs[1])) \
                 if op == "stp" and 31 not in regs else frozenset()
@@ -335,6 +365,8 @@ class _Pass:
                     self.set(r, low(self.slots.get(kk, EMPTY)))
                     if kk in self.spilled:        # a local's address, reloaded
                         self.frame[r] = self.spilled[kk]
+                elif b.obj == _CTX and self.fields is not None:
+                    self.set(r, low(self.fields.get(access + 8 * k, EMPTY)))
                 elif b.exact is not None:
                     self.set(r, Val(None, self.loaded(b.exact + access + 8 * k),
                                     None))
@@ -384,6 +416,16 @@ class _Pass:
                     v = self.get(q)
                     self.set(q, v._replace(labels=_cap(v.labels | small)))
         args = tuple(self.get(r) for r in range(8))
+        for r in range(7):                 # a closure passed as (fn, context)
+            self.link(args[r].exact, r + 1)
+        if _BYTES.match(callee):           # its closures get the Data's bytes
+            data = args[2].labels | args[3].labels
+            if 20 in self.frame:            # mutating: the Data by address
+                for off in (0, 8):
+                    data |= self.slots.get(self.frame[20] + off, EMPTY).labels
+            for made in self.made.values():
+                if made[2] is None:
+                    made[2] = _no_sel(data)
         if objc and callee in _MSGSEND:
             sels = sorted(d for k, d in args[1].labels if k == "sel")
             callee = sels[0] if sels else "?"
@@ -489,7 +531,7 @@ class _Pass:
             a = a64.adr(w, pc)
             if a is not None:
                 if a[1] in self.starts:
-                    self.closures.append((a[1], self.held()))
+                    self.made.setdefault(a[1], [self.held(), None, None])
                     self.set(a[0], Val(a[1], frozenset(), None))
                 else:
                     self.set(a[0], self.exact(a[1]))
@@ -538,7 +580,8 @@ class _Pass:
                     src = self.get(n)
                     if src.exact is not None and not sub and \
                             src.exact + imm in self.starts:
-                        self.closures.append((src.exact + imm, self.held()))
+                        self.made.setdefault(src.exact + imm,
+                                             [self.held(), None, None])
                         self.set(d, Val(src.exact + imm, frozenset(), None))
                     else:
                         self.set(d, self.exact(src.exact + imm, src.labels)
@@ -592,16 +635,18 @@ class _Pass:
 
 
 def track(m, fn, entry: Labels = frozenset(), entry_regs: Iterable[int] = (),
-          derived: FrozenSet[int] = frozenset(), returns=None
-          ) -> Tuple[List[Site], List[Tuple[int, Labels]]]:
+          derived: FrozenSet[int] = frozenset(), returns=None, args=None,
+          fields=None) -> Tuple[List[Site], list]:
     """The call sites of fn, with what each argument may hold, and the
-    closures fn creates (target address, labels its registers hold when it
-    does: captures and the context travel in registers, while the frame's
-    other slots stay behind). A call to a function in derived (it hashes or
-    encrypts) returns derived data, not input. returns, if given, maps a
-    function's start to the literals it returns, added to a call's result."""
+    closures fn creates: (target address, labels its registers hold when it
+    does, the context's fields if fn builds it on its stack, else None, and
+    what withUnsafeBytes hands the closure in x0). A call to a function in
+    derived (it hashes or encrypts) returns derived data, not input.
+    returns, if given, maps a function's start to the literals it returns,
+    added to a call's result. args gives registers' labels on entry (what a
+    caller passes); fields, a closure's context read per field from x20."""
     from .ioscode import _words
-    p = _Pass(m, fn, entry, entry_regs, derived, returns)
+    p = _Pass(m, fn, entry, entry_regs, derived, returns, args, fields)
     p.run(_words(m, fn.start, fn.end))
     return p.sites, p.closures
 
@@ -631,10 +676,13 @@ def _capture_regs(fn) -> Tuple[int, ...]:
 def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
          ) -> Dict[int, List[Site]]:
     """Call sites of the wanted functions, by function start. A closure that a
-    tracked function creates is tracked again with the labels its creator's
-    registers hold, on the registers its captures arrive in (depth 3, once
-    per creator and closure). A call to a function of the binary gets the
-    literals that function returns (one level: a helper building a URL)."""
+    tracked function creates is tracked again (depth 4, once per creator and
+    closure): with its context's fields when the creator builds the context
+    on its stack, else with the labels its creator's registers hold, on the
+    registers its captures arrive in. A wanted function is also tracked with
+    the literals each caller passes it (one level). A call to a function of
+    the binary gets the literals that function returns (one level: a helper
+    building a URL)."""
     from .ioscode import _words
     by_start = {f.start: f for f in fns}
     out: Dict[int, List[Site]] = {}
@@ -652,17 +700,39 @@ def flow(m, fns, wanted: Set[int], derived: FrozenSet[int] = frozenset()
                 returned[start] = frozenset(p.returned)
         return returned[start]
 
-    def run(fn, entry, regs, depth):
-        sites, closures = track(m, fn, entry, regs, derived, returns)
+    def run(fn, entry, regs, depth, args=None, fields=None, called=False):
+        sites, closures = track(m, fn, entry, regs, derived, returns, args,
+                                fields)
         out.setdefault(fn.start, []).extend(sites)
+        if not called:                   # literals a call passes a helper
+            for s in sites:
+                if not s.callee.startswith("sub_"):
+                    continue
+                t = int(s.callee[4:], 16)
+                given = {r: frozenset(lb for lb in v.labels if lb[0] == "str")
+                         for r, v in enumerate(s.args)}
+                given = {r: g for r, g in given.items() if g}
+                if given and t in wanted and t in by_start and \
+                        t != fn.start and (fn.start, t, "call") not in seen:
+                    seen.add((fn.start, t, "call"))
+                    run(by_start[t], frozenset(), (), depth, given,
+                        called=True)
         if depth >= _CLOSURE_DEPTH:
             return
-        for target, labels in closures:
-            if labels and target in wanted and target in by_start and \
-                    (fn.start, target) not in seen:
+        for target, labels, ctx, given in closures:
+            if target not in wanted or target not in by_start or \
+                    (fn.start, target) in seen:
+                continue
+            if ctx is not None:
+                if not given and not any(v.labels for v in ctx.values()):
+                    continue
+                seen.add((fn.start, target))
+                run(by_start[target], frozenset(), (), depth + 1,
+                    {0: given} if given else None, ctx, called)
+            elif labels:
                 seen.add((fn.start, target))
                 run(by_start[target], labels,
-                    _capture_regs(by_start[target]), depth + 1)
+                    _capture_regs(by_start[target]), depth + 1, called=called)
 
     for f in fns:
         if f.start in wanted:

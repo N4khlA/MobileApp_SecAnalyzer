@@ -17,6 +17,13 @@ semantic versioning.
   through Swift's integer conversions (`UInt32(kCCPRFHmacAlgSHA1)`). It now
   finds DVIA's PIN derived with HMAC-SHA1 (CRY-003): documented recall on
   the training apps rises to 83 of 85.
+- iOS value tracking reads a Swift closure's context field by field when
+  its creator builds the context on the stack, so each captured value
+  reaches only the code that loads it; a closure given to `withUnsafeBytes`
+  gets the bytes of the `Data` it is called on; literals a caller passes to
+  one of the app's functions are followed into it; and closures are
+  followed four levels deep. It finds iGoat's literal IV (CRY-006), with no
+  new false positive; scans of the iOS training apps take about 15% longer.
 
 ## [2.8.1] - 2026-12-14
 

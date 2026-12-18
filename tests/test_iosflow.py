@@ -354,6 +354,86 @@ class PrecisionTest(unittest.TestCase):
         self.assertTrue(iosflow.is_input(s.args[0].labels))
 
 
+_BYTES = "_$s10Foundation4DataV15withUnsafeBytesyxxSPyq_GKXEKr0_lF"
+
+
+class ContextTest(PrecisionTest):
+    """A Swift closure's context, built on the creator's stack, is read per
+    field: (fn, ctx) is stored as a pair and the closure loads [x20+k]
+    (iGoat's CCCrypt helper nests four such closures)."""
+
+    def _arg(self, sites, callee, n):
+        """What argument n holds at any of callee's sites (each function is
+        also tracked on its own, with nothing given)."""
+        return frozenset().union(*(s.args[n].labels
+                                   for s in self._sites(sites, callee)))
+
+    def _creator(self, extra=()):
+        return [("adrp_add", 19, "cstring", "the key"),
+                ("adrp_add", 21, "cstring", "the text"),
+                ("str", 19, 31, 48), ("str", 21, 31, 56),   # fields +16, +24
+                ("word", 0x910083E9),                      # add x9, sp, #32
+                ("adr", 8, "_c"), ("stp", 8, 9, 31, 16)] + list(extra) + [
+                ("bl", "_dispatch_sync"), ("ret",)]
+
+    def test_closure_reads_the_field_it_loads(self):
+        m, fns, sites = self._flow({"go": self._creator()}, [
+            ("_c", [("ldr", 0, 20, 16), ("bl", "_puts"), ("ret",)])])
+        held = self._arg(sites, "_puts", 0)
+        self.assertIn(("str", "the key"), held)
+        self.assertNotIn(("str", "the text"), held)
+
+    def test_field_never_stored_is_empty(self):
+        m, fns, sites = self._flow({"go": self._creator()}, [
+            ("_c", [("ldr", 3, 20, 40), ("bl", "_CCCrypt"), ("ret",)])])
+        self.assertEqual(self._arg(sites, "_CCCrypt", 3), frozenset())
+
+    def test_closure_parameters_are_not_captures(self):
+        m, fns, sites = self._flow({"go": self._creator()}, [
+            ("_c", [("mov_reg", 3, 1), ("bl", "_CCCrypt"), ("ret",)])])
+        self.assertEqual(self._arg(sites, "_CCCrypt", 3), frozenset())
+
+    def test_with_unsafe_bytes_hands_the_receiver_to_the_closure(self):
+        m, fns, sites = self._flow({"go": [
+            ("adrp_add", 2, "cstring", "abcdefghijklmnop"),
+            ("adrp_add", 22, "cstring", "the text"), ("str", 22, 31, 48),
+            ("word", 0x910083E1),                          # add x1, sp, #32
+            ("adr", 0, "_c"), ("bl", _BYTES), ("ret",)]}, [
+            ("_c", [("mov_reg", 3, 0), ("ldr", 5, 20, 16),
+                    ("bl", "_CCCrypt"), ("ret",)])])
+        key, iv = self._arg(sites, "_CCCrypt", 3), self._arg(sites, "_CCCrypt", 5)
+        self.assertIn(("str", "abcdefghijklmnop"), key)
+        self.assertNotIn(("str", "the text"), key)
+        self.assertIn(("str", "the text"), iv)
+
+    def test_unlinked_closure_keeps_its_creator_registers(self):
+        m, fns, sites = self._flow({"go": [
+            ("adrp_add", 19, "cstring", "the key"), ("mov_reg", 20, 19),
+            ("adr", 0, "_c"), ("bl", "_dispatch_async"), ("ret",)]}, [
+            ("_c", [("ldr", 0, 20, 16), ("bl", "_puts"), ("ret",)])])
+        self.assertIn(("str", "the key"), self._arg(sites, "_puts", 0))
+
+
+class HelperArgsTest(PrecisionTest):
+    """Literals a caller passes reach the sinks of the helper it calls."""
+    _arg = ContextTest._arg
+
+    def test_literal_key_reaches_a_helper_sink(self):
+        m, fns, sites = self._flow({"go": [
+            ("adrp_add", 3, "cstring", "abcdefghijklmnop"),
+            ("call", "_crypt"), ("ret",)]}, [
+            ("_crypt", [("mov_reg", 19, 3), ("bl", "_strlen"),
+                        ("mov_reg", 3, 19), ("bl", "_CCCrypt"), ("ret",)])])
+        self.assertIn(("str", "abcdefghijklmnop"), self._arg(sites, "_CCCrypt", 3))
+
+    def test_literal_reaches_only_the_parameter_it_is_given(self):
+        m, fns, sites = self._flow({"go": [
+            ("adrp_add", 3, "cstring", "abcdefghijklmnop"),
+            ("call", "_crypt"), ("ret",)]}, [
+            ("_crypt", [("mov_reg", 5, 2), ("bl", "_CCCrypt"), ("ret",)])])
+        self.assertNotIn(("str", "abcdefghijklmnop"), self._arg(sites, "_CCCrypt", 5))
+
+
 _INT_INIT = "_$sSUss17FixedWidthIntegerRzrlEyxqd__cSzRd__lufC"
 
 

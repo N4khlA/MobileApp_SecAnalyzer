@@ -568,3 +568,45 @@ only through the closures' contexts, which the pass holds as one label
 set: every `CCCrypt` argument then carries both literals, and a CRY-006
 ("IV from a literal") false positive comes with it. Not shipped; it needs
 closure contexts tracked per field.
+
+## iOS closure contexts read per field (2026-12-18)
+
+Swift closures passed to `withUnsafeBytes` and the like get their context
+on the creator's stack: the creator stores the captures in consecutive
+slots and makes the closure value as the pair (function, address of the
+first slot minus the 16-byte header), stored with `stp` or passed in two
+argument registers; the closure loads `[x20+16]`, `[x20+24]`, ... The
+pass held a closure's whole context as one label set, so every value it
+loaded carried every capture. It now links a closure to its context when
+the pair is stored or passed, reads each load from x20 as that field (an
+unknown field is empty), gives a closure passed to
+`Data.withUnsafe(Mutable)Bytes` the `Data`'s labels in x0, follows the
+literals a caller passes into a wanted app function (one level), and
+follows closures four levels deep (iGoat's crypto helper nests four).
+A closure with no linked context is tracked as before.
+
+Traced on iGoat `BrokenCryptographyExerciseVC`: the view controller makes
+three `Data` values and calls the helper `sub_1000ec6f4` with x1/x2 = the
+`key` property's bytes, x3/x4 = `"abcdefghijklmnop"`, x5/x6 =
+`"b@nkP@ssword123"`. Field by field, these reach `CCCrypt` as the key,
+the IV and the input. The one new finding is tp:
+
+- CRY-006 `BrokenCryptographyExerciseVC sub_1000ed040`: `CCCrypt` IV
+  from the literal `"abcdefghijklmnop"`.
+
+| App | Documented found | Findings | Precision |
+|---|---:|---:|---:|
+| iGoat-Swift | 11 of 13 | 48 | 45/48 |
+| DVIA-v2 | 13 of 13 | 88 | 64/88 |
+
+No other finding changed on any app. iOS precision is 81% (118/146);
+overall precision 87% (1494/1723); CRY-006 95% (19/20). Scans take
+12.1 s (iGoat) and 21.2 s (DVIA), from 10.0 s and 18.3 s.
+
+The cause of iGoat CRY-008 noted in the previous section was wrong. The
+key is not the `"abcdefghijklmnop"` literal (that is the IV) but the
+view controller's `key` property, which `init` sets to the small string
+`"myencrytionkey"` (stored through `self` + the ivar offset); the method
+that encrypts reads the property. Finding it needs a literal stored into
+an instance variable by one method to be followed into another.
+

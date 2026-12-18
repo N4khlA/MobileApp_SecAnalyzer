@@ -334,10 +334,10 @@ def _url_rule(rules):
 
 def _wanted(m, found):
     """Functions worth tracking: those whose references name a sink, and the
-    functions that create them as closures (three levels up)."""
+    functions that create them as closures (four levels up)."""
     wanted = {fn.start for fn, r in found if ioschecks.wants(r)}
     edges = getattr(m, "_closure_edges", {})
-    for _ in range(3):
+    for _ in range(4):
         more = {c for c, made in edges.items() if made & wanted} - wanted
         if not more:
             break
