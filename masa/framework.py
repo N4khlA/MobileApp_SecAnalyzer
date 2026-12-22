@@ -31,8 +31,9 @@ _FRAMEWORKS = [
      r"/assemblies/[^/]+\.dll$|/libassemblies\.[^/]+\.so$|"
      r"/assemblies/assemblies(?:\.[^/]+)?\.blob$|/libassembly-store\.so$|"
      r"/xamarin\.ios\.dll$|/microsoft\.ios\.dll$",
-     "the string literals of the app's .NET assemblies are scanned (.NET's "
-     "own libraries are left out), its logic is not analysed"),
+     "the app's .NET assemblies (not .NET's own) are scanned for string "
+     "literals, embedded files and disabled certificate checks; the rest of "
+     "its logic is not analysed"),
     ("Unity",
      r"/libunity\.so$|/libil2cpp\.so$|/unityframework\.framework/",
      "the game's C# is compiled by IL2CPP into libil2cpp.so "

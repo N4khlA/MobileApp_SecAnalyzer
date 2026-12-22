@@ -14,7 +14,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from masa import dotnet  # noqa: E402
+from masa import cil, dotnet  # noqa: E402
 from masa.apk import analyze_apk  # noqa: E402
 from masa.ipa import analyze_ipa  # noqa: E402
 from masa.samples import (build_apk, build_ipa, make_assembly,  # noqa: E402
@@ -44,14 +44,75 @@ def _lz4(data):
     return struct.pack("<4s2I", b"XALZ", 0, n) + run + data
 
 
+def _data(name):
+    """A compiled fixture; its C# source is tests/data/CertChecks.cs."""
+    with open(os.path.join(HERE, "data", name), "rb") as fh:
+        return fh.read()
+
+
+class TestCode(unittest.TestCase):
+    """On assemblies built by the C# compiler, optimized and debug."""
+
+    def test_accept_all_certificate_checks(self):
+        always = " = a callback that always returns true"
+        for name in ("CertChecks.dll", "CertChecksDebug.dll"):
+            with self.subTest(name):
+                asm = cil.Assembly(_data(name))
+                self.assertEqual(asm.name, name)
+                self.assertEqual(
+                    [(where.rsplit(".", 1)[1], text)
+                     for where, text in cil.accept_all_checks(asm)],
+                    [("BadGlobalLambda",
+                      "ServerCertificateValidationCallback" + always),
+                     ("BadHandler",
+                      "ServerCertificateCustomValidationCallback" + always),
+                     ("BadNamedMethod",
+                      "ServerCertificateValidationCallback" + always),
+                     ("BadLogsThenAccepts",
+                      "ServerCertificateValidationCallback" + always),
+                     ("BadStream", "SslStream check" + always),
+                     ("BadBuiltIn", "HttpClientHandler."
+                      "DangerousAcceptAnyServerCertificateValidator")])
+
+    def test_always_true(self):
+        for code, want in (
+                ("172a", True),                 # return true
+                ("0017 0a 2b00 06 2a", True),   # through a local
+                ("162a", False),                # return false
+                ("022a", False),                # return an argument
+                ("022c02 172a 162a", False),    # if (a) return true; false
+                ("022d01 7a 172a", False),      # if (!a) throw
+                ("", False)):
+            with self.subTest(code):
+                self.assertIs(cil.always_true(bytes.fromhex(code)), want)
+
+    def test_embedded_files(self):
+        (name, data), = cil.Assembly(_data("CertChecks.dll")).resources()
+        self.assertEqual(name, "BankApp.appsettings.json")
+        self.assertIn(KEY.encode(), data)
+
+    def test_damaged_tables_cost_only_code_and_files(self):
+        pe = bytearray(_data("CertChecks.dll"))
+        # the tables header follows its stream header: forge the Module count
+        streams = cil.Assembly(bytes(pe)).streams
+        at = bytes(pe).index(streams["#~"])
+        struct.pack_into("<I", pe, at + 24, 0xFFFFFFFF)
+        asm = cil.Assembly(bytes(pe))
+        self.assertEqual(asm.strings(),
+                         cil.Assembly(_data("CertChecks.dll")).strings())
+        self.assertRaises(ValueError, asm.resources)
+        self.assertRaises(ValueError, cil.accept_all_checks, asm)
+
+
 class TestReader(unittest.TestCase):
     def test_literals_and_module_name(self):
         # lengths on both sides of the 1-, 2- and 4-byte length prefixes
         strings = [KEY, "", "mot de passé 你好", "x" * 63, "y" * 64,
                    "z" * 8191, "w" * 9000]
-        name, got = dotnet.read_assembly(make_assembly("App.dll", strings))
-        self.assertEqual(name, "App.dll")
-        self.assertEqual([s for s in got if s], [s for s in strings if s])
+        asm = cil.Assembly(make_assembly("App.dll", strings))
+        self.assertEqual(asm.name, "App.dll")
+        self.assertEqual([s for s in asm.strings() if s],
+                         [s for s in strings if s])
 
     def test_lz4_block_from_the_reference_encoder(self):
         self.assertEqual(dotnet.lz4_block(LZ4_BLOCK, len(LZ4_PLAIN)), LZ4_PLAIN)
@@ -119,20 +180,27 @@ class TestReader(unittest.TestCase):
     def test_native_windows_dll_is_told_apart(self):
         pe = bytearray(make_assembly("App.dll", [KEY]))
         struct.pack_into("<2I", pe, 0x40 + 24 + 96 + 14 * 8, 0, 0)
-        self.assertRaises(dotnet.NotDotNet, dotnet.read_assembly, bytes(pe))
+        self.assertRaises(cil.NotDotNet, cil.Assembly, bytes(pe))
 
     def test_damaged_files_only_raise_value_error(self):
         rng = random.Random(7)
         pe = make_assembly("App.dll", [KEY, "x" * 200])
         store = make_assembly_store([("App.dll", pe)], 3)
-        for blob, read in ((pe, dotnet.read_assembly),
+
+        def everything(blob):
+            asm = cil.Assembly(blob)
+            asm.strings()
+            asm.resources()
+            cil.accept_all_checks(asm)
+
+        for blob, read in ((pe, everything), (_data("CertChecks.dll"), everything),
                            (store, lambda b: dotnet.store_entries(b, {})),
                            (_lz4(pe), dotnet.decompress),
                            (make_payload_so(store), dotnet.payload)):
             for _ in range(400):
                 bad = bytearray(blob)
                 for _i in range(rng.randint(1, 6)):
-                    bad[rng.randrange(min(len(bad), 900))] = rng.randrange(256)
+                    bad[rng.randrange(min(len(bad), 6000))] = rng.randrange(256)
                 try:
                     read(bytes(bad[:rng.randint(1, len(bad))]))
                     read(bytes(bad))
@@ -212,6 +280,30 @@ class TestScan(unittest.TestCase):
                 self.assertEqual(found, [(where, "SEC-001")])
                 self.assertTrue(result.coverage.complete)
                 self.assertEqual(result.coverage.degraded, [])
+
+    def test_code_and_embedded_files_end_to_end(self):
+        name = "assemblies/CertChecks.dll"
+        result, found = self._scan({name: _lz4(_data("CertChecks.dll")),
+                                    "assemblies/x86/CertChecks.dll":
+                                        _data("CertChecksDebug.dll")})
+        config = name + "/BankApp.appsettings.json"
+        self.assertEqual([r for f, r in found if f == name], ["NET-004"] * 6)
+        self.assertEqual(sorted(r for f, r in found if f == config),
+                         ["NET-001", "NET-010", "SEC-001"])
+        self.assertTrue(result.coverage.complete)
+        self.assertEqual(result.coverage.degraded, [])
+        code = [f for f in result.findings if f.rule.id == "NET-004" and
+                f.file == name][0]
+        self.assertEqual(code.extra["method"],
+                         "BankApp.Checks.BadGlobalLambda")
+
+    def test_unreadable_code_is_noted(self):
+        pe = bytearray(_data("CertChecks.dll"))
+        at = bytes(pe).index(cil.Assembly(bytes(pe)).streams["#~"])
+        struct.pack_into("<I", pe, at + 24, 0xFFFFFFFF)
+        result, _found = self._scan({"assemblies/CertChecks.dll": bytes(pe)})
+        self.assertIn("string literals only",
+                      result.coverage.degraded[-1]["detail"])
 
     def test_ios_assembly(self):
         name = "Payload/VulnBank.app/BankApp.dll"

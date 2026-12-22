@@ -1,5 +1,7 @@
-""".NET assemblies in Xamarin, .NET MAUI and Unity (Mono) apps: the string
-literals of the app's own C# are read here and scanned like dex strings.
+""".NET assemblies in Xamarin, .NET MAUI and Unity (Mono) apps: the app's
+own C# is found here, whatever the app packs it in, and its string literals
+are scanned like dex strings, its embedded files (appsettings.json) like any
+other file. masa.cil reads the assemblies and checks their code.
 
 An assembly reaches a phone in one of these shapes, all recognized by their
 content (dotnet/android, Documentation/project-docs/AssemblyStores.md and
@@ -19,14 +21,16 @@ import re
 import struct
 from typing import Dict, List, Optional, Set, Tuple
 
-from . import native
-from .coverage import UNREADABLE
+from . import cil, jsbundle, native, scanner
+from .coverage import TOO_LARGE, UNREADABLE, human_size, is_media
+from .models import Finding
 
 STORE_MAGIC = b"XABA"
 LZ4_MAGIC = b"XALZ"
 ZSTD_MAGIC = b"XAZS"
 MAX_ASSEMBLY_SIZE = 256 * 1024 * 1024
 MAX_TOTAL_SIZE = 1024 * 1024 * 1024
+MAX_TEXT_SIZE = 8 * 1024 * 1024
 
 # the runtime, the class library, the UI toolkits and Microsoft's own
 # packages: never the app's code, and most of what a store holds
@@ -35,10 +39,6 @@ _FRAMEWORK = re.compile(
     r"netstandard|WindowsBase|Unity|UnityEngine|UnityEditor)(?:\.|$)")
 # OverflowError: an offset too big for this Python, which no file can hold
 _BAD = (struct.error, IndexError, ValueError, OverflowError)
-
-
-class NotDotNet(ValueError):
-    """A PE file without .NET metadata: a native Windows program."""
 
 
 # ------------------------------------------------------------- containers
@@ -213,94 +213,7 @@ def decompress(raw: bytes) -> bytes:
     return out
 
 
-# --------------------------------------------------------------- metadata
-
-def _streams(pe: bytes) -> Dict[str, bytes]:
-    """The metadata streams of a PE image (ECMA-335 II.24-25). Raises
-    NotDotNet for a native program, ValueError for a damaged file."""
-    try:
-        if pe[:2] != b"MZ":
-            raise ValueError("not a readable .NET assembly")
-        head, = struct.unpack_from("<I", pe, 0x3C)
-        if pe[head:head + 4] != b"PE\0\0":
-            raise ValueError("not a readable .NET assembly")
-        sections, = struct.unpack_from("<H", pe, head + 6)
-        opt_size, = struct.unpack_from("<H", pe, head + 20)
-        opt = head + 24
-        wide = struct.unpack_from("<H", pe, opt)[0] == 0x20B
-        cli, = struct.unpack_from("<I", pe, opt + (112 if wide else 96) + 14 * 8)
-        if not cli:
-            raise NotDotNet("not a .NET assembly")
-
-        def offset(rva: int) -> int:
-            for i in range(sections):
-                vsize, start, rsize, raw = struct.unpack_from(
-                    "<4I", pe, opt + opt_size + 40 * i + 8)
-                if start <= rva < start + max(vsize, rsize):
-                    return rva - start + raw
-            raise ValueError("not a readable .NET assembly")
-
-        root = offset(struct.unpack_from("<I", pe, offset(cli) + 8)[0])
-        if pe[root:root + 4] != b"BSJB":
-            raise ValueError("not a readable .NET assembly")
-        pos = root + 16 + struct.unpack_from("<I", pe, root + 12)[0]
-        count, = struct.unpack_from("<H", pe, pos + 2)
-        pos += 4
-        out = {}
-        for _ in range(count):
-            off, size = struct.unpack_from("<2I", pe, pos)
-            end = pe.find(b"\0", pos + 8, pos + 40)
-            if end < 0:
-                raise ValueError("not a readable .NET assembly")
-            out[pe[pos + 8:end].decode("ascii", "replace")] = \
-                pe[root + off:root + off + size]
-            pos += 8 + ((end - pos - 8 + 4) & ~3)   # padded to 4 bytes
-        return out
-    except (struct.error, IndexError, OverflowError) as exc:
-        raise ValueError("not a readable .NET assembly") from exc
-
-
-def _module_name(streams: Dict[str, bytes]) -> str:
-    """The file name an assembly was compiled as (Module table, row 1)."""
-    tables = streams.get("#~") or streams.get("#-") or b""
-    names = streams.get("#Strings", b"")
-    try:
-        wide = tables[6] & 1
-        rows = bin(struct.unpack_from("<Q", tables, 8)[0]).count("1")
-        at, = struct.unpack_from("<I" if wide else "<H", tables,
-                                 24 + 4 * rows + 2)
-        return names[at:names.index(b"\0", at)].decode("utf-8", "replace")
-    except _BAD:
-        return ""
-
-
-def _user_strings(heap: bytes) -> List[str]:
-    """Every literal the C# code loads (`ldstr`), from the #US heap: blobs
-    of UTF-16 with a compressed length and one trailing flag byte."""
-    out, pos, end = [], 1, len(heap)
-    while pos < end:
-        first = heap[pos]
-        if first < 0x80:
-            size, pos = first, pos + 1
-        elif first < 0xC0:
-            size = int.from_bytes(heap[pos:pos + 2], "big") & 0x3FFF
-            pos += 2
-        else:
-            size = int.from_bytes(heap[pos:pos + 4], "big") & 0x1FFFFFFF
-            pos += 4
-        if pos + size > end:
-            break
-        if size > 1:
-            out.append(heap[pos:pos + size - 1].decode("utf-16-le", "replace"))
-        pos += size
-    return out
-
-
-def read_assembly(pe: bytes) -> Tuple[str, List[str]]:
-    """(module name, string literals) of an assembly, or ValueError."""
-    streams = _streams(pe)
-    return _module_name(streams), _user_strings(streams.get("#US", b""))
-
+# ------------------------------------------------------------------- scan
 
 def is_framework(name: str) -> bool:
     """Whether a file or assembly name is one of .NET's own libraries."""
@@ -309,8 +222,6 @@ def is_framework(name: str) -> bool:
         base = base[4:-3]
     return bool(_FRAMEWORK.match(re.sub(r"(?i)\.(?:dll|exe)$", "", base)))
 
-
-# ------------------------------------------------------------------- scan
 
 def _entries(name: str, data: bytes, files) -> List[Tuple[str, bytes]]:
     """(assembly name or "", image) for each assembly in a file."""
@@ -323,10 +234,38 @@ def _entries(name: str, data: bytes, files) -> List[Tuple[str, bytes]]:
         manifest.decode("utf-8", "replace")))
 
 
-def scan(containers, files, scanner_, findings, coverage) -> List[str]:
-    """Scan the string literals of every assembly that is not .NET's own.
-    containers: the (name, data) pairs is_container() accepted. Returns the
-    strings read, for the report's evidence checks."""
+def _scan_resources(asm, path, known, scanner_, findings, coverage
+                    ) -> List[str]:
+    """Scan the files embedded in an assembly; the text read is returned.
+    known: what this assembly already gave in another ABI's copy."""
+    texts = []
+    for name, data in asm.resources():
+        key = "%s %s" % (name, hashlib.sha256(data).hexdigest())
+        if key in known or is_media(name):
+            continue
+        known.add(key)
+        where = "%s/%s" % (path, name)
+        if name.lower().endswith(".resources"):
+            # a compiled .resx: mostly UI text, like an APK's resources.arsc
+            strings = native.extract_strings(data)
+            texts.extend(strings)
+            scanner_.scan_strings(strings, where, findings, kind="resource")
+        elif scanner.is_text_ext(name) or b"\0" not in data[:4096]:
+            limit = jsbundle.text_limit(name, MAX_TEXT_SIZE)
+            if len(data) > limit:
+                coverage.skip(where, TOO_LARGE, "%s exceeds the %s text scan "
+                              "limit" % (human_size(len(data)),
+                                         human_size(limit)))
+                continue
+            texts.append(scanner.decode_text(data))
+            scanner_.scan_text(texts[-1], where, findings)
+    return texts
+
+
+def scan(containers, files, scanner_, findings, coverage, rules) -> List[str]:
+    """Scan every assembly that is not .NET's own. containers: the (name,
+    data) pairs is_container() accepted; rules: rule id -> rule, for the code
+    checks. Returns the text read, for the report's evidence checks."""
     seen: Dict[str, Set[str]] = {}
     images: Set[bytes] = set()
     everything: List[str] = []
@@ -362,20 +301,35 @@ def scan(containers, files, scanner_, findings, coverage) -> List[str]:
                               ".NET assemblies expand to more than 1 GiB")
                 continue
             try:
-                module, strings = read_assembly(decompress(raw))
-            except NotDotNet:
+                asm = cil.Assembly(decompress(raw))
+            except cil.NotDotNet:
                 continue            # Windows code: a phone cannot run it
             except ValueError as exc:
                 coverage.skip(path, UNREADABLE, str(exc))
                 continue
+            module = asm.name
             if is_framework(module):
                 continue
             if in_store and not label and module:
                 path = "%s/%s" % (name, module)
             # each ABI has its own copy, trimmed a little differently
             known = seen.setdefault((module or path).lower(), set())
-            fresh = [s for s in dict.fromkeys(strings) if s not in known]
+            fresh = [s for s in dict.fromkeys(asm.strings())
+                     if s not in known]
             known.update(fresh)
             everything.extend(fresh)
             scanner_.scan_strings(fresh, path, findings, kind="dex")
+            try:
+                everything.extend(_scan_resources(
+                    asm, path, known, scanner_, findings, coverage))
+                rule = rules.get("NET-004")
+                for where, text in cil.accept_all_checks(asm) if rule else ():
+                    key = "%s: %s" % (where, text)
+                    if key not in known:
+                        known.add(key)
+                        findings.append(Finding(
+                            rule, file=path, snippet=key, match=text,
+                            evidence_type="bytecode", extra={"method": where}))
+            except ValueError as exc:
+                coverage.degrade(path, "%s; string literals only" % exc)
     return everything

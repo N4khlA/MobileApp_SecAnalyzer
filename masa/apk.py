@@ -692,7 +692,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
 
         # ---- Xamarin/.NET, MAUI and Unity (Mono) assemblies ----
         dotnet_strings = dotnet.scan(dotnet_blobs, files, scanner_, findings,
-                                     result.coverage)
+                                     result.coverage, BY_ID)
 
         # ---- native libraries ----
         for name, blob in so_blobs:

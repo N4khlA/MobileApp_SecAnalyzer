@@ -195,7 +195,7 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                     text_files.append((name, scanner.decode_text(data)))
 
         dotnet_strings = dotnet.scan(dotnet_blobs, files, scanner_, findings,
-                                     result.coverage)
+                                     result.coverage, rule_map)
         scanner_.scan_all(text_files, findings)
         findings.extend(hybrid_csp_findings(files, result.coverage.frameworks))
         result.binaries = [{"file": n, "info": i} for n, i in binaries]
