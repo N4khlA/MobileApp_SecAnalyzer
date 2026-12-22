@@ -126,7 +126,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - run: ./gradlew assembleRelease
-  - uses: N4khlA/MobileApp_SecAnalyzer@v2.10.0
+  - uses: N4khlA/MobileApp_SecAnalyzer@v2.10.1
     with:
       target: app/build/outputs/apk/release/app-release.apk
       fail-on: high
@@ -247,6 +247,12 @@ an `http://` URL. iOS precision went from 56% to 81%, and documented recall on
 iGoat-Swift and DVIA-v2 from 3 of 27 to 25 of 26
 ([bench/LABELLING.md](bench/LABELLING.md)).
 
+Those numbers are for version 2.10.0. Since then the corpus has a 44th app
+and its first .NET one, Keepass2Android (156 C# assemblies): 78 findings, 55
+true, 18 false, 5 the evidence cannot settle. The false ones are mostly
+library strings: BouncyCastle's table of cipher names and the test
+certificates of Google's API client.
+
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
 each one counts as found only when a finding of the right rule points at the
@@ -272,7 +278,7 @@ JavaScript, a hardcoded IV and key) are now found from the bytecode. On the
 two React Native apps every
 labelled finding is now true (51/51); 18 of their findings stay unlabelled
 because the evidence can't settle them. To reproduce, run `python bench/run.py`; it
-downloads the pinned apps (about 495 MB) and rescores them.
+downloads the pinned apps (about 530 MB) and rescores them.
 
 CI runs `python bench/run.py --check` on every change to `masa/` or
 `bench/` and fails if any rule's precision or recall drops below

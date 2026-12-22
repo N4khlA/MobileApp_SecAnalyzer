@@ -6,6 +6,32 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-22
+
+Measured on a first real .NET app, Keepass2Android 1.16-r2: from 604 findings
+to 78, and one real weakness that 2.10.0 missed.
+
+### Added
+
+- NET-004 on C#: an accept-all certificate callback is also found when the
+  method returns it or keeps it in a field, instead of installing it itself.
+- Keepass2Android is in the benchmark, every finding labelled except five
+  that the evidence cannot settle.
+
+### Fixed
+
+- Precompiled .NET libraries (`libaot-*.dll.so`, one per assembly) and
+  `libxamarin-app.so` no longer get the C hardening findings (RELRO, stack
+  canary): no C compiler made them.
+- The strings of .NET's own native runtime (`libSystem.*.Native.so`,
+  `libmonosgen-2.0.so`) are no longer reported in a .NET app: they are the
+  same in every one. The hardening of these libraries is still checked.
+- URLs in a bundled library's Maven metadata (`META-INF/maven/`) and Google
+  OAuth scope names (`https://www.googleapis.com/auth/...`) are no longer
+  reported as endpoints or cleartext traffic.
+- SCP-002 (Apache HTTP client) is reported once per dex file, not once per
+  class.
+
 ## [2.10.0] - 2026-12-22
 
 Xamarin, .NET MAUI and Unity (Mono) apps are read: the C# string literals,

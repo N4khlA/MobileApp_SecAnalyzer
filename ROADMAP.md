@@ -1,6 +1,6 @@
 # masa roadmap
 
-Where masa is today (v2.10.0, on PyPI as `masa-scan`): 117 rules, the
+Where masa is today (v2.10.1, on PyPI as `masa-scan`): 117 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
@@ -171,8 +171,8 @@ self-contained module.
       Mono assemblies too. Embedded files (`appsettings.json`) are scanned,
       and the IL (`masa/cil.py`) shows certificate callbacks that always
       return true (NET-004). The reader matches .NET's own reflection on
-      Microsoft's assemblies (78,101 methods). *Not done: a real Xamarin or
-      MAUI app in the benchmark; other code checks (`Preferences` holding
+      Microsoft's assemblies (78,101 methods). Keepass2Android is in the benchmark. *Not done:
+      an app with the older `assemblies.blob` format there; other code checks (`Preferences` holding
       secrets, weak ciphers, SQL built from input).*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
