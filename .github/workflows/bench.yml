@@ -23,7 +23,7 @@ concurrency:
 jobs:
   bench:
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,11 +31,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      # ~495 MB of apps; the key changes only when the corpus does
+      # ~530 MB of apps; the key changes only when the corpus does, and the
+      # previous copy then saves fetching all but the new ones (run.py checks
+      # every sha256)
       - uses: actions/cache@v6
         with:
           path: bench/apps
           key: bench-apps-${{ hashFiles('bench/corpus.json') }}
+          restore-keys: bench-apps-
       - name: benchmark
         run: python bench/run.py --check
       - name: summary

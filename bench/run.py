@@ -81,7 +81,8 @@ def fetch(corpus, apps_dir):
         path = os.path.join(apps_dir, app["name"] + os.path.splitext(
             app["url"])[1])
         app["path"] = path
-        if not os.path.exists(path):
+        if not os.path.exists(path) or (    # or an older pinned version
+                app.get("sha256") and _sha256(path) != app["sha256"]):
             _download(app["url"], path)
         digest = _sha256(path)
         if not app.get("sha256"):

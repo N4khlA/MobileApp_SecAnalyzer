@@ -37,6 +37,16 @@ class TestBench(unittest.TestCase):
         with self.assertRaises(ValueError):
             run.fetch(bad, os.path.join(self.tmp, "apps"))
 
+    def test_fetch_replaces_an_older_pinned_version(self):
+        apps = os.path.join(self.tmp, "cached")
+        os.makedirs(apps)
+        path = os.path.join(apps, "sample.apk")
+        with open(path, "wb") as fh:
+            fh.write(b"the version pinned before")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(run.fetch([dict(self.app)], apps))
+        self.assertEqual(run._sha256(path), self.app["sha256"])
+
     def test_scan_records_findings_with_fingerprints(self):
         self.assertTrue(self.result["complete"])
         self.assertTrue(self.result["findings"])
