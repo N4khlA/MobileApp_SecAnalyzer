@@ -554,6 +554,40 @@ class TestExitCodes(_Fixture):
         self.assertEqual(err.getvalue().count("gate failed"), 2)
 
 
+class TestLibraryNoise(_Fixture):
+    def test_maven_metadata_urls_are_not_the_apps(self):
+        pom = "META-INF/maven/com.example/lib/pom.xml"
+        other = "META-INF/services/config.xml"
+        text = ("<project><link>http://docs.example-lib.org/</link>\n"
+                "<link>https://errorprone.info/api/latest/</link>\n"
+                "<key>AKIAIOSFODNN7EXAMPLE</key></project>")
+        path = self.copy("maven.apk")
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr(pom, text)
+            zf.writestr(other, text)
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        # a secret there is still a secret
+        self.assertEqual({f.rule.id for f in _from_file(result, pom)},
+                         {"SEC-001"})
+        self.assertLessEqual({"NET-001", "NET-010", "SEC-001"},
+                             {f.rule.id for f in _from_file(result, other)})
+
+    def test_a_bundled_library_is_reported_once_per_dex(self):
+        from masa.samples import make_dex
+        classes = ["Lorg/apache/http/client/HttpClient;",
+                   "Lorg/apache/http/conn/ClientConnectionManager;",
+                   "Lorg/apache/http/impl/client/DefaultHttpClient;"]
+        path = self.copy("apache.apk")
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("classes2.dex", make_dex(classes))
+            zf.writestr("classes3.dex", make_dex(classes[:1]))
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertEqual([f.file for f in result.findings
+                          if f.rule.id == "SCP-002"
+                          and f.file != "classes.dex"],
+                         ["classes2.dex", "classes3.dex"])
+
+
 class TestManifestDuplicates(_Fixture):
     def test_structured_finding_is_not_repeated_by_text_scan(self):
         result = _quiet(analyze_apk, self.apk, use_decompiler=False)

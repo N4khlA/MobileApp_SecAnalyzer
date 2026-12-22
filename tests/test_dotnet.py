@@ -18,8 +18,8 @@ from masa import cil, dotnet  # noqa: E402
 from masa.apk import analyze_apk  # noqa: E402
 from masa.ipa import analyze_ipa  # noqa: E402
 from masa.samples import (build_apk, build_ipa, make_assembly,  # noqa: E402
-                          make_assembly_store, make_payload_so,
-                          make_store_manifest)
+                          make_assembly_store, make_elf64,
+                          make_payload_so, make_store_manifest)
 
 KEY = "AKIAIOSFODNN7EXAMPLE"
 try:
@@ -72,7 +72,12 @@ class TestCode(unittest.TestCase):
                       "ServerCertificateValidationCallback" + always),
                      ("BadStream", "SslStream check" + always),
                      ("BadBuiltIn", "HttpClientHandler."
-                      "DangerousAcceptAnyServerCertificateValidator")])
+                      "DangerousAcceptAnyServerCertificateValidator"),
+                     # no setter in sight: the delegate's type says it
+                     ("BadReturned",
+                      "RemoteCertificateValidationCallback" + always),
+                     ("BadKept",
+                      "RemoteCertificateValidationCallback" + always)])
 
     def test_always_true(self):
         for code, want in (
@@ -287,7 +292,7 @@ class TestScan(unittest.TestCase):
                                     "assemblies/x86/CertChecks.dll":
                                         _data("CertChecksDebug.dll")})
         config = name + "/BankApp.appsettings.json"
-        self.assertEqual([r for f, r in found if f == name], ["NET-004"] * 6)
+        self.assertEqual([r for f, r in found if f == name], ["NET-004"] * 8)
         self.assertEqual(sorted(r for f, r in found if f == config),
                          ["NET-001", "NET-010", "SEC-001"])
         self.assertTrue(result.coverage.complete)
@@ -296,6 +301,34 @@ class TestScan(unittest.TestCase):
                 f.file == name][0]
         self.assertEqual(code.extra["method"],
                          "BankApp.Checks.BadGlobalLambda")
+
+    def test_code_no_c_compiler_made(self):
+        aot = "lib/arm64-v8a/libaot-BankApp.dll.so"
+        tables = "lib/arm64-v8a/libxamarin-app.so"
+        other = "lib/arm64-v8a/libbank.so"
+        _result, found = self._scan({
+            aot: make_elf64(b"\0" * 64, exports=["mono_aot_file_info"]),
+            tables: make_elf64(b"\0" * 64, imports=["abort"], exports=[
+                "application_config", "mono_aot_mode_name"]),
+            other: make_elf64(b"\0" * 64, exports=["application_config"])})
+        rules = {n: {r for f, r in found if f == n}
+                 for n in (aot, tables, other)}
+        for name in (aot, tables):
+            self.assertFalse({"NAT-007", "NAT-009"} & rules[name], name)
+        self.assertIn("NAT-009", rules[other])
+
+    def test_runtime_library_strings(self):
+        url = b"\0http://api.insecure-bank.com/v1/login\0"
+        runtime = "lib/arm64-v8a/libSystem.IO.Compression.Native.so"
+        own = "lib/arm64-v8a/libmonopoly.so"
+        entries = {runtime: make_elf64(url), own: make_elf64(url)}
+        _result, found = self._scan(entries)        # no .NET: any library
+        self.assertIn((runtime, "NET-001"), found)
+        entries["lib/arm64-v8a/libmonodroid.so"] = make_elf64(url)
+        _result, found = self._scan(entries)
+        self.assertEqual({f for f, r in found if r == "NET-001"}, {own})
+        # its hardening is still checked
+        self.assertIn((runtime, "NAT-009"), found)
 
     def test_unreadable_code_is_noted(self):
         pe = bytearray(_data("CertChecks.dll"))

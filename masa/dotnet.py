@@ -223,6 +223,16 @@ def is_framework(name: str) -> bool:
     return bool(_FRAMEWORK.match(re.sub(r"(?i)\.(?:dll|exe)$", "", base)))
 
 
+_RUNTIME_SO = re.compile(
+    r"(?:^|/)lib(?:System\.[\w.]*Native[\w.]*|mono(?:sgen|droid|-)[\w.-]*)\.so$")
+
+
+def is_runtime_library(name: str) -> bool:
+    """Whether a native library is .NET's own runtime (libSystem.*.Native.so,
+    libmonosgen-2.0.so): its strings are the same in every .NET app."""
+    return bool(_RUNTIME_SO.search(name.replace("\\", "/")))
+
+
 def _entries(name: str, data: bytes, files) -> List[Tuple[str, bytes]]:
     """(assembly name or "", image) for each assembly in a file."""
     if data[:4] != STORE_MAGIC:

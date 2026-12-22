@@ -180,14 +180,15 @@ severity = "low"
 owasp = "M5"
 cwe = "CWE-1051"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?i)\bhttps?://(?!docs?\.)(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
+pattern = '''(?i)\bhttps?://(?!docs?\.)(?!www\.googleapis\.com/auth/)(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
 description = "A backend endpoint is hardcoded. Hardcoded endpoints complicate environment management and may point to staging servers."
 remediation = "Centralize endpoint configuration (e.g. build config, remote config) and version the API."
 
 [rule.test]
 vulnerable = ['String u = "https://api.vulnbank.com/v1/accounts";']
 safe = ['String docs = "https://developer.android.com/reference";',
-        '"as shown here http://docs.telerik.com/kendo-ui/api/javascript/ui/dropdownlist"']
+        '"as shown here http://docs.telerik.com/kendo-ui/api/javascript/ui/dropdownlist"',
+        'String scope = "https://www.googleapis.com/auth/drive.file";']
 
 [[rule]]
 id = "NET-012"

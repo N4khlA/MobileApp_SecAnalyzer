@@ -54,6 +54,29 @@ namespace BankApp
             };
         }
 
+        // Keepass2Android's shape: a property that hands the callback out
+        public RemoteCertificateValidationCallback BadReturned(int mode)
+        {
+            switch (mode)
+            {
+                case 0: return (sender, cert, chain, errors) => true;
+                case 1: return (sender, cert, chain, errors) => errors == 0;
+                default: return null;
+            }
+        }
+
+        RemoteCertificateValidationCallback kept;
+
+        public void BadKept()
+        {
+            kept = AcceptAll;
+        }
+
+        public RemoteCertificateValidationCallback GoodReturned()
+        {
+            return (sender, cert, chain, errors) => errors == 0;
+        }
+
         public void GoodChecksErrors()
         {
             ServicePointManager.ServerCertificateValidationCallback =

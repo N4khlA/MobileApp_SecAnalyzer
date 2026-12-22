@@ -362,6 +362,7 @@ _CERT_SETTERS = {
     "set_ServerCertificateCustomValidationCallback",
     "set_RemoteCertificateValidationCallback",
 }
+_CERT_DELEGATE = "RemoteCertificateValidationCallback"
 _ACCEPT_ANY = "get_DangerousAcceptAnyServerCertificateValidator"
 
 
@@ -382,18 +383,25 @@ def accept_all_checks(asm: Assembly) -> List[Tuple[str, str]]:
 
 def _accepting(asm: Assembly, code: bytes) -> Iterator[str]:
     given = None                    # MethodDef row of the lambda just loaded
-    for _at, op, arg in instructions(code):
-        if op == _LDFTN:
-            given = arg & 0xFFFFFF if arg >> 24 == 0x06 else None
-            continue
+    stored = False                  # it became a RemoteCertificate... delegate
+    for _at, op, arg in [*instructions(code), (len(code), _RET, 0)]:
+        text = ""
         if op in (_CALL, _CALLVIRT, _NEWOBJ):
             owner, name = asm.called(arg)
             if name == _ACCEPT_ANY:
                 yield "HttpClientHandler." + _ACCEPT_ANY[4:]
-            elif given and (name in _CERT_SETTERS or (
-                    owner == "SslStream" and name == ".ctor")):
-                if always_true(asm.code(given)):
-                    yield "%s = a callback that always returns true" % (
-                        name[4:] if name != ".ctor" else "SslStream check")
-        if op not in _BETWEEN:
-            given = None
+            elif name in _CERT_SETTERS:
+                text = name[4:]
+            elif owner == "SslStream" and name == ".ctor":
+                text = "SslStream check"
+            elif owner == _CERT_DELEGATE and name == ".ctor":
+                stored = True       # wait: a setter may name it better
+        if not text and op in _BETWEEN and op != _LDFTN:
+            continue
+        # returned, kept in a field or passed on: the delegate's type alone
+        # says it decides which certificates to trust
+        text = text or (_CERT_DELEGATE if stored else "")
+        if given and text and always_true(asm.code(given)):
+            yield "%s = a callback that always returns true" % text
+        stored = False
+        given = arg & 0xFFFFFF if op == _LDFTN and arg >> 24 == 0x06 else None

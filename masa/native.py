@@ -58,6 +58,16 @@ def _dart_elf(data):
         "kDart" in n and "Snapshot" in n for n in syms[1])
 
 
+def _dotnet_elf(data):
+    """Written by .NET's own compilers, not a C one: a precompiled assembly
+    (libaot-Foo.dll.so) or the tables generated for the app
+    (libxamarin-app.so)."""
+    syms = elf_dynsym(data)
+    return bool(syms) and ("mono_aot_file_info" in syms[1] or
+                           {"application_config",
+                            "mono_aot_mode_name"} <= syms[1])
+
+
 def elf_imports(data):
     """Names of undefined dynamic symbols (.dynsym entries with st_shndx 0):
     what the library calls in other libraries, not what it implements."""
@@ -264,12 +274,13 @@ def analyze_binary(data, filename):
             # a Flutter AOT snapshot (libapp.so): no C compiler made it and
             # it has no relocations, so canary and RELRO checks don't apply
             info["dart_aot"] = _dart_elf(data)
+            no_c = info["dart_aot"] or _dotnet_elf(data)
             if not info["pie"]:
                 findings.append(Finding(_STRUCTURAL_RULES["non_pie"],
                                         file=filename,
                                         evidence_type="binary",
                                         extra={"binary_protection": "non_pie"}))
-            if not info["relro"] and not info["dart_aot"]:
+            if not info["relro"] and not no_c:
                 findings.append(Finding(_STRUCTURAL_RULES["no_relro"],
                                         file=filename,
                                         evidence_type="binary",
@@ -279,7 +290,7 @@ def analyze_binary(data, filename):
                                         file=filename,
                                         evidence_type="binary",
                                         extra={"binary_protection": "exec_stack"}))
-            if not info["dart_aot"]:
+            if not no_c:
                 _hardening_findings(info.get("strings", []), filename,
                                     findings, check_arc=False)
             # a library that implements DES exports DES_*; one that uses it

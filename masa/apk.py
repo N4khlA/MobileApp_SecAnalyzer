@@ -505,11 +505,17 @@ def _find_manifest(files):
     return min(cands, key=rank)
 
 
+# a bundled library is one fact, however many of its classes a dex names
+_ONCE_PER_FILE = {"SCP-002"}
+
+
 def _dedupe(findings):
     seen = set()
     out = []
     for f in findings:
         key = (f.rule.id, f.file, f.line)
+        if f.rule.id in _ONCE_PER_FILE and f.evidence_type == "binary":
+            key = (f.rule.id, f.file)
         if f.line is None and f.extra:
             # manifest/behavior findings have no line; keep one per component,
             # permission, etc. instead of collapsing them all into one
@@ -643,6 +649,11 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                            result.manifest.dump_xml()))
 
         scanner_.scan_all(text_files, findings)
+        # a library's Maven metadata: its URLs are homepages, schemas and
+        # javadoc, which the app never opens (secrets in it still count)
+        findings[:] = [f for f in findings
+                       if not (f.rule.id in ("NET-001", "NET-010") and
+                               (f.file or "").startswith("META-INF/maven/"))]
         if any(fw["name"] == "Capacitor" for fw in result.coverage.frameworks):
             # Capacitor regenerates its Cordova config.xml on every sync and
             # enforces neither <access> nor <allow-navigation>: its own
@@ -695,12 +706,16 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                                      result.coverage, BY_ID)
 
         # ---- native libraries ----
+        dotnet_app = any(fw["name"] == "Xamarin/.NET"
+                         for fw in result.coverage.frameworks)
         for name, blob in so_blobs:
             info, f = native.analyze_binary(blob, name)
             findings.extend(f)
             if info:
                 result.binaries.append({"file": name, "info": info})
-                scanner_.scan_strings(info.get("strings", []), name, findings)
+                if not (dotnet_app and dotnet.is_runtime_library(name)):
+                    scanner_.scan_strings(info.get("strings", []), name,
+                                          findings)
             else:
                 scanner_.scan_strings(native.extract_strings(blob), name,
                                       findings)
