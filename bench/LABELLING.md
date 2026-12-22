@@ -643,3 +643,17 @@ recall on the training apps 84 of 85. CRY-008 is at 100% (4/4).
 
 Still missed: iGoat STO-007 (`Credentials.plist`), which no code-flow rule
 can see: the plist ships in the bundle and is only copied and read.
+
+.NET app (2026-12-22): Keepass2Android 1.16-r2, the arm64 build its author
+publishes on GitHub, same criteria (55 tp, 18 fp, 5 unlabelled), plus:
+
+| Rule | tp when | fp when |
+|---|---|---|
+| NET-004 | `Kp2aApp.get_CertificateValidationCallback` returns a lambda that is only `return true` (one branch of a `switch` on the app's certificate setting; the other two check) | — |
+| CRY-001, CRY-004, CRY-005, CRY-011 | the string is in the class that runs the cipher (JSch's `TripleDESCBC`, `AndroidFinalKey`) | the C# BouncyCastle's lookup tables (`CipherUtilities`, `KeyWrapperUtil`): names it can parse, not a cipher in use |
+| SEC-007, SEC-008 | — | the keys and the signed `{"foo":"bar"}` token of `com.google.api.client.testing...TestCertificates`: published test data |
+| NET-001, NET-008 | the cloud metadata address (`169.254.169.254`) Google's OAuth library calls over http | homepages, `HttpTesting.SIMPLE_URL` (`http://google.com/`) |
+| PRI-001 | — | `getMacAddress` of a Dropbox log record, not of `WifiInfo` |
+
+Who uses each string was read from the bytecode and the IL. Unlabelled:
+STO-003 (whether the app writes there is not visible).

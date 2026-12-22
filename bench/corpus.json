@@ -240,6 +240,12 @@
     "sha256": "9cb9834d1da46447dc69f9517fb9cbcad06d5f67852c0a217274d40f862d7be1"
   },
   {
+    "name": "keepass2android",
+    "kind": "clean",
+    "url": "https://github.com/PhilippC/keepass2android/releases/download/v1.16-r2/keepass2android.keepass2android-Signed-arm64.apk",
+    "sha256": "99e6deed1410d656194453887b95cecfdc42d931c4e87579ced7d24dd5b9bf0f"
+  },
+  {
     "name": "iGoat-Swift",
     "kind": "vulnerable",
     "url": "https://raw.githubusercontent.com/OWASP/iGoat-Swift/master/iGoat-Swift.ipa",
