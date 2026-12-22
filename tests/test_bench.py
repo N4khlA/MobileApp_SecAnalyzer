@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import pathlib
 import shutil
 import sys
 import tempfile
@@ -22,7 +23,7 @@ class TestBench(unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
         src = build_apk(cls.tmp)
         cls.app = {"name": "sample", "kind": "vulnerable",
-                   "url": "file://" + src, "sha256": ""}
+                   "url": pathlib.Path(src).as_uri(), "sha256": ""}
         corpus = [dict(cls.app)]
         with contextlib.redirect_stdout(io.StringIO()):
             cls.pinned = run.fetch(corpus, os.path.join(cls.tmp, "apps"))
