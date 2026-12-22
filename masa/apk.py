@@ -18,7 +18,19 @@ import tempfile
 import zipfile
 from xml.etree import ElementTree as ET
 
-from . import archive, arsc, axml, decompile, dex, dexcode, framework, jsbundle, native, scanner
+from . import (
+    archive,
+    arsc,
+    axml,
+    decompile,
+    dex,
+    dexcode,
+    dotnet,
+    framework,
+    jsbundle,
+    native,
+    scanner,
+)
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
 from .rules import ALL_RULES, BY_ID
@@ -591,6 +603,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         dex_blobs = []
         so_blobs = []
         hermes_blobs = []
+        dotnet_blobs = []
         arsc_blobs = []
         for name, data in files.items():
             low = name.lower()
@@ -599,6 +612,8 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 continue
             if low.endswith(".dex"):
                 dex_blobs.append((name, data))
+            elif dotnet.is_container(name, data):   # before .so: stub ELFs
+                dotnet_blobs.append((name, data))
             elif low.endswith(".so"):
                 so_blobs.append((name, data))
             elif jsbundle.is_hermes(data):
@@ -675,6 +690,10 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
             jsbundle.scan_hermes(name, blob, scanner_, findings,
                                  result.coverage)
 
+        # ---- Xamarin/.NET, MAUI and Unity (Mono) assemblies ----
+        dotnet_strings = dotnet.scan(dotnet_blobs, files, scanner_, findings,
+                                     result.coverage)
+
         # ---- native libraries ----
         for name, blob in so_blobs:
             info, f = native.analyze_binary(blob, name)
@@ -729,7 +748,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         # ---- evidence / positive checks ----
         all_text = "\n".join(c for _n, c in text_files) + "\n" + \
             "\n".join(c for _n, c in decompiled_extra)
-        all_strings, app_code = [], []
+        all_strings, app_code = list(dotnet_strings), list(dotnet_strings)
         launchers = [c["name"] for c in result.manifest.components
                      if LAUNCHER[1] in c.get("categories", [])]
         prefixes = dexcode._app_prefixes(result.manifest.package, launchers)

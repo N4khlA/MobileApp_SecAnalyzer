@@ -11,11 +11,9 @@ findings are 87% precise. Recall is measured on the published weakness
 lists of training apps: 100% (59/59) on the four Android ones, 96% (25/26) on
 iGoat-Swift and DVIA-v2.
 
-What holds it back: apps built with Flutter, Xamarin or Unity are read as
+What holds it back: apps built with Flutter, Xamarin/.NET or Unity are read as
 strings only (the report's coverage block now names the framework and says
-so; React Native bundles are scanned, Hermes ones as strings only), iOS code
-is followed within each function (the values passed to calls) but not
-across functions or into closures, and data is followed into another
+so; React Native bundles are scanned, Hermes ones as strings only), and data is followed into another
 component only through explicit Intent extras (not through implicit
 Intents, services' binders or shared storage).
 
@@ -165,8 +163,15 @@ self-contained module.
       *Not done: `badCertificateCallback` returning true and
       `shared_preferences` holding secrets, which need the snapshot's code,
       not its strings.*
-- [ ] **Xamarin/.NET MAUI**: strings from the `assemblies/*.dll` and `assemblies.blob`
-      stores.
+- [~] **Xamarin/.NET MAUI** (`masa/dotnet.py`): the C# string literals of the
+      app's own assemblies, from plain `.dll` files, LZ4 or Zstandard
+      compressed ones (Zstandard needs Python 3.14), assembly stores
+      (versions 1 to 3) and the stub `.so` files of .NET 9 and later; Unity's
+      Mono assemblies too. The literals match .NET's own reader on seven
+      assemblies. *Not done: a real Xamarin or MAUI app in the benchmark;
+      embedded resources (`appsettings.json`); the IL code itself
+      (`ServerCertificateValidationCallback` returning true, `Preferences`
+      holding secrets).*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),

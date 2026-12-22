@@ -14,7 +14,7 @@ import shutil
 import struct
 import tempfile
 
-from . import archive, framework, ioscode, jsbundle, native, scanner
+from . import archive, dotnet, framework, ioscode, jsbundle, native, scanner
 from . import plist as bplist
 from .apk import (
     AnalysisResult,
@@ -152,6 +152,7 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
         # ---- text files ----
         text_files = []
         binaries = []
+        dotnet_blobs = []
         code_keys = set()
         rule_map = {r.id: r for r in rules}
         app_module = re.sub(r"[- ]", "_", str(info.get("CFBundleExecutable")
@@ -167,6 +168,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
             if jsbundle.is_hermes(data):
                 jsbundle.scan_hermes(name, data, scanner_, findings,
                                      result.coverage)
+            elif dotnet.is_container(name, data):
+                dotnet_blobs.append((name, data))
             elif scanner.is_text_ext(low):
                 if len(data) > limit:
                     _skip_large(result, name, len(data), limit, "text scan")
@@ -191,6 +194,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
                         continue
                     text_files.append((name, scanner.decode_text(data)))
 
+        dotnet_strings = dotnet.scan(dotnet_blobs, files, scanner_, findings,
+                                     result.coverage)
         scanner_.scan_all(text_files, findings)
         findings.extend(hybrid_csp_findings(files, result.coverage.frameworks))
         result.binaries = [{"file": n, "info": i} for n, i in binaries]
@@ -214,7 +219,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
         # embedded frameworks are libraries (Firebase calls SecItemAdd too),
         # except the ones holding the app's own code (_APP_FRAMEWORK)
         parts = [(n, c) for n, c in text_files] + [
-            (n, "\n".join(i.get("strings", []))) for n, i in binaries]
+            (n, "\n".join(i.get("strings", []))) for n, i in binaries] + [
+            ("(.NET assemblies)", "\n".join(dotnet_strings))]
         pool = "\n".join(c for _n, c in parts)
         app_pool = "\n".join(c for n, c in parts
                               if "/Frameworks/" not in "/" + n

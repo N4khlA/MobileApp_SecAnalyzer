@@ -29,14 +29,15 @@ _FRAMEWORKS = [
     ("Xamarin/.NET",
      r"/libmonodroid\.so$|/libmonosgen[^/]*$|/libxamarin-app\.so$|"
      r"/assemblies/[^/]+\.dll$|/libassemblies\.[^/]+\.so$|"
+     r"/assemblies/assemblies(?:\.[^/]+)?\.blob$|/libassembly-store\.so$|"
      r"/xamarin\.ios\.dll$|/microsoft\.ios\.dll$",
-     "the .NET assemblies are not decompiled: only strings in native "
-     "libraries are scanned"),
+     "the string literals of the app's .NET assemblies are scanned (.NET's "
+     "own libraries are left out), its logic is not analysed"),
     ("Unity",
      r"/libunity\.so$|/libil2cpp\.so$|/unityframework\.framework/",
      "the game's C# is compiled by IL2CPP into libil2cpp.so "
-     "(UnityFramework on iOS): its strings are scanned, its logic is not "
-     "analysed"),
+     "(UnityFramework on iOS) or shipped as .NET assemblies (Mono): its "
+     "strings are scanned, its logic is not analysed"),
 ]
 _COMPILED = [(name, re.compile(rx), detail) for name, rx, detail in _FRAMEWORKS]
 

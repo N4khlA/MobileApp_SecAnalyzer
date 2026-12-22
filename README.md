@@ -22,7 +22,7 @@ It automatically evaluates application binaries and source code against the **OW
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **React Native Bundles**: a plain JavaScript bundle (`index.android.bundle`, `main.jsbundle`) is scanned as source up to 64 MiB, with snippets cut around the match on minified lines and translation tables recognised as such. A Hermes bytecode bundle is recognised by its magic bytes and its string table is scanned (noted in the coverage block, since its code isn't analysed).
-- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, `<allow-intent href="*">`, WebView debugging, cleartext, a remote `server.url`, `file://` mode and release logging, and the web app's `index.html` for a missing Content-Security-Policy; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
+- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Xamarin, .NET MAUI and Unity (Mono) assemblies are opened wherever the app packs them (plain, LZ4-compressed, in an assembly store, inside a stub `.so`) and the string literals of the app's own C# are scanned; .NET's own libraries are left out. The newest .NET for Android compresses with Zstandard, which needs Python 3.14 to read; on older versions the report says the assembly was skipped. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, `<allow-intent href="*">`, WebView debugging, cleartext, a remote `server.url`, `file://` mode and release logging, and the web app's `index.html` for a missing Content-Security-Policy; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
 - **Binary Hardening**: PIE, RELRO, NX stack and stack canaries on ELF; encryption, stack canaries and ARC on Mach-O; APK signature scheme (v1-only / Janus).
 - **OWASP Mobile Top 10 Compliance**: Scores app posture across all 10 categories (M1-M10) with positive security control detection (Keystore, Keychain, AEAD ciphers, Biometrics, Pinning). Code-level controls are credited only when the app's own code uses them, not when a bundled library merely ships them; the report notes the ones seen only in libraries.
@@ -234,19 +234,18 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **87%** (1,483/1,713) |
+| Precision (findings that are true) | **87%** (1,497/1,726) |
 | Documented weaknesses found, one by one (four Android training apps) | **100%** (59/59) |
-| ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 58% (15/26) |
+| ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 96% (25/26) |
 | ... and documented weaknesses no masa rule covers | 37 more |
-| Recall per app and rule (all vulnerable apps) | 93% (76/82) |
+| Recall per app and rule (all vulnerable apps) | 99% (81/82) |
 
-iOS is behind Android. Since 2026-12 masa reads the arm64 code and follows
-values within each function to the calls that receive them: a literal
-password passed to RNCryptor, a PIN key in NSUserDefaults, a store opened
-with no key, an `http://` URL. iOS precision went from 56% to 79%, and
-documented recall on iGoat-Swift and DVIA-v2 from 3 of 27 to 15 of 26. What
-is still missed mostly crosses a function or a closure
-([bench/LABELLING.md](bench/LABELLING.md), "iOS code analysis, stages 3 and 4").
+Since 2026-12 masa reads iOS arm64 code and follows values to the calls that
+receive them, across functions, closures and properties: a literal password
+passed to RNCryptor, a PIN key in NSUserDefaults, a store opened with no key,
+an `http://` URL. iOS precision went from 56% to 81%, and documented recall on
+iGoat-Swift and DVIA-v2 from 3 of 27 to 25 of 26
+([bench/LABELLING.md](bench/LABELLING.md)).
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
@@ -313,6 +312,7 @@ masa/
 ├── dex.py            # Android classes.dex string table extractor
 ├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
+├── dotnet.py         # Xamarin/.NET MAUI/Unity assemblies: C# string literals
 ├── jsbundle.py       # React Native bundles: JS size limit, Hermes string table
 ├── scanner.py        # High-performance regex text/string scanner
 ├── rules.py          # Loads and validates the TOML rules, runs their fixtures

@@ -6,6 +6,24 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Xamarin, .NET MAUI and Unity (Mono) apps: the string literals of the app's
+  own C# assemblies are scanned on Android and iOS. Assemblies are read as
+  plain `.dll` files, compressed (LZ4, or Zstandard on Python 3.14 and
+  later), in assembly stores (versions 1 to 3) and in the stub `.so` files
+  of .NET 9 and later. .NET's own libraries are left out, an assembly shipped
+  for several ABIs is reported once, and one that cannot be read is listed
+  as skipped. Not yet measured on the benchmark, which has no .NET app.
+
+### Fixed
+
+- A malformed native library (a section table offset past any file, or a file
+  cut off inside its ELF or Mach-O header) stopped the whole scan with an
+  error. It is now scanned as far as it can be read.
+- The .NET stub libraries, which hold data and no code, no longer get the C
+  hardening findings (RELRO, stack canary).
+
 ## [2.9.0] - 2026-12-18
 
 iOS value tracking follows values across functions: literals a helper

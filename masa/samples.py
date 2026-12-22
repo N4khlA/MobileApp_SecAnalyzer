@@ -247,6 +247,97 @@ def make_hermes(strings, functions=2, version=96, func_header_size=16):
     return bytes(h) + bytes(body)
 
 
+def make_assembly(name, strings):
+    """Build a .NET assembly (PE32) named `name` whose literals (#US heap)
+    are `strings`; it has a Module row and no code."""
+    def padded(b):
+        return b + b"\0" * (-len(b) % 4)
+
+    us = bytearray(b"\0")
+    for s in strings:
+        raw = s.encode("utf-16-le") + b"\0"
+        n = len(raw)
+        us += (bytes([n]) if n < 0x80 else
+               struct.pack(">H", 0x8000 | n) if n < 0x4000 else
+               struct.pack(">I", 0xC0000000 | n)) + raw
+    names = b"\0" + name.encode() + b"\0"
+    # tables header, Module only: one row naming #Strings offset 1
+    tables = struct.pack("<IBBBBQQI", 0, 2, 0, 0, 1, 1, 0, 1) + \
+        struct.pack("<5H", 0, 1, 1, 0, 0)
+    streams = [(b"#~", tables), (b"#Strings", names), (b"#US", bytes(us)),
+               (b"#GUID", b"\0" * 16)]
+    streams = [(n, padded(d)) for n, d in streams]
+    version = padded(b"v4.0.30319\0")
+    off = 16 + len(version) + 4 + sum(8 + len(padded(n + b"\0"))
+                                      for n, _d in streams)
+    heads, body = b"", b""
+    for n, d in streams:
+        heads += struct.pack("<2I", off + len(body), len(d)) + padded(n + b"\0")
+        body += d
+    metadata = b"BSJB" + struct.pack("<HHII", 1, 1, 0, len(version)) + \
+        version + struct.pack("<HH", 0, len(streams)) + heads + body
+    # one section at RVA 0x2000: the CLI header, then the metadata
+    text = struct.pack("<IHH2I", 72, 2, 5, 0x2000 + 72, len(metadata))
+    text = text.ljust(72, b"\0") + metadata
+    optional = bytearray(224)
+    struct.pack_into("<H", optional, 0, 0x10B)
+    struct.pack_into("<2I", optional, 96 + 14 * 8, 0x2000, 72)
+    head = b"MZ".ljust(0x3C, b"\0") + struct.pack("<I", 0x40) + b"PE\0\0" + \
+        struct.pack("<HHIIIHH", 0x14C, 1, 0, 0, 0, len(optional), 0x2102) + \
+        bytes(optional) + struct.pack("<8s4I16x", b".text", len(text), 0x2000,
+                                      len(text), 0x200)
+    return head.ljust(0x200, b"\0") + text
+
+
+def make_assembly_store(assemblies, version=3, store_id=0):
+    """Build a .NET for Android assembly store ("XABA") from (name, image)
+    pairs. Version 1 stores hold no names: see make_store_manifest."""
+    count = len(assemblies)
+    if version == 1:
+        head = struct.pack("<4s4I", b"XABA", 1, count, count, store_id)
+        names, extra = b"", 0
+    else:
+        # 64-bit hash, descriptor index and, in version 3, an ignore byte
+        index = b"\0" * (2 * count * (13 if version == 3 else 12))
+        head = struct.pack("<4s4I", b"XABA", 0x80010000 | version, count,
+                           2 * count, len(index)) + index
+        names = b"".join(struct.pack("<I", len(n.encode())) + n.encode()
+                         for n, _d in assemblies)
+        extra = 4
+    at = len(head) + (24 + extra) * count + len(names)
+    table, data = b"", b""
+    for i, (_name, image) in enumerate(assemblies):
+        if extra:
+            table += struct.pack("<I", i)
+        table += struct.pack("<6I", at + len(data), len(image), 0, 0, 0, 0)
+        data += image
+    return head + table + names + data
+
+
+def make_store_manifest(names, store_id=0):
+    """The assemblies.manifest that names a version 1 store's entries."""
+    return "\n".join(
+        ["Hash 32     Hash 64             Blob ID  Blob idx  Name"] +
+        ["0x%08x  0x%016x  %03d      %04d      %s" % (i, i, store_id, i, n)
+         for i, n in enumerate(names)]) + "\n"
+
+
+def make_payload_so(data, wide=True):
+    """The stub ELF library .NET 9 and later wrap their data files in: a
+    `payload` section and nothing to run."""
+    names = b"\0.shstrtab\0payload\0"
+    ehdr, shdr = (64, "<IIQQQQIIQQ") if wide else (52, "<10I")
+    shoff = ehdr + len(names) + len(data)
+    head = struct.pack(
+        "<16sHHI" + ("QQQ" if wide else "III") + "IHHHHHH",
+        b"\x7fELF" + bytes([2 if wide else 1, 1, 1]), 3,
+        0xB7 if wide else 0x28, 1, 0, 0, shoff, 0, ehdr, 56 if wide else 32,
+        0, struct.calcsize(shdr), 3, 1)
+    return head + names + data + b"\0" * struct.calcsize(shdr) + \
+        struct.pack(shdr, 1, 3, 0, 0, ehdr, len(names), 0, 0, 1, 0) + \
+        struct.pack(shdr, 11, 1, 0, 0, ehdr + len(names), len(data), 0, 0, 1, 0)
+
+
 class DexAsm:
     """Tiny Dalvik assembler for test fixtures: methods are lists of
     (mnemonic, operands...) tuples; refs are interned on first use.
