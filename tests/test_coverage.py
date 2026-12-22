@@ -203,6 +203,28 @@ class TestFallbackScans(_Fixture):
                          ["classes.dex"])
         self.assertTrue(_from_file(result, "classes.dex"))
 
+    def test_malformed_native_library_does_not_stop_the_scan(self):
+        from masa.native import analyze_binary
+        from masa.samples import make_elf64
+        good = make_elf64(b"AKIAIOSFODNN7EXAMPLE\0", imports=("strcpy",))
+        far = bytearray(good)
+        struct.pack_into("<Q", far, 40, 2 ** 64 - 8)  # section table offset
+        path = os.path.join(self.tmp, "bad_so.apk")
+        shutil.copy(self.apk, path)
+        with zipfile.ZipFile(path, "a") as zf:
+            zf.writestr("lib/arm64-v8a/libfar.so", bytes(far))
+            zf.writestr("lib/arm64-v8a/libcut.so", good[:40])
+        result = _quiet(analyze_apk, path, use_decompiler=False)
+        self.assertTrue(_from_file(result, "classes.dex"))
+        self.assertIn("SEC-001", [f.rule.id for f in _from_file(
+            result, "lib/arm64-v8a/libfar.so")])
+        self.assertIn("lib/arm64-v8a/libcut.so",
+                      [d["file"] for d in result.coverage.degraded])
+        for magic in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe",
+                      b"\xca\xfe\xba\xbe"):
+            for size in (4, 7, 12, 27):
+                analyze_binary(magic.ljust(size, b"\1"), "Payload/A.app/A")
+
     def test_hermes_string_table(self):
         long = "x" * 300 + "http://api.insecure-bank.com/v1"
         strings = ["setItem", "AKIAIOSFODNN7EXAMPLE", "mot de passé", long]

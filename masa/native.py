@@ -109,13 +109,15 @@ def elf_dynsym(data):
                         .decode("ascii", "replace")
                     (names if shndx == 0 else defined).add(name)
         return (names, defined) if seen else None
-    except (struct.error, IndexError):
+    except (struct.error, IndexError, OverflowError):
         return None
 
 
 def elf_info(data):
-    """Inspect an ELF binary. Returns dict or None if not ELF."""
-    if not data.startswith(b"\x7fELF"):
+    """Inspect an ELF binary. Returns dict or None if not ELF, or cut off
+    inside its header."""
+    if not data.startswith(b"\x7fELF") or \
+            len(data) < (64 if data[4:5] == b"\x02" else 52):
         return None
     is64 = data[4] == 2
     endian = "<" if data[5] == 1 else ">"
@@ -167,8 +169,9 @@ FAT_MAGIC_64 = 0xCAFEBABF
 
 
 def macho_info(data):
-    """Inspect a Mach-O binary (fat or thin). Returns dict or None."""
-    if len(data) < 4:
+    """Inspect a Mach-O binary (fat or thin). Returns dict or None, also
+    for one cut off inside its header."""
+    if len(data) < 8:
         return None
     magic = struct.unpack_from(">I", data, 0)[0]
     if magic in (FAT_MAGIC, FAT_MAGIC_64, 0xBEBAFECA, 0xBFBAFECA):
@@ -206,8 +209,10 @@ def macho_info(data):
         is64 = False
     else:
         return None
-    ncmds = struct.unpack_from(endian + "I", data, 16)[0]
     header_size = 32 if is64 else 28
+    if len(data) < header_size:
+        return None
+    ncmds = struct.unpack_from(endian + "I", data, 16)[0]
     encrypted = None
     signature = None                     # (dataoff, datasize)
     pos = header_size
