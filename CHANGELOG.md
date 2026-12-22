@@ -6,15 +6,27 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-22
+
+Xamarin, .NET MAUI and Unity (Mono) apps are read: the C# string literals,
+the files embedded in the assemblies, and certificate checks that accept
+everything. A malformed native library no longer stops a scan.
+
 ### Added
 
-- Xamarin, .NET MAUI and Unity (Mono) apps: the string literals of the app's
-  own C# assemblies are scanned on Android and iOS. Assemblies are read as
-  plain `.dll` files, compressed (LZ4, or Zstandard on Python 3.14 and
-  later), in assembly stores (versions 1 to 3) and in the stub `.so` files
-  of .NET 9 and later. .NET's own libraries are left out, an assembly shipped
-  for several ABIs is reported once, and one that cannot be read is listed
-  as skipped. Not yet measured on the benchmark, which has no .NET app.
+- The string literals of the app's own C# assemblies are scanned on Android
+  and iOS. Assemblies are read as plain `.dll` files, compressed (LZ4, or
+  Zstandard on Python 3.14 and later), in assembly stores (versions 1 to 3)
+  and in the stub `.so` files of .NET 9 and later. .NET's own libraries are
+  left out, an assembly shipped for several ABIs is reported once, and one
+  that cannot be read is listed as skipped.
+- Files embedded in an assembly, such as `appsettings.json`, are scanned like
+  any other file of the app.
+- NET-004 on C#: a certificate callback (`ServicePointManager`,
+  `HttpClientHandler`, `SslStream`) that can only return true, and
+  `DangerousAcceptAnyServerCertificateValidator`. The finding names the
+  method that installs it.
+- Not yet measured on the benchmark, which has no .NET app.
 
 ### Fixed
 

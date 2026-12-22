@@ -1,6 +1,6 @@
 # masa roadmap
 
-Where masa is today (v2.9.0, on PyPI as `masa-scan`): 117 rules, the
+Where masa is today (v2.10.0, on PyPI as `masa-scan`): 117 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
@@ -11,8 +11,9 @@ findings are 87% precise. Recall is measured on the published weakness
 lists of training apps: 100% (59/59) on the four Android ones, 96% (25/26) on
 iGoat-Swift and DVIA-v2.
 
-What holds it back: apps built with Flutter, Xamarin/.NET or Unity are read as
-strings only (the report's coverage block now names the framework and says
+What holds it back: apps built with Flutter or Unity are read as
+strings only, and Xamarin/.NET ones as strings, embedded files and one code
+check (the report's coverage block now names the framework and says
 so; React Native bundles are scanned, Hermes ones as strings only), and data is followed into another
 component only through explicit Intent extras (not through implicit
 Intents, services' binders or shared storage).
@@ -167,11 +168,12 @@ self-contained module.
       app's own assemblies, from plain `.dll` files, LZ4 or Zstandard
       compressed ones (Zstandard needs Python 3.14), assembly stores
       (versions 1 to 3) and the stub `.so` files of .NET 9 and later; Unity's
-      Mono assemblies too. The literals match .NET's own reader on seven
-      assemblies. *Not done: a real Xamarin or MAUI app in the benchmark;
-      embedded resources (`appsettings.json`); the IL code itself
-      (`ServerCertificateValidationCallback` returning true, `Preferences`
-      holding secrets).*
+      Mono assemblies too. Embedded files (`appsettings.json`) are scanned,
+      and the IL (`masa/cil.py`) shows certificate callbacks that always
+      return true (NET-004). The reader matches .NET's own reflection on
+      Microsoft's assemblies (78,101 methods). *Not done: a real Xamarin or
+      MAUI app in the benchmark; other code checks (`Preferences` holding
+      secrets, weak ciphers, SQL built from input).*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),

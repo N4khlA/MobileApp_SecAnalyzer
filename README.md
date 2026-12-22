@@ -22,7 +22,7 @@ It automatically evaluates application binaries and source code against the **OW
   - **iOS**: Parses binary/XML `Info.plist`, ATS configurations, `.mobileprovision` profiles, and Mach-O executables/frameworks.
 - **Native String Scanning**: fast regex-based string extraction from native binaries.
 - **React Native Bundles**: a plain JavaScript bundle (`index.android.bundle`, `main.jsbundle`) is scanned as source up to 64 MiB, with snippets cut around the match on minified lines and translation tables recognised as such. A Hermes bytecode bundle is recognised by its magic bytes and its string table is scanned (noted in the coverage block, since its code isn't analysed).
-- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Xamarin, .NET MAUI and Unity (Mono) assemblies are opened wherever the app packs them (plain, LZ4-compressed, in an assembly store, inside a stub `.so`) and the string literals of the app's own C# are scanned; .NET's own libraries are left out. The newest .NET for Android compresses with Zstandard, which needs Python 3.14 to read; on older versions the report says the assembly was skipped. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, `<allow-intent href="*">`, WebView debugging, cleartext, a remote `server.url`, `file://` mode and release logging, and the web app's `index.html` for a missing Content-Security-Policy; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
+- **Cross-Platform Frameworks**: the coverage block names the framework (Flutter, React Native, Cordova, Capacitor, Xamarin/.NET, Unity) and how much of its code is read. Xamarin, .NET MAUI and Unity (Mono) assemblies are opened wherever the app packs them (plain, LZ4-compressed, in an assembly store, inside a stub `.so`) and the app's own C# is scanned: its string literals, its embedded files (`appsettings.json`) and any TLS certificate check that accepts everything (`ServerCertificateCustomValidationCallback = (...) => true`). .NET's own libraries are left out. The newest .NET for Android compresses with Zstandard, which needs Python 3.14 to read; on older versions the report says the assembly was skipped. Cordova's `config.xml` (compiled or not) and Capacitor's `capacitor.config.json` are checked for open navigation, `<access origin="*">`, `<allow-intent href="*">`, WebView debugging, cleartext, a remote `server.url`, `file://` mode and release logging, and the web app's `index.html` for a missing Content-Security-Policy; Flutter's Dart snapshot is scanned for strings and spared the C hardening checks.
 - **Android IPC Checks**: intent redirection, mutable implicit PendingIntents, sticky broadcasts, spoofable caller checks, unflagged dynamic receivers, weak custom permissions and root-wide URI grants.
 - **Binary Hardening**: PIE, RELRO, NX stack and stack canaries on ELF; encryption, stack canaries and ARC on Mach-O; APK signature scheme (v1-only / Janus).
 - **OWASP Mobile Top 10 Compliance**: Scores app posture across all 10 categories (M1-M10) with positive security control detection (Keystore, Keychain, AEAD ciphers, Biometrics, Pinning). Code-level controls are credited only when the app's own code uses them, not when a bundled library merely ships them; the report notes the ones seen only in libraries.
@@ -126,7 +126,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - run: ./gradlew assembleRelease
-  - uses: N4khlA/MobileApp_SecAnalyzer@v2.9.0
+  - uses: N4khlA/MobileApp_SecAnalyzer@v2.10.0
     with:
       target: app/build/outputs/apk/release/app-release.apk
       fail-on: high
@@ -312,7 +312,8 @@ masa/
 ├── dex.py            # Android classes.dex string table extractor
 ├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
-├── dotnet.py         # Xamarin/.NET MAUI/Unity assemblies: C# string literals
+├── dotnet.py         # Finds Xamarin/.NET MAUI/Unity assemblies and scans them
+├── cil.py            # .NET metadata and IL reader, certificate check (C#)
 ├── jsbundle.py       # React Native bundles: JS size limit, Hermes string table
 ├── scanner.py        # High-performance regex text/string scanner
 ├── rules.py          # Loads and validates the TOML rules, runs their fixtures
