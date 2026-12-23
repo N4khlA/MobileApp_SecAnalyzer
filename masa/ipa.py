@@ -265,7 +265,8 @@ def _plist_checks(result, findings, info, plist_path, extra=False):
                                             evidence_type="config",
                                             extra={"domain": domain}))
 
-    min_os = info.get("MinimumOSVersion")
+    # an embedded framework's minimum OS does not set the app's
+    min_os = None if extra else info.get("MinimumOSVersion")
     if min_os:
         try:
             major = int(str(min_os).split(".")[0])

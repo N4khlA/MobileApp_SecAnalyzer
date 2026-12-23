@@ -92,7 +92,18 @@ def _all(site: Site):
 _ERROR_TEXT = re.compile(r"(?i)\s*(?:error|failed|failure|unable|cannot|could ?not)\b")
 
 
+# the result of an encryption call (RNCryptor, CryptoKit's seal) is
+# ciphertext, though in a may-analysis it keeps its input's labels
+_SEALED = re.compile(r"(?i)^(?!.*decrypt).*encrypt|^_\$s9CryptoKit\w*4seal")
+
+
+def _sealed(labels):
+    return any(k == "ret" and _SEALED.search(d) for k, d in labels)
+
+
 def _what(labels, pattern=SECRET):
+    if _sealed(labels):
+        return None
     if is_input(labels):
         return "text-field input"
     s = _secret_str(labels, pattern)

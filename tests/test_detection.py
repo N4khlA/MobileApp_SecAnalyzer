@@ -683,6 +683,20 @@ class TestCleanApps(TempTreeMixin, unittest.TestCase):
         self.assertIs(result.binaries[0]["info"]["encrypted"], True)
         self.assertNotIn("ATH-003", {f.rule.id for f in result.findings})
 
+    def test_min_os_only_from_the_app_plist(self):
+        # a framework's own MinimumOSVersion does not set the app's
+        info = {"CFBundleIdentifier": "com.example.app",
+                "CFBundleExecutable": "App", "MinimumOSVersion": "16.0"}
+        lib = {"CFBundleIdentifier": "io.realm", "MinimumOSVersion": "8.0"}
+        root = self.make_tree({
+            "Payload/App.app/Info.plist": plistlib.dumps(info),
+            "Payload/App.app/App": _encrypted_macho(b"_main\x00"),
+            "Payload/App.app/Frameworks/Realm.framework/Info.plist":
+                plistlib.dumps(lib),
+        })
+        result = analyze_ipa(root)
+        self.assertNotIn("SCP-004", {f.rule.id for f in result.findings})
+
     def test_ios_evidence_from_app_frameworks_only(self):
         # Flutter's App.framework holds the app's code, Firebase is a library
         info = {"CFBundleIdentifier": "com.example.app",

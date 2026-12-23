@@ -270,6 +270,16 @@ class StorageChecksTest(unittest.TestCase):
                 ("bl", "_objc_msgSend")]
         self.assertEqual(_ids(code), ["STO-007"])
 
+    def test_encrypted_input_written_to_file_is_not_reported(self):
+        # DVIA: RNCryptor output keeps the input's labels in a may-analysis
+        code = [("adrp_ldr", 19, "class", "RNEncryptor")] + TEXT + [
+                ("mov_reg", 2, 0), ("mov_reg", 0, 19),
+                ("adrp_ldr", 1, "sel", "encryptData:withSettings:password:error:"),
+                ("bl", "_objc_msgSend"),
+                ("adrp_ldr", 1, "sel", "writeToFile:atomically:"),
+                ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(code), [])
+
     def test_pasteboard_gets_input(self):
         code = [("adrp_ldr", 0, "class", "UIPasteboard"),
                 ("adrp_ldr", 1, "sel", "generalPasteboard"), ("bl", "_objc_msgSend"),

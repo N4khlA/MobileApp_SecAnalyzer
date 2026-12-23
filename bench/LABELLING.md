@@ -657,3 +657,32 @@ publishes on GitHub, same criteria (55 tp, 18 fp, 5 unlabelled), plus:
 
 Who uses each string was read from the bytecode and the IL. Unlabelled:
 STO-003 (whether the app writes there is not visible).
+
+## iOS false positives (2026-12-23)
+
+Each of the 28 iOS fp at v2.10.1 was traced to its cause:
+
+| Findings | Cause | Fix |
+|---|---|---|
+| SCP-004 x6 (Realm, RealmSwift, Parse, Bolts) | an embedded framework's `Info.plist` has its own `MinimumOSVersion` | read it from the app's `Info.plist` only |
+| NET-001 x14 (DVIA tutorial links) | blog articles under a dated path (`highaltitudehacks.com/2013/11/08/...`) | skip `/YYYY/MM/` paths; all 15 such findings in the corpus were fp |
+| NET-010 x3 (Realm error messages) | `realm.io/docs/.../api/...` documentation links | skip a `/docs/` path; the 5 others in the corpus (MDN, Google Cloud docs) were fp too |
+| NET-001 (Couchbase Lite) | `http://%@.couchbase./`, a template whose host is filled in | the `%s` placeholder exclusion now covers `%@` |
+| STO-007 (DVIA BrokenCryptography) | the file gets `RNEncryptor encryptData:...` output, which keeps the input's labels in a may-analysis | an encryption call's result is ciphertext, not plaintext |
+| BIN-003 (UnCrackable L1) | wrong label: L1 imports no file, process or `sysctl` API and names no jailbreak path, so it has no jailbreak detection (L2 does) | relabelled tp |
+
+| App | Findings | Precision |
+|---|---:|---:|
+| iGoat-Swift | 49 | 48/49 |
+| DVIA-v2 | 66 | 64/66 |
+| UnCrackable-iOS-L1 | 4 | 4/4 |
+| UnCrackable-iOS-L2 | 6 | 6/6 |
+
+iOS precision 98% (122/125, was 81%); overall precision 89% (1529/1718);
+recall 99% (81/82); documented recall 84 of 85, all unchanged. The overall
+counts also take in 188bc9e (SCP-002 once per dex, Google OAuth scopes no
+longer NET-010), whose effect on the Android apps had not been rescanned.
+
+Still fp: iGoat's `URL(string: "http://www.github.com/OWASP/iGoat")`, built
+only to ask `cookiesForURL:`, and DVIA's two site roots handed to a segue.
+Telling them apart needs where the URL goes, not where it is made.

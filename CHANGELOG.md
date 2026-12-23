@@ -6,6 +6,18 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS false positives on the training apps fall from 28 to 3 (iOS
+  precision 81% to 98%):
+  - SCP-004 reads only the app's own `MinimumOSVersion`, not each embedded
+    framework's.
+  - STO-007 no longer reports encrypted data: the result of an encryption call
+    (RNCryptor, CryptoKit `seal`) is ciphertext.
+  - NET-010 skips documentation links (a `/docs/` path).
+  - NET-001 skips dated blog-article links (`/2013/11/...`) and URL templates
+    whose host is an Objective-C `%@` placeholder.
+
 ## [2.10.1] - 2026-12-22
 
 Measured on a first real .NET app, Keepass2Android 1.16-r2: from 604 findings

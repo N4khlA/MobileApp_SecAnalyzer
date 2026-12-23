@@ -21,10 +21,10 @@
     "unlabelled": 0
   },
   "BIN-003": {
-    "fp": 3,
+    "fp": 2,
     "hit": 0,
     "miss": 0,
-    "tp": 28,
+    "tp": 29,
     "unlabelled": 0
   },
   "BIN-004": {
@@ -287,7 +287,7 @@
     "unlabelled": 0
   },
   "NET-001": {
-    "fp": 116,
+    "fp": 101,
     "hit": 4,
     "miss": 0,
     "tp": 56,
@@ -329,7 +329,7 @@
     "unlabelled": 0
   },
   "NET-010": {
-    "fp": 54,
+    "fp": 19,
     "hit": 0,
     "miss": 0,
     "tp": 235,
@@ -451,7 +451,7 @@
     "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 29,
+    "tp": 5,
     "unlabelled": 0
   },
   "SCP-003": {
@@ -462,7 +462,7 @@
     "unlabelled": 0
   },
   "SCP-004": {
-    "fp": 6,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
     "tp": 4,
@@ -567,7 +567,7 @@
     "unlabelled": 0
   },
   "STO-007": {
-    "fp": 1,
+    "fp": 0,
     "hit": 1,
     "miss": 1,
     "tp": 1,
