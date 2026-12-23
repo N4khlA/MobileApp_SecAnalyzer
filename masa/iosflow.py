@@ -106,7 +106,8 @@ _IDENTITY = {"_objc_retain", "_objc_retainAutoreleasedReturnValue",
              "_objc_claimAutoreleasedReturnValue", "_objc_retainAutorelease",
              "_objc_autorelease", "_objc_autoreleaseReturnValue",
              "_objc_retainAutoreleaseReturnValue", "_swift_retain",
-             "_swift_bridgeObjectRetain", "_swift_unknownObjectRetain"}
+             "_swift_bridgeObjectRetain", "_swift_unknownObjectRetain",
+             "_swift_getInitializedObjCClass", "_swift_getObjCClassMetadata"}
 
 
 def _cap(labels: Labels) -> Labels:
@@ -123,6 +124,8 @@ def _cap(labels: Labels) -> Labels:
 
 # Swift type metadata accessors (`...CMa`) return a type, not a value
 _METADATA = re.compile(r"_\$s\w*Ma$")
+# Swift's URL(string:) builds its result in the buffer x8 points at
+_URL_INIT = re.compile(r"_\$s10Foundation3URLV6string\w*fC$")
 _VARIADIC = re.compile(r"(?i)format|log|printf|WithObjects")
 
 
@@ -290,6 +293,15 @@ class _Pass:
         for k in self.obj_slots.get(obj, ()):
             v = self.slots[k]
             self.slots[k] = v._replace(labels=_cap(v.labels | labels))
+
+    def fill(self, to: Val, slot: Optional[int], labels: Labels):
+        """A call wrote a value with these labels to the buffer to points
+        at: a frame slot, or one taken off the stack at run time."""
+        if slot is not None:
+            self.put_slot(slot, self.slots.get(slot, EMPTY)._replace(
+                labels=labels))
+        elif to.obj is not None:
+            self.label_obj(to.obj, 0, labels)
 
     def held(self) -> Labels:
         out = set()
@@ -489,6 +501,13 @@ class _Pass:
                 # UInt32(x): the value by address in, the result through x8
                 v = self.slots.get(self.frame[0], EMPTY)
                 self.put_slot(self.frame[8], Val(v.exact, v.labels, None))
+            if _URL_INIT.match(callee):
+                self.fill(self.get(8), self.frame.get(8), result.labels)
+            elif callee == "blr" and any(
+                    k == "ret" and _METADATA.match(d)
+                    for k, d in args[2].labels):
+                # a value witness, initializeWithTake(to, from, type)
+                self.fill(args[0], self.frame.get(0), args[1].labels)
             for r in _CLOSURE_REGS:          # a local it is given the address of
                 if r in self.frame:
                     for off in (0, 8):
@@ -659,6 +678,10 @@ class _Pass:
             mm = a64.mem32(w)
             if mm is not None:
                 self.mem(*mm, width=4)
+                continue
+            if w & 0xFFE00000 == 0xCB000000 and (w >> 5) & 31 in self.frame:
+                # sub xd, <copy of sp>, xm: a buffer sized at run time
+                self.set(w & 31, Val(None, frozenset(), pc))
                 continue
             for r in _clobbered(w):
                 self.regs.pop(r, None)

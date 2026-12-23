@@ -374,11 +374,12 @@ def _derived(m, found):
     return frozenset(out)
 
 
-def analyze(data, filename, rules, app_module):
+def analyze(data, filename, rules, app_module, opened=None):
     """Findings and positive-practice evidence from one Mach-O. Returns
     (findings, evidence_keys, analysed); analysed is False when the binary
     is not an arm64 Mach-O, is encrypted, has no function starts or does not
-    parse."""
+    parse. opened, a set, gets the http:// literals that every function using
+    them only opens in the browser."""
     from .ipa import EVIDENCE
     from .models import Finding
     try:
@@ -398,6 +399,14 @@ def analyze(data, filename, rules, app_module):
                              found)
     except (ValueError, MemoryError, RecursionError):
         return [], set(), False
+    if opened is not None:
+        users = {}
+        for fn, r in found:
+            for s in r.strings:
+                if s.lower().startswith("http://"):
+                    users.setdefault(s, []).append(sites.get(fn.start, []))
+        opened |= {s for s, used in users.items()
+                   if all(ioschecks.only_opened(s, one) for one in used)}
     findings, seen = [], set()
     for fn, r in found:
         fctx = ctx._replace(app=app[fn.start],

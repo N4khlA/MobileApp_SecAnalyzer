@@ -16,6 +16,10 @@ semantic versioning.
   scanned as the app's own strings.
 - NET-010 skips XML schema names, DTDs and Flutter's API docs; NET-001 skips
   JSON Schema, KML and GPX identifiers and Unicode's license link.
+- iOS: NET-001 no longer reports a link the code only opens in the browser
+  (`openURL:`) or looks up cookies for, in Swift and Objective-C.
+- iOS value tracking follows a Swift `URL(string:)` past its creation, into the
+  buffers Swift builds it in.
 - Benchmark precision goes from 93% to 96%, with no labelled true finding lost.
 
 ## [2.11.0] - 2026-12-23

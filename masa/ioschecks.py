@@ -240,13 +240,56 @@ _FLOW_SINKS = _LOGS | _WEB | _SQL_C | _SQL_OBJC | _URL_OBJC | {"initWithString:"
 _FLOW_PREFIXES = _SWIFT_LOGS + (_SWIFT_URL,)
 
 
+# what an app does with a link it never requests: the browser opens it, or its
+# cookies are looked up
+_OPENERS = {"openURL:", "openURL:options:completionHandler:", "canOpenURL:",
+            "cookiesForURL:"}
+# anything that may fetch: a function calling one is not judged
+_REQUEST = re.compile(r"(?i)request|dataTask|downloadTask|uploadTask|"
+                      r"contentsOf|loadHTML|initWithURL")
+# calls that only build, bridge, copy or free the URL and its text
+_CARRIES = re.compile(r"_objc_|_swift_|_\$s\w*Ma$|_\$s10Foundation3URLV(?!10)|"
+                      r"_\$sSS|URLWithString:|string(?:ByAppending|WithFormat)")
+
+
+def only_opened(text: str, sites: List[Site]) -> bool:
+    """Does the function with these call sites use the URL text for nothing
+    but opening it in the browser (or reading its cookies)? A call it does
+    not know that gets the URL counts as a request."""
+    label, opened = ("str", text), False
+    done = {("ret", o) for o in _OPENERS}
+    for s in sites:
+        if _REQUEST.search(s.callee):
+            return False
+        # x20 is self, but not for a static method or an initializer
+        swift = s.callee.startswith(("_$s", "sub_")) and \
+            not s.callee.endswith(("FZ", "fC")) or s.callee == "blr"
+        # a message has the receiver, the selector and one per colon
+        vals = s.args[:2 + s.callee.count(":")] if s.objc else \
+            s.args + ((s.self_,) if swift else ())
+        # an opener's result still names the URL, but is not one
+        if label not in s.stack and not any(
+                label in v.labels and not done & v.labels for v in vals):
+            continue
+        if s.objc and s.callee in _OPENERS:
+            opened = opened or label in s.args[2].labels
+        elif s.callee == "blr":
+            # a value witness: copy(to, from, type) or destroy(value, type)
+            if not any(k == "ret" and d.endswith("Ma")
+                       for k, d in s.args[1].labels | s.args[2].labels):
+                return False
+        elif not _CARRIES.match(s.callee):
+            return False
+    return opened
+
+
 def _input_kind(labels):
     if any(k == "entry" for k, _ in labels):
         return "URL-scheme"
     return "text-field" if is_input(labels) else None
 
 
-def _flow(s: Site, ctx: Ctx):
+def _flow(s: Site, ctx: Ctx, sites: List[Site]):
     a = s.args
     if ctx.app and ((not s.objc and s.callee in _LOGS)
                     or s.callee.startswith(_SWIFT_LOGS)):  # an SDK's own logs aside
@@ -281,6 +324,8 @@ def _flow(s: Site, ctx: Ctx):
         for text in _strs(url):
             if _HTTP.match(text) and (ctx.app or (
                     ctx.url_rule is not None and ctx.url_rule.search(text))):
+                if only_opened(text, sites):
+                    continue
                 name = "URL(string:)" if s.callee.startswith("_$s") else s.callee
                 yield "NET-001", "%s with %s" % (name, text[:120]), text
                 break
@@ -291,7 +336,7 @@ def site_findings(sites: List[Site], ctx: Ctx) -> Iterator[tuple]:
     for s in sites:
         yield from _storage(s, ctx)
         yield from _crypto(s, ctx)
-        yield from _flow(s, ctx)
+        yield from _flow(s, ctx, sites)
 
 
 # Realm.init, any form but Realm.Configuration's; and Realm.Configuration's encryptionKey, by its setter

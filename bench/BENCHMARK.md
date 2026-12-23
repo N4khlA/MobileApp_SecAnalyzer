@@ -5,7 +5,7 @@ masa 2.11.0, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 96% (1539/1609) |
+| Precision (labelled findings) | 96% (1541/1608) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (88/89), and 33 more no rule covers |
 
@@ -54,8 +54,8 @@ masa 2.11.0, scanned without a decompiler (dex and binary strings, resources, ma
 | com.foxdebug.acode | clean | 60 | complete | 61.1 |
 | com.logseq.app | clean | 70 | complete | 65.1 |
 | keepass2android | clean | 79 | complete | 23.6 |
-| iGoat-Swift | vulnerable | 50 | complete | 7.1 |
-| DVIA-v2 | vulnerable | 67 | complete | 12.8 |
+| iGoat-Swift | vulnerable | 49 | complete | 7.2 |
+| DVIA-v2 | vulnerable | 67 | complete | 12.6 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
@@ -170,7 +170,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 91% (10/11) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 100% (22/22) | 0 |
-| NET-001 | Cleartext HTTP URL | 100% (4/4) | 65% (55/84) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (4/4) | 69% (57/83) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (21/21) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 100% (5/5) | 0 |

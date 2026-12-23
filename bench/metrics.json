@@ -301,10 +301,10 @@
     "unlabelled": 0
   },
   "NET-001": {
-    "fp": 29,
+    "fp": 26,
     "hit": 4,
     "miss": 0,
-    "tp": 55,
+    "tp": 57,
     "unlabelled": 0
   },
   "NET-002": {

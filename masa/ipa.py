@@ -99,14 +99,17 @@ def _nested(d, *keys):
 def _code_checks(result, findings, code_keys, data, name, rules, app_module):
     """Replace one Mach-O's string guesses with its call evidence, or say
     the code could not be read and keep the strings."""
-    code, keys, analysed = ioscode.analyze(data, name, rules, app_module)
+    opened = set()
+    code, keys, analysed = ioscode.analyze(data, name, rules, app_module,
+                                           opened)
     if not analysed:
         result.coverage.degrade(name, "code not analysed (encrypted, no "
                                 "arm64 slice, or unreadable); strings only")
         return
     findings[:] = [f for f in findings
                    if not (f.file == name and f.rule.id in ioscode.CALL_RULES)]
-    urls = {mask_secret(f.match) for f in code if f.rule.id == "NET-001"}
+    urls = {mask_secret(f.match) for f in code if f.rule.id == "NET-001"} | {
+        mask_secret(u) for u in opened}
     findings[:] = [f for f in findings if not (
         f.file == name and f.rule.id == "NET-001" and f.match in urls)]
     findings.extend(code)

@@ -836,3 +836,26 @@ endpoint (`https://www.googleapis.com/drive/v2/`, an unread constant).
 Left in NET-001: links kept in an object's field (license screens in K-9 and
 Material Files), XMPP namespaces passed to the app's own XML classes, links in
 prose, JavaScript, and iOS links (DVIA-v2, iGoat).
+
+## iOS links (2026-12-23)
+
+The two DVIA-v2 homepage links labelled fp (`http://www.thejuniperfund.org/`,
+`http://damnvulnerableiosapp.com`) are tp, and the labels are corrected. The
+donate and home screens hand each one to `DonateDetailsViewController`, whose
+`viewDidLoad` loads `urlToLoad` in a `WKWebView`: the app fetches the page over
+http itself.
+
+iGoat's `http://www.github.com/OWASP/iGoat` stays fp and is no longer reported:
+`BinaryCookiesExerciseVC` only passes it to `cookiesForURL:`. A link is dropped
+when `openURL:`, `openURL:options:completionHandler:`, `canOpenURL:` or
+`cookiesForURL:` gets it, no other call in the function that masa does not know
+does, and the function calls nothing that may fetch. The string finding goes too
+when that holds for every function using the text.
+
+No app in the corpus opens an `http://` link straight in Safari and was flagged
+for it, so that case is tested on built binaries only. All 126 labelled iOS
+findings are now tp, on four training apps the rules were tuned on. Overall
+precision 96% (1541/1608).
+
+Missed: a link opened by a helper function, and SwiftUI's `Link` and `openURL`
+environment value. Both stay reported.

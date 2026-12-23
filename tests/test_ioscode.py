@@ -543,6 +543,120 @@ class FlowChecksTest(unittest.TestCase):
         self.assertEqual(_ids(code, cls="FlurrySession"), [])
 
 
+HOME = "http://www.demo-home.org/about"
+URL_INIT = "_$s10Foundation3URLV6stringACSgSSh_tcfC"
+
+
+def _nsurl(text, keep=19):      # keep = [NSURL URLWithString: text]
+    return [("adrp_ldr", 0, "class", "NSURL"), ("adrp_add", 2, "cfstring", text),
+            ("adrp_ldr", 1, "sel", "URLWithString:"), ("bl", "_objc_msgSend"),
+            ("mov_reg", keep, 0)]
+
+
+def _send(sel, arg=19):
+    return [("mov_reg", 2, arg), ("mov", 0, 0), ("adrp_ldr", 1, "sel", sel),
+            ("bl", "_objc_msgSend")]
+
+
+def _swift_url(text):
+    """let url = URL(string: text)!, optimised: the Optional<URL> is built in
+    a buffer below sp (x20), then taken into another one (x19)."""
+    return [("bl", "_$s10Foundation3URLVMa"), ("mov_reg", 23, 0),
+            ("mov_reg", 9, 31), ("word", 0xCB080134),     # sub x20, x9, x8
+            ("mov_reg", 31, 20),
+            ("mov_reg", 9, 31), ("word", 0xCB080133),     # sub x19, x9, x8
+            ("mov_reg", 31, 19),
+            ("swift_str", 0, text), ("mov_reg", 8, 20), ("bl", URL_INIT),
+            ("mov_reg", 0, 19), ("mov_reg", 1, 20), ("mov_reg", 2, 23),
+            ("blr", 8),                                   # initializeWithTake
+            ("mov_reg", 20, 19),
+            ("bl", "_$s10Foundation3URLV19_bridgeToObjectiveCSo5NSURLCyF"),
+            ("mov_reg", 19, 0)]
+
+
+class OpenedLinkTest(unittest.TestCase):
+    """An http:// link only handed to Safari is not a request by the app."""
+
+    def test_opened_in_safari(self):
+        self.assertEqual(_ids(_nsurl(HOME) + _send("openURL:")), [])
+        self.assertEqual(_ids(_nsurl(HOME) + _send("canOpenURL:") + _send(
+            "openURL:options:completionHandler:")), [])
+
+    def test_opened_and_also_requested(self):
+        for sel in ("requestWithURL:", "dataTaskWithURL:", "fetchFrom:"):
+            with self.subTest(sel=sel):
+                self.assertEqual(_ids(_nsurl(HOME) + _send("openURL:") +
+                                      _send(sel)), ["NET-001"])
+
+    def test_another_link_is_the_one_opened(self):
+        api = "http://api.demo-home.org/login"
+        found = _scan(_nsurl(api, 21) + _nsurl(HOME) + _send("openURL:") +
+                      _send("fetchFrom:", 21))[0]
+        self.assertEqual([f.match for f in found], [api])
+
+    def test_never_seen_opened(self):
+        self.assertEqual(_ids(_nsurl(HOME)), ["NET-001"])
+
+    def test_swift_url_opened(self):
+        self.assertEqual(_ids(_swift_url(HOME) + _send(
+            "openURL:options:completionHandler:")), [])
+
+    def test_swift_url_passed_on(self):
+        self.assertEqual(_ids(_swift_url(HOME) + _send("openURL:") + _send(
+            "fetchFrom:")), ["NET-001"])
+
+    def test_cookies_looked_up(self):
+        # what is done with the cookies is not done with the URL
+        self.assertEqual(_ids(_swift_url(HOME) + _send("cookiesForURL:") + [
+            ("mov_reg", 19, 0)] + _send("showCookies:")), [])
+
+    def test_class_loaded_after_the_url(self):
+        # x1 still holds the URL when Swift asks for UIApplication's class
+        self.assertEqual(_ids(_swift_url(HOME) + [
+            ("mov_reg", 1, 19), ("adrp_ldr", 0, "class", "UIApplication"),
+            ("bl", "_swift_getInitializedObjCClass"),
+            ("adrp_ldr", 1, "sel", "sharedApplication"),
+            ("bl", "_objc_msgSend"), ("mov_reg", 21, 0),
+            ("mov_reg", 2, 19), ("mov_reg", 0, 21),
+            ("adrp_ldr", 1, "sel", "openURL:"), ("bl", "_objc_msgSend")]), [])
+
+    def test_register_past_a_messages_arguments(self):
+        self.assertEqual(_ids(_nsurl(HOME) + [
+            ("mov_reg", 2, 19), ("mov", 0, 0),
+            ("adrp_ldr", 1, "sel", "sharedApplication"),
+            ("bl", "_objc_msgSend")] + _send("openURL:")), [])
+
+    def test_swift_url_destroyed_after_use(self):
+        # x20 still holds the URL while a static method runs, which has no
+        # self; then the value witness destroy(url, type)
+        self.assertEqual(_ids(_swift_url(HOME) + _send("openURL:") + [
+            ("bl", "_$sSa10FoundationE36_unconditionallyBridgeFromObjectiveCy"
+                   "SayxGSo7NSArrayCSgFZ"),
+            ("mov_reg", 0, 20), ("mov_reg", 1, 23), ("blr", 8)]), [])
+
+    def test_swift_url_given_to_a_class_method(self):
+        self.assertEqual(_ids(_swift_url(HOME) + _send("openURL:") + [
+            ("mov_reg", 0, 20), ("mov", 1, 0), ("mov", 2, 0), ("blr", 8)]),
+            ["NET-001"])
+
+    def _opened(self, *methods):
+        asm, opened = MachOAsm(), set()
+        for i, code in enumerate(methods):
+            asm.objc_class("Page%dVC" % i, {"go:": list(code) + [("ret",)]})
+        ioscode.analyze(asm.build(), "Payload/Demo.app/Demo", BY_ID, "Demo",
+                        opened)
+        return opened
+
+    def test_the_string_is_dropped_too(self):
+        safari = _nsurl(HOME) + _send("openURL:")
+        self.assertEqual(self._opened(safari), {HOME})
+        # another function hands the text to code this check does not follow
+        self.assertEqual(self._opened(safari, [
+            ("adrp_add", 2, "cfstring", HOME), ("mov", 0, 0),
+            ("adrp_ldr", 1, "sel", "loadPage:"), ("bl", "_objc_msgSend")]),
+            set())
+
+
 class AuthChecksTest(unittest.TestCase):
     EVAL = [("adrp_ldr", 1, "sel", "evaluatePolicy:localizedReason:reply:"),
             ("bl", "_objc_msgSend")]
