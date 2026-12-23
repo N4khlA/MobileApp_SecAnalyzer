@@ -8,6 +8,10 @@ semantic versioning.
 
 ### Added
 
+- `masa diff OLD NEW`: permissions, exported components or URL schemes,
+  endpoints and findings added or removed between two versions of an app;
+  `--json` writes the changes, `--fail-on-new LEVEL` gates on new findings.
+  The iOS report summary now lists usage descriptions and URL schemes.
 - .NET IL checks for weak crypto: `DES`/`TripleDES` objects (CRY-001), `MD5`
   objects (CRY-002) and a cipher's `Mode` set to `CipherMode.ECB` (CRY-005),
   each reported with the method that does it.

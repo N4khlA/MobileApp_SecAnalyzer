@@ -190,8 +190,8 @@ self-contained module.
 - SBOM: list third-party SDKs (Firebase, Facebook, ad SDKs) found by package
   prefix, and match them against OSV for known-vulnerable versions. This covers
   OWASP M2 properly.
-- Diff mode: `masa diff v1.apk v2.apk` lists permissions, exported components
-  and endpoints added between releases.
+- [x] Diff mode: `masa diff v1.apk v2.apk` lists permissions, exported
+  components, endpoints and findings added or removed between releases.
 - A small dynamic companion that generates a Frida script that hooks exactly the
   APIs the static findings point at.
 
