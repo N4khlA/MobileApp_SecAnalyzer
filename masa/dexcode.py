@@ -253,6 +253,9 @@ def _params_in(v):
     return out
 
 
+# a preference holding the address the app talks to: login_url, apiHost
+_SERVER_KEY = re.compile(r"(?:^|[_.\- ])(?i:url|uri|host|endpoint)$|"
+                         r"[a-z0-9](?:Url|URL|Uri|URI|Host|Endpoint)$")
 _SECRET_PARAM = re.compile(r"[?&]\w*(?:%s)\w*=$" % _SECRET.pattern[4:], re.I)
 
 
@@ -1149,6 +1152,10 @@ class _Checks:
                 (_secret_name(args[1]) if len(args) > 1 else None)
             if leak:
                 self.add("STO-001", "putString(%s)" % leak)
+            if isinstance(key, Str) and len(args) > 1 and \
+                    _SERVER_KEY.search(key):
+                self.track("INP-007", args[1], "putString(%s, %%s)"
+                           % describe(key), self.tainted, True)
         elif name in _DB_OPEN:
             # one per dex: the claim is app-wide, and ORMs and SDKs open
             # databases from dozens of methods
@@ -1584,12 +1591,19 @@ def analyze(data, filename, rules, exported=None, app_package=None,
                     run(dex, code, ref[2], bool(acc & 0x8), checks, seed=seed)
                 except (IndexError, struct.error, ValueError):
                     continue      # truncated or odd method: skip just it
-            new = {m: v for m, v in checks.new.items()
-                   if m not in checks.summaries}
+            # a method may get another summary later: one sink of its own,
+            # one behind a helper that was itself summarised a round ago
+            new = {}
+            for m, found_here in checks.new.items():
+                known = checks.summaries.setdefault(m, [])
+                fresh = [s for s in dict.fromkeys(found_here)
+                         if s not in known]
+                if fresh:
+                    known.extend(fresh)
+                    new[m] = fresh
             if not new:
                 break
             # later rounds only re-check callers of the new summaries
-            checks.summaries.update(new)
             checks.new = {}
             checks.sinks = set()
             targets = set(new)

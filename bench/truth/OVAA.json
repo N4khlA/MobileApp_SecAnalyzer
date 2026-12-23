@@ -16,8 +16,8 @@
   "documented": [
     {
       "weakness": "Arbitrary login_url via deeplink leaks credentials",
-      "rule": null,
-      "why": "an Intent value that becomes the login request URL; masa's taint has no network-request sink"
+      "rule": "INP-007",
+      "where": "DeeplinkActivity"
     },
     {
       "weakness": "Access to a non-exported provider via grant_uri_permissions and setResult",
@@ -143,6 +143,7 @@
     "afa23e1f868d": "tp",
     "1bb071d86b3a": "tp",
     "82efbd63db29": "tp",
-    "b5e69c6d3d7a": "tp"
+    "b5e69c6d3d7a": "tp",
+    "bff46b3fc11d": "tp"
   }
 }

@@ -790,3 +790,19 @@ weaknesses found go from 84/85 to 87/88, with 34 more no rule covers.
 Missed: a Realm key set only for one of several databases (any key anywhere in
 the app silences the check), and an Intent built in one method and launched in
 another.
+
+## A deep link that sets the login server (2026-12-23)
+
+OVAA's documented "arbitrary login_url via deeplink" is now INP-007, tp:
+`DeeplinkActivity.onCreate` hands the link to `processDeeplink`, which passes
+its `url` parameter to `setLoginUrl`, which stores it as `login_url`.
+
+Tracing it exposed a bug in the taint engine. A method's summary was kept from
+the first round only, so `processDeeplink`, already summarised for an extra it
+forwards, never got the one for the deeper `setLoginUrl`. Fixing that changes
+every Android taint rule, yet on the 39 other Android apps no finding appears or
+disappears.
+
+Documented weaknesses found: 88/89, with 33 more no rule covers. Precision 93%
+(1540/1657). Missed: a tainted URL used for a request at once, without being
+stored. Apps that open shared links do that by design, so it is not reported.

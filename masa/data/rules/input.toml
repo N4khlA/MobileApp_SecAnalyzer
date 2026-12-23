@@ -109,3 +109,14 @@ safe = ['t.postMessage("", "*");',
         'window.postMessage(n + e, "*");',
         'window.parent.postMessage(data, "https://app.example.com");']
 file = "app.js"
+
+[[rule]]
+id = "INP-007"
+title = "Another App Can Change a Stored Server Address"
+severity = "medium"
+owasp = "M4"
+cwe = "CWE-15"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (bytecode)
+description = "An exported component saves a URL or host from the incoming Intent or deep link in the app's preferences. A link on a web page or another app can point the app at a server of its choosing, which then receives what the app sends there, such as the credentials of the next login."
+remediation = "Accept only addresses on an allowlist, or show the new address and ask the user before saving it."

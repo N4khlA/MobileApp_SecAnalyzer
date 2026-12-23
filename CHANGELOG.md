@@ -8,6 +8,9 @@ semantic versioning.
 
 ### Added
 
+- INP-007: an exported component saves a URL or host from the incoming Intent
+  or deep link in preferences (`login_url`, `apiHost`), so a link can point
+  the app at another server.
 - IPC-009: an activity or service started by an app-defined action alone, with
   a secret among the extras (by the extra's key, its value's name or a URL
   parameter such as `?token=`), so any app can receive it.
@@ -46,6 +49,8 @@ semantic versioning.
 
 ### Fixed
 
+- Android taint: a helper method that uses its input directly and also passes
+  it to a deeper helper lost the second flow. All taint rules follow both now.
 - iOS false positives on the training apps fall from 28 to 3 (iOS
   precision 81% to 98%):
   - SCP-004 reads only the app's own `MinimumOSVersion`, not each embedded

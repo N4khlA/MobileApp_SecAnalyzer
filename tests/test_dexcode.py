@@ -228,6 +228,50 @@ class TaintTest(unittest.TestCase):
             ("invoke", "virtual", RAW, [2, 1, 0]), ("return-void",)])
         self.assertEqual(rules(asm), [])
 
+    def test_deep_link_sets_the_server_address(self):
+        # void saveUrl(String u) { editor.putString("login_url", u); }
+        # onCreate: saveUrl(getIntent().getStringExtra("url"))
+        def app(key, value):
+            asm = DexAsm()
+            asm.method(A, "saveUrl", "VL", 4, [
+                ("sget", 0, (A, "ed", PUT[0])), ("const-string", 1, key),
+                ("invoke", "interface", PUT, [0, 1, 3]), ("return-void",)])
+            asm.method(A, "onCreate", "V", 4, value + [
+                ("invoke", "virtual", (A, "saveUrl", "VL", "V"), [3, 0]),
+                ("return-void",)])
+            return asm
+        extra = [("invoke", "virtual", GET_INTENT, [3]), ("move-result", 0),
+                 ("const-string", 1, "url"),
+                 ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 0)]
+        for key in ("login_url", "serverUrl", "api_host", "base_uri"):
+            with self.subTest(key):
+                self.assertEqual(rules(app(key, extra)), ["INP-007"])
+        for key in ("last_curl", "ghost", "title", "server_name"):
+            with self.subTest(key):
+                self.assertEqual(rules(app(key, extra)), [])
+        fixed = [("const-string", 0, "https://demo.com/")]
+        self.assertEqual(rules(app("login_url", fixed)), [])
+
+    def test_a_helper_with_a_near_and_a_deeper_sink(self):
+        # handle(s) { web.loadUrl(s); find(s); }  find(s) { rawQuery(s) }
+        # the summary for loadUrl must not hide the one for rawQuery
+        asm = DexAsm()
+        asm.method(A, "find", "VL", 4, [
+            ("sget", 0, (A, "db", RAW[0])), ("const4", 1, 0),
+            ("invoke", "virtual", RAW, [0, 3, 1]), ("return-void",)])
+        asm.method(A, "handle", "VL", 4, [
+            ("sget", 0, (A, "web", "Landroid/webkit/WebView;")),
+            ("invoke", "virtual", LOAD, [0, 3]),
+            ("invoke", "virtual", (A, "find", "VL", "V"), [2, 3]),
+            ("return-void",)])
+        asm.method(A, "onCreate", "V", 4, [
+            ("invoke", "virtual", GET_INTENT, [3]), ("move-result", 0),
+            ("const-string", 1, "q"),
+            ("invoke", "virtual", EXTRA, [0, 1]), ("move-result", 0),
+            ("invoke", "virtual", (A, "handle", "VL", "V"), [3, 0]),
+            ("return-void",)])
+        self.assertEqual(rules(asm), ["INP-001", "INP-004"])
+
     def test_deep_link_into_webview(self):
         asm = DexAsm()
         asm.method(A, "onCreate", "V", 4, [
