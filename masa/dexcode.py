@@ -253,6 +253,26 @@ def _params_in(v):
     return out
 
 
+_SECRET_PARAM = re.compile(r"[?&]\w*(?:%s)\w*=$" % _SECRET.pattern[4:], re.I)
+
+
+def _secret_extra(args):
+    """What makes putExtra(key, value) hold a secret, or None: the key's
+    name, the value's, or a URL parameter's ("...?token=" + value)."""
+    if len(args) != 2:
+        return None
+    key, value = args
+    if isinstance(key, Str) and _SECRET.search(key):
+        return describe(key)
+    parts = value.parts if isinstance(value, Builder) else \
+        value if isinstance(value, Concat) else ()
+    for label, after in zip(parts, parts[1:]):
+        if isinstance(label, Str) and not isinstance(after, Str) and \
+                _SECRET_PARAM.search(label):
+            return describe(label)
+    return _secret_name(value)
+
+
 def _secret_name(v, pat=_SECRET, depth=0):
     """The field/getter/key name that makes v a credential, or None.
     Literal text never counts: "password: " + inputType is not a leak."""
@@ -1146,6 +1166,11 @@ class _Checks:
                 self.add("IPC-007", "sendBroadcast(new Intent(%r) + extras) "
                          "with no package, component or permission"
                          % seen["action"])
+            elif name != "sendBroadcast" and seen.get("action") and \
+                    seen.get("secret") and not seen.get("explicit"):
+                self.add("IPC-009", "%s(new Intent(%r)) with %s in its extras "
+                         "and no package or component"
+                         % (name, seen["action"], seen["secret"]))
             self.track("IPC-001", args[0], name + "(%s)", self.nested_intent)
         elif cls == _INTENT and name == "<init>":
             # new Intent(context, X.class): extras put into it go to X
@@ -1160,7 +1185,9 @@ class _Checks:
                     (not self.app_prefix or action.startswith(self.app_prefix)):
                 self.bcast.setdefault(self.method, {})["action"] = str(action)
         elif cls == _INTENT and name == "putExtra":
-            self.bcast.setdefault(self.method, {})["extras"] = True
+            seen = self.bcast.setdefault(self.method, {})
+            seen["extras"] = True
+            seen["secret"] = seen.get("secret") or _secret_extra(args)
             target = recv.target if isinstance(recv, NewIntent) else None
             if target and len(args) == 2 and isinstance(args[0], Str):
                 self.track("_FWD:%s:%s" % (target, args[0]), args[1],

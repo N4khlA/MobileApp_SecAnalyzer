@@ -524,6 +524,15 @@ class LoggedObjectTest(unittest.TestCase):
         self.assertEqual(rules(asm), [])
 
 
+def concat(label, field_reg, out):
+    return ([("new-instance", out, SB)] +
+            call(SB_INIT, [out], "direct") +
+            [("const-string", 0, label)] + call(SB_APPEND, [out, 0]) +
+            call(GET_TEXT, [field_reg], result=0) +
+            call(OBJ_STR, [0], result=0) + call(SB_APPEND, [out, 0]) +
+            call(SB_STR, [out], result=out))
+
+
 class ApiCallTest(unittest.TestCase):
     """Calls whose literal arguments decide the claim (no decompiler)."""
 
@@ -716,13 +725,6 @@ class ApiCallTest(unittest.TestCase):
         raw = ("Landroid/database/sqlite/SQLiteDatabase;", "rawQuery", "LLL",
                "Landroid/database/Cursor;")
 
-        def concat(label, field_reg, out):
-            return ([("new-instance", out, SB)] +
-                    call(SB_INIT, [out], "direct") +
-                    [("const-string", 0, label)] + call(SB_APPEND, [out, 0]) +
-                    call(GET_TEXT, [field_reg], result=0) +
-                    call(OBJ_STR, [0], result=0) + call(SB_APPEND, [out, 0]) +
-                    call(SB_STR, [out], result=out))
         asm = DexAsm()
         asm.method(A, "logPw", "VL", 4, concat(" and Password: ", 3, 1) +
                    [("const-string", 0, "t")] + call(LOG_I, [0, 1], "static") +
@@ -760,6 +762,47 @@ class IntentDataTest(unittest.TestCase):
         self.broadcast(asm, "targeted", "com.demo.action.CREDENTIALS", True)
         self.broadcast(asm, "system", "android.intent.action.VIEW")
         self.assertEqual(rules(asm), ["IPC-007"])
+
+    def launch(self, asm, name, key, value, start="startActivity",
+               action="com.demo.action.WEBVIEW", explicit=False):
+        """startActivity(new Intent(action).putExtra(key, value)); value is
+        code that leaves it in v2 (v5 is the method's parameter)."""
+        code = value + [("new-instance", 0, INTENT), ("const-string", 1, action)]
+        code += call(self.INTENT_INIT, [0, 1], "direct")
+        code += [("const-string", 1, key)]
+        code += call(self.PUT_EXTRA, [0, 1, 2])
+        if explicit:
+            code += [("const-string", 1, "com.demo.app")]
+            code += call(self.SET_PACKAGE, [0, 1])
+        code += call((A, start, "VL", "V"), [4, 0]) + [("return-void",)]
+        asm.method(A, name, "VL", 6, code)
+
+    def test_implicit_launch_with_a_secret(self):
+        field = [("iget", 2, 4, PW_FIELD)]
+        kind = [("iget", 2, 4, TYPE_FIELD)]
+        url = concat("http://demo.com/?token=", 5, 2)
+        page = concat("http://demo.com/?page=", 5, 2)
+        cases = [
+            ("key", "access_token", kind, {}, ["IPC-009"]),
+            ("value", "data", field, {}, ["IPC-009"]),
+            ("url", "url", url, {}, ["IPC-009"]),
+            ("service", "url", url, {"start": "startService"}, ["IPC-009"]),
+            ("plain", "type", kind, {}, []),
+            ("page", "url", page, {}, []),
+            ("targeted", "url", url, {"explicit": True}, []),
+            ("system", "url", url, {"action": "android.intent.action.VIEW"},
+             [])]
+        for name, key, value, how, expected in cases:
+            with self.subTest(name):
+                asm = DexAsm()
+                self.launch(asm, name, key, value, **how)
+                self.assertEqual(rules(asm), expected)
+        # a harmless extra first does not hide the secret one
+        asm = DexAsm()
+        self.launch(asm, "second", "access_token", kind + [
+            ("new-instance", 0, INTENT), ("const-string", 1, "type")] +
+            call(self.PUT_EXTRA, [0, 1, 2]))
+        self.assertEqual(rules(asm), ["IPC-009"])
 
     def test_set_result_with_the_incoming_intent(self):
         set_result = (A, "setResult", "VIL", "V")

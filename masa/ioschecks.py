@@ -294,6 +294,13 @@ def site_findings(sites: List[Site], ctx: Ctx) -> Iterator[tuple]:
         yield from _flow(s, ctx)
 
 
+# Realm.init, any form but Realm.Configuration's; and Realm.Configuration's encryptionKey, by its setter
+# or the initializer that takes it
+_REALM_OPEN = re.compile(r"_\$s10RealmSwift0A0V(?!13Config)\w*fC$")
+_REALM_KEY = re.compile(r"_\$s10RealmSwift\w*13encryptionKey")
+_RLM_OPEN = {"defaultRealm", "realmWithConfiguration:error:", "realmWithURL:"}
+
+
 def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:
     if not ctx.app:
         return
@@ -308,6 +315,11 @@ def ref_findings(r, ctx: Ctx) -> Iterator[Tuple[str, str]]:
     if r.selectors & {"databaseNamed:error:", "existingDatabaseNamed:error:"} \
             and "setEncryptionKey:" not in ctx.app_selectors:
         yield "STO-004", "Couchbase Lite database with no encryption key"
+    if (any(_REALM_OPEN.match(c) for c in r.calls) or
+            ("RLMRealm" in r.classes and r.selectors & _RLM_OPEN)) and \
+            "setEncryptionKey:" not in ctx.app_selectors and \
+            not any(_REALM_KEY.match(i) for i in ctx.imports):
+        yield "STO-004", "Realm opened with no encryption key"
     trust_any = sorted(r.selectors & {"setAllowsAnyHTTPSCertificate:forHost:"}) + \
         sorted(c.lstrip("_") for c in r.constants if c == "_kCFStreamSSLAllowsAnyRoot")
     if trust_any:

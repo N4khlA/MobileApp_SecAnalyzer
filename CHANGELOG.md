@@ -8,6 +8,11 @@ semantic versioning.
 
 ### Added
 
+- IPC-009: an activity or service started by an app-defined action alone, with
+  a secret among the extras (by the extra's key, its value's name or a URL
+  parameter such as `?token=`), so any app can receive it.
+- STO-004 on iOS covers Realm: a database the app opens while it never sets an
+  encryption key (Swift and Objective-C).
 - .NET IL check for SQL built from input (INP-001): text fields (Forms, MAUI,
   Android, iOS), Intent extras and URI parameters are followed through string
   building, helper methods, interfaces, fields and `async` code into sqlite-net, ADO.NET,
@@ -16,7 +21,7 @@ semantic versioning.
 - Library versions and an opt-in OSV lookup: the report lists Android's Maven
   libraries with the versions the build recorded (`META-INF/*.version`,
   `pom.properties`), and `masa analyze --osv` checks them in OSV.dev; a
-  version with published vulnerabilities is SCP-005 (new rule, 118 in all).
+  version with published vulnerabilities is SCP-005 (new rule).
   Only library names and versions are sent.
 - `masa analyze --frida PATH` writes a Frida script that hooks the APIs the
   findings point at (ciphers and their keys and IVs, digests, preferences,

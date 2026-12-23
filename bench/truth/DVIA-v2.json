@@ -41,8 +41,8 @@
     },
     {
       "weakness": "Local data storage: Realm in clear",
-      "rule": null,
-      "why": "an unencrypted Realm file; no rule covers Realm"
+      "rule": "STO-004",
+      "where": "RealmViewController"
     },
     {
       "weakness": "Local data storage: Couchbase Lite in clear",
@@ -296,7 +296,8 @@
     "a041a5641664": "fp",
     "f83c1a8c0728": "tp",
     "0a694f1fb376": "tp",
-    "4db1d217a297": "tp"
+    "4db1d217a297": "tp",
+    "cb46df806162": "tp"
   },
   "_labels": "Labels: first pass by Claude, one criterion per rule (tp = the rule's claim is true for this evidence); review before relying on them."
 }

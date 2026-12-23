@@ -51,8 +51,8 @@
     },
     {
       "weakness": "Insecure activity launch with a token",
-      "rule": null,
-      "why": "an implicit activity Intent carrying a token; no rule"
+      "rule": "IPC-009",
+      "where": "MainActivity"
     },
     {
       "weakness": "File deletion via DeleteFilesSerializable",
@@ -142,6 +142,7 @@
     "599bbfa2504e": "tp",
     "afa23e1f868d": "tp",
     "1bb071d86b3a": "tp",
-    "82efbd63db29": "tp"
+    "82efbd63db29": "tp",
+    "b5e69c6d3d7a": "tp"
   }
 }

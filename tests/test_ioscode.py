@@ -316,6 +316,24 @@ class StorageChecksTest(unittest.TestCase):
         self.assertEqual(_ids([("adrp_ldr", 1, "sel", "databaseNamed:error:"),
                                ("bl", "_objc_msgSend")]), ["STO-004"])
 
+    def test_realm_without_a_key(self):
+        swift = [("bl", "_$s10RealmSwift0A0VACyKcfC")]
+        objc = [("adrp_ldr", 0, "class", "RLMRealm"),
+                ("adrp_ldr", 1, "sel", "defaultRealm"), ("bl", "_objc_msgSend")]
+        key = [("adrp_ldr", 1, "sel", "setEncryptionKey:"),
+               ("bl", "_objc_msgSend")]
+        self.assertEqual(_ids(swift), ["STO-004"])
+        self.assertEqual(_ids(objc), ["STO-004"])
+        self.assertEqual(_ids(objc + key), [])
+        self.assertEqual(_ids(swift, imports=[
+            "_$s10RealmSwift0A0V13ConfigurationV13encryptionKey"
+            "10Foundation4DataVSgvs"]), [])
+        self.assertEqual(_ids([("bl", "_$s10RealmSwift0A0V13Configuration"
+                                      "V7fileURLAE0F0VSg_tcfC")]), [])
+        # Realm's own classes, and a type that only mentions one
+        self.assertEqual(_ids(objc, cls="RLMStore"), [])
+        self.assertEqual(_ids(objc[:1] + [("bl", "_free")]), [])
+
 
 class CallChecksTest(unittest.TestCase):
     def test_md5_call(self):

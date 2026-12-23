@@ -5,9 +5,9 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 93% (1536/1653) |
+| Precision (labelled findings) | 93% (1539/1656) |
 | Findings not labelled yet | 11 |
-| Documented weaknesses found (training apps) | 99% (84/85), and 37 more no rule covers |
+| Documented weaknesses found (training apps) | 99% (87/88), and 34 more no rule covers |
 
 ## Apps
 
@@ -19,43 +19,43 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
 | AndroGoat | vulnerable | 36 | complete | 6.5 |
-| OVAA | vulnerable | 34 | complete | 5.7 |
+| OVAA | vulnerable | 35 | complete | 5.3 |
 | DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
-| InsecureShop | vulnerable | 44 | complete | 4.0 |
-| de.danoeh.antennapod | clean | 41 | complete | 8.1 |
-| org.schabi.newpipe | clean | 64 | complete | 12.3 |
-| org.tasks | clean | 69 | complete | 26.8 |
-| eu.faircode.email | clean | 84 | complete | 38.9 |
-| com.fsck.k9 | clean | 42 | complete | 11.3 |
-| org.fossify.notes | clean | 19 | complete | 5.3 |
-| com.github.libretube | clean | 65 | complete | 6.1 |
+| InsecureShop | vulnerable | 44 | complete | 4.1 |
+| de.danoeh.antennapod | clean | 41 | complete | 8.0 |
+| org.schabi.newpipe | clean | 64 | complete | 12.0 |
+| org.tasks | clean | 69 | complete | 20.2 |
+| eu.faircode.email | clean | 84 | complete | 33.5 |
+| com.fsck.k9 | clean | 42 | complete | 11.4 |
+| org.fossify.notes | clean | 19 | complete | 5.2 |
+| com.github.libretube | clean | 65 | complete | 6.2 |
 | com.beemdevelopment.aegis | clean | 8 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.6 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.5 |
 | org.connectbot | clean | 18 | complete | 6.9 |
 | eu.siacs.conversations | clean | 55 | complete | 9.7 |
 | eu.faircode.netguard | clean | 18 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 40 | complete | 11.4 |
-| org.fdroid.fdroid | clean | 46 | complete | 13.8 |
-| org.kde.kdeconnect_tp | clean | 53 | complete | 8.0 |
+| at.bitfire.davdroid | clean | 40 | complete | 11.6 |
+| org.fdroid.fdroid | clean | 46 | complete | 14.3 |
+| org.kde.kdeconnect_tp | clean | 53 | complete | 7.9 |
 | me.zhanghai.android.files | clean | 31 | complete | 6.3 |
 | com.amaze.filemanager | clean | 48 | complete | 9.7 |
-| io.github.muntashirakon.AppManager | clean | 78 | complete | 29.9 |
+| io.github.muntashirakon.AppManager | clean | 78 | complete | 30.0 |
 | org.quantumbadger.redreader | clean | 31 | complete | 6.0 |
 | com.aurora.store | clean | 21 | complete | 7.4 |
-| de.dennisguse.opentracks | clean | 34 | complete | 9.9 |
+| de.dennisguse.opentracks | clean | 34 | complete | 9.8 |
 | org.joinmastodon.android | clean | 17 | complete | 2.4 |
 | org.fossify.messages | clean | 22 | complete | 5.5 |
 | dev.imranr.obtainium.fdroid | clean | 54 | complete | 10.0 |
 | org.jellyfin.mobile | clean | 13 | complete | 6.6 |
-| com.github.gotify | clean | 16 | complete | 7.8 |
+| com.github.gotify | clean | 16 | complete | 7.9 |
 | org.isoron.uhabits | clean | 22 | complete | 5.0 |
-| com.standardnotes | clean | 47 | complete | 61.5 |
-| org.jitsi.meet | clean | 36 | complete | 30.4 |
-| com.foxdebug.acode | clean | 62 | complete | 60.3 |
+| com.standardnotes | clean | 47 | complete | 61.2 |
+| org.jitsi.meet | clean | 36 | complete | 30.5 |
+| com.foxdebug.acode | clean | 62 | complete | 60.4 |
 | com.logseq.app | clean | 71 | complete | 64.0 |
 | keepass2android | clean | 80 | complete | 23.1 |
-| iGoat-Swift | vulnerable | 49 | complete | 7.0 |
-| DVIA-v2 | vulnerable | 66 | complete | 12.7 |
+| iGoat-Swift | vulnerable | 50 | complete | 7.1 |
+| DVIA-v2 | vulnerable | 67 | complete | 12.8 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
@@ -65,11 +65,11 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | App | Found | Missed | Out of reach |
 |---|---:|---:|---:|
 | AndroGoat | 23 | 0 | 4 |
-| OVAA | 13 | 0 | 6 |
+| OVAA | 14 | 0 | 5 |
 | DamnVulnerableBank | 5 | 0 | 0 |
 | InsecureShop | 18 | 0 | 1 |
-| iGoat-Swift | 12 | 1 | 13 |
-| DVIA-v2 | 13 | 0 | 13 |
+| iGoat-Swift | 13 | 1 | 12 |
+| DVIA-v2 | 14 | 0 | 12 |
 
 ### AndroGoat
 
@@ -82,7 +82,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 
 - out of reach: Arbitrary login_url via deeplink leaks credentials: an Intent value that becomes the login request URL; masa's taint has no network-request sink
 - out of reach: File theft by intercepting ACTION_PICK: a returned file URI copied without checks; no rule
-- out of reach: Insecure activity launch with a token: an implicit activity Intent carrying a token; no rule
 - out of reach: File deletion via DeleteFilesSerializable: a deserialization gadget; no rule
 - out of reach: Memory corruption via MemoryCorruptionParcelable: a native memory bug reached through a Parcelable; no rule
 - out of reach: Memory corruption via MemoryCorruptionSerializable: a native memory bug reached through a Serializable; no rule
@@ -97,7 +96,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 ### iGoat-Swift
 
 - missed: Plist storage (Documents/Credentials.plist) (STO-007)
-- out of reach: Local data storage: Realm in clear: an unencrypted Realm file; no rule covers Realm
 - out of reach: Keychain usage: credentials kept in the keychain with the default accessibility, readable on a jailbroken device; STO-008 covers only the Always classes
 - out of reach: Cookie storage: credentials in a binary cookie file; no rule
 - out of reach: WebKit cache: responses cached in Cache.db; no rule
@@ -115,7 +113,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 
 - out of reach: Local data storage: keychain: kSecAttrAccessibleWhenUnlocked, readable on a jailbroken device; STO-008 covers only the Always classes
 - out of reach: Local data storage: WebKit cache: responses cached in Cache.db; no rule
-- out of reach: Local data storage: Realm in clear: an unencrypted Realm file; no rule covers Realm
 - out of reach: Excessive permissions (camera): an iOS usage description; PERM-001 is Android's protection-level check
 - out of reach: Runtime manipulation: a login check bypassed at runtime; no rule
 - out of reach: Phishing: fake system sign-in prompts; no rule
@@ -169,6 +166,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | IPC-006 | Dynamic Receiver Without Export Flag | 100% (1/1) | 100% (15/15) | 0 |
 | IPC-007 | Implicit Broadcast Carries Data | 100% (2/2) | 100% (9/9) | 0 |
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
+| IPC-009 | Implicit Intent Carries a Secret | - | 100% (1/1) | 0 |
 | LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 91% (10/11) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 100% (22/22) | 0 |
@@ -210,6 +208,6 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (3/3) | 97% (29/30) | 0 |
 | STO-002 | World-Readable/World-Writable File Mode | - | 100% (3/3) | 0 |
 | STO-003 | External Storage Used for App Data | 100% (2/2) | 91% (109/120) | 11 |
-| STO-004 | Plaintext SQLite Database | 100% (4/4) | 100% (51/51) | 0 |
+| STO-004 | Plaintext SQLite Database | 100% (4/4) | 100% (53/53) | 0 |
 | STO-006 | Sensitive Data in NSUserDefaults (iOS) | 100% (2/2) | 100% (2/2) | 0 |
 | STO-007 | Sensitive Data Written to Files (iOS) | 50% (1/2) | 100% (1/1) | 0 |

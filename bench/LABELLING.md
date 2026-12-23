@@ -772,3 +772,21 @@ v2.7.0.
 
 Missed on purpose: unprotected C code linked into a Rust library. The NDK's
 startup files leave a clang stamp in every library, so the two look the same.
+
+## Realm in clear, secrets in implicit launches (2026-12-23)
+
+Three documented weaknesses that no rule covered are now found, each in the
+class its write-up names; all three findings are tp:
+
+| App | Rule | Finding |
+|---|---|---|
+| DVIA-v2 | STO-004 | `RealmViewController` opens Realm (Swift); the app never sets an encryption key |
+| iGoat-Swift | STO-004 | `RealmExerciseVC` opens Realm (Objective-C); the same |
+| OVAA | IPC-009 (new) | `MainActivity` starts an activity by its action, with `?token=` + a token in the `url` extra |
+
+No other app has either finding. Precision stays 93% (1539/1656); documented
+weaknesses found go from 84/85 to 87/88, with 34 more no rule covers.
+
+Missed: a Realm key set only for one of several databases (any key anywhere in
+the app silences the check), and an Intent built in one method and launched in
+another.

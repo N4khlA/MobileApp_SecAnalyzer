@@ -114,3 +114,14 @@ masvs = "MASVS-PLATFORM-1"
 # no pattern: checked in code (bytecode)
 description = "setResult() returns an Intent the caller controls (the incoming Intent of an exported activity, or the data another app returned to onActivityResult). A caller that sets FLAG_GRANT_READ/WRITE_URI_PERMISSION and a content URI gets access to the app's providers, even non-exported ones."
 remediation = "Build a new result Intent holding only the data the caller needs, and never copy the incoming Intent or its flags into setResult()."
+
+[[rule]]
+id = "IPC-009"
+title = "Implicit Intent Carries a Secret"
+severity = "medium"
+owasp = "M3"
+cwe = "CWE-927"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (bytecode)
+description = "An activity or service is started by an app-defined action alone, with a password, token or key among the Intent's extras. Any installed app can declare the same action and receive the Intent in its place."
+remediation = "Name the target with an explicit Intent (new Intent(context, Target.class)) or setPackage(), and keep credentials out of extras."
