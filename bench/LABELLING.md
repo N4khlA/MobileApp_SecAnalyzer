@@ -806,3 +806,33 @@ disappears.
 Documented weaknesses found: 88/89, with 33 more no rule covers. Precision 93%
 (1540/1657). Missed: a tainted URL used for a request at once, without being
 stored. Apps that open shared links do that by design, so it is not reported.
+
+## Where a URL is used (2026-12-23)
+
+The homepages left in NET-001 look like endpoints as strings, so
+`masa/urlflow.py` follows each `http://` constant through the bytecode, branches,
+catch blocks and static or private helpers included. It drops a URL only when
+every use is a comparison, a VIEW Intent, a log or exception message or an XML
+attribute namespace, or when it is a constant no dex reads. Any other use keeps
+the finding.
+
+| Rule | Cause | fp removed |
+|---|---|---|
+| NET-001 | use in the bytecode (F-Droid's logback links, Conversations' OpenKeychain link, SoLoader's `java.vendor.url` test) | 14 |
+| NET-001 | Brotli's dictionary, 122,784 fixed bytes of web text (Cronet in Obtainium, NewPipe) | 9 |
+| NET-001 | identifiers: JSON Schema, KML, GPX; an `href:` link; Unicode's license link | 7 |
+| NET-010 | `/xmlschemas/`, `xmlns=`, `targetNamespace=`, DTDs, `api.flutter.dev` | 17 |
+
+NET-001 goes from 59 fp to 29 and NET-010 from 19 to 2; overall precision from
+93% (1540/1657) to 96% (1539/1609). Recall 81/82 and documented 88/89 are
+unchanged. The tp that went is InsecureBankv2's `http://www.google.com`, which
+had no label and counted as true by default: Google's ads library only asks
+whether some app can open it. As before, the exclusions were chosen on this
+corpus.
+
+The same tracking was tried on NET-010 and left out: it would drop a labelled
+endpoint (`https://www.googleapis.com/drive/v2/`, an unread constant).
+
+Left in NET-001: links kept in an object's field (license screens in K-9 and
+Material Files), XMPP namespaces passed to the app's own XML classes, links in
+prose, JavaScript, and iOS links (DVIA-v2, iGoat).

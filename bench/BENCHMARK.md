@@ -5,7 +5,7 @@ masa 2.11.0, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 93% (1540/1657) |
+| Precision (labelled findings) | 96% (1539/1609) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (88/89), and 33 more no rule covers |
 
@@ -13,49 +13,49 @@ masa 2.11.0, scanned without a decompiler (dex and binary strings, resources, ma
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 55 | complete | 3.6 |
+| InsecureBankv2 | vulnerable | 54 | complete | 3.9 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
-| AndroGoat | vulnerable | 36 | complete | 6.5 |
-| OVAA | vulnerable | 36 | complete | 5.3 |
+| AndroGoat | vulnerable | 36 | complete | 6.8 |
+| OVAA | vulnerable | 36 | complete | 5.4 |
 | DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
 | InsecureShop | vulnerable | 44 | complete | 4.1 |
-| de.danoeh.antennapod | clean | 41 | complete | 8.1 |
-| org.schabi.newpipe | clean | 64 | complete | 12.1 |
-| org.tasks | clean | 69 | complete | 20.5 |
-| eu.faircode.email | clean | 84 | complete | 36.2 |
-| com.fsck.k9 | clean | 42 | complete | 11.6 |
+| de.danoeh.antennapod | clean | 41 | complete | 8.2 |
+| org.schabi.newpipe | clean | 62 | complete | 12.1 |
+| org.tasks | clean | 69 | complete | 20.8 |
+| eu.faircode.email | clean | 84 | complete | 36.5 |
+| com.fsck.k9 | clean | 42 | complete | 11.9 |
 | org.fossify.notes | clean | 19 | complete | 5.5 |
 | com.github.libretube | clean | 65 | complete | 6.2 |
 | com.beemdevelopment.aegis | clean | 8 | complete | 4.5 |
 | com.kunzisoft.keepass.libre | clean | 29 | complete | 14.6 |
 | org.connectbot | clean | 18 | complete | 6.9 |
-| eu.siacs.conversations | clean | 55 | complete | 10.0 |
-| eu.faircode.netguard | clean | 18 | complete | 1.6 |
-| at.bitfire.davdroid | clean | 40 | complete | 11.7 |
-| org.fdroid.fdroid | clean | 46 | complete | 13.9 |
-| org.kde.kdeconnect_tp | clean | 53 | complete | 8.3 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.3 |
-| com.amaze.filemanager | clean | 48 | complete | 9.9 |
-| io.github.muntashirakon.AppManager | clean | 78 | complete | 31.5 |
-| org.quantumbadger.redreader | clean | 31 | complete | 6.0 |
+| eu.siacs.conversations | clean | 53 | complete | 10.1 |
+| eu.faircode.netguard | clean | 17 | complete | 1.6 |
+| at.bitfire.davdroid | clean | 40 | complete | 11.9 |
+| org.fdroid.fdroid | clean | 42 | complete | 14.5 |
+| org.kde.kdeconnect_tp | clean | 52 | complete | 8.5 |
+| me.zhanghai.android.files | clean | 28 | complete | 6.5 |
+| com.amaze.filemanager | clean | 45 | complete | 10.2 |
+| io.github.muntashirakon.AppManager | clean | 78 | complete | 32.0 |
+| org.quantumbadger.redreader | clean | 31 | complete | 6.2 |
 | com.aurora.store | clean | 21 | complete | 7.6 |
-| de.dennisguse.opentracks | clean | 34 | complete | 9.9 |
+| de.dennisguse.opentracks | clean | 21 | complete | 10.1 |
 | org.joinmastodon.android | clean | 17 | complete | 2.4 |
-| org.fossify.messages | clean | 22 | complete | 5.6 |
-| dev.imranr.obtainium.fdroid | clean | 54 | complete | 10.0 |
-| org.jellyfin.mobile | clean | 13 | complete | 6.6 |
+| org.fossify.messages | clean | 22 | complete | 5.8 |
+| dev.imranr.obtainium.fdroid | clean | 43 | complete | 10.0 |
+| org.jellyfin.mobile | clean | 13 | complete | 6.7 |
 | com.github.gotify | clean | 16 | complete | 7.8 |
-| org.isoron.uhabits | clean | 22 | complete | 5.1 |
-| com.standardnotes | clean | 47 | complete | 61.3 |
-| org.jitsi.meet | clean | 36 | complete | 30.6 |
-| com.foxdebug.acode | clean | 62 | complete | 60.4 |
-| com.logseq.app | clean | 71 | complete | 64.3 |
-| keepass2android | clean | 80 | complete | 23.2 |
+| org.isoron.uhabits | clean | 21 | complete | 5.3 |
+| com.standardnotes | clean | 46 | complete | 62.6 |
+| org.jitsi.meet | clean | 35 | complete | 31.0 |
+| com.foxdebug.acode | clean | 60 | complete | 61.1 |
+| com.logseq.app | clean | 70 | complete | 65.1 |
+| keepass2android | clean | 79 | complete | 23.6 |
 | iGoat-Swift | vulnerable | 50 | complete | 7.1 |
-| DVIA-v2 | vulnerable | 67 | complete | 12.7 |
+| DVIA-v2 | vulnerable | 67 | complete | 12.8 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
@@ -170,13 +170,13 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 91% (10/11) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 100% (22/22) | 0 |
-| NET-001 | Cleartext HTTP URL | 100% (4/4) | 49% (56/115) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (4/4) | 65% (55/84) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (21/21) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 100% (5/5) | 0 |
 | NET-007 | WebView Loading Cleartext HTTP | - | 0% (0/1) | 0 |
 | NET-008 | Hardcoded IP Address Endpoint | - | 100% (1/1) | 0 |
-| NET-010 | Hardcoded API Endpoint | - | 93% (235/254) | 0 |
+| NET-010 | Hardcoded API Endpoint | - | 99% (235/237) | 0 |
 | NET-011 | ATS Allows Arbitrary Loads (iOS) | - | 100% (2/2) | 0 |
 | NET-012 | WebView File Access Enabled | - | 100% (7/7) | 0 |
 | NET-013 | Universal File URL Access in WebView | 100% (3/3) | 100% (7/7) | 0 |

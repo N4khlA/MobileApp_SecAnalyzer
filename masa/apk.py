@@ -31,6 +31,7 @@ from . import (
     native,
     scanner,
     sdks,
+    urlflow,
 )
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
@@ -695,8 +696,14 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                     foreign = dexcode.Dex(blob).foreign_ids()
                 except (ValueError, IndexError, struct.error):
                     pass            # already reported above
-            scanner_.scan_strings([s for s in strings if s not in foreign],
-                                  name, findings)
+            strings = [s for s in strings if s not in foreign]
+            found = scanner_.scan_strings(strings, name, [])
+            urls = {strings[f.line] for f in found if f.rule.id == "NET-001"}
+            links = urlflow.not_requested(
+                blob, urls, [b for n, b in dex_blobs if n != name]) \
+                if urls else ()
+            findings.extend(f for f in found if not (
+                f.rule.id == "NET-001" and strings[f.line] in links))
 
         # ---- compiled resources (strings.xml values live here) ----
         for name, blob in arsc_blobs:

@@ -10,6 +10,7 @@ import re
 import struct
 from typing import List
 
+from .dex import BROTLI_SIZE, BROTLI_START
 from .models import Finding
 from .rules import BY_ID
 
@@ -19,6 +20,9 @@ def extract_strings(data: bytes, min_len: int = 5) -> List[str]:
     """Extract ASCII and UTF-16LE string runs from binary data using fast C-regex matching."""
     if not data:
         return []
+    at = data.find(BROTLI_START.encode())
+    if at >= 0:                       # Brotli's dictionary: not the app's text
+        data = data[:at] + b"\0" + data[at + BROTLI_SIZE:]
     ascii_pattern = re.compile(b"[\x20-\x7e]{" + str(min_len).encode() + b",}")
     matches = [m.decode("ascii", "ignore") for m in ascii_pattern.findall(data)]
 

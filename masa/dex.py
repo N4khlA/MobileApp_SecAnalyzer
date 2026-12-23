@@ -22,8 +22,16 @@ def _uleb128(data, pos):
         shift += 7
 
 
+# Brotli's built-in dictionary (RFC 7932): 122,784 fixed bytes of web text,
+# http:// fragments included, in every copy of the decoder. The Java one
+# keeps it as three string constants of equal length.
+BROTLI_START = "timedownlifeleftback"
+BROTLI_SIZE = 122784
+
+
 def dex_strings(data):
-    """Return the list of strings stored in a dex file ([] if invalid)."""
+    """Return the list of strings stored in a dex file ([] if invalid),
+    without Brotli's dictionary."""
     if not data.startswith(MAGIC):
         return []
     try:
@@ -42,6 +50,8 @@ def dex_strings(data):
                 continue
             raw = data[pos:end].replace(b"\xc0\x80", b"\x00")
             strings.append(raw.decode("utf-8", "surrogatepass"))
+        if any(s.startswith(BROTLI_START) for s in strings):
+            strings = [s for s in strings if len(s) != BROTLI_SIZE // 3]
         return strings
     except (struct.error, IndexError):
         return []

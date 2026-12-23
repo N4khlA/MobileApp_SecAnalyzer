@@ -7,7 +7,7 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )(?<!will be )(?<!href=["'])(?<![a-z][,;] )(?<!references:\[")(?<!\s\()(?<!Read )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/(?:19|20)\d\d/[01]\d/)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/(?:ns|namespaces?|xmlschemas?|[Ss]chemas?)(?:[/#'\"\s]|$))(?![A-Za-z0-9][^/\s'\"<>:?#.\]$`{}]*(?![/.:\w${-]))(?!%[s@])(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?jitsi\.org/|css-infos\.net/|momentjs\.com/|phrogz\.net/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )(?<!will be )(?<!href=["'])(?<!href:["'])(?<![a-z][,;] )(?<!references:\[")(?<!\s\()(?<!Read )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/(?:19|20)\d\d/[01]\d/)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/(?:ns|namespaces?|xmlschemas?|[Ss]chemas?)(?:[/#'\"\s]|$))(?![A-Za-z0-9][^/\s'\"<>:?#.\]$`{}]*(?![/.:\w${-]))(?!%[s@])(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|json-schema\.org|(?:www\.)?opengis\.net/|(?:www\.)?topografix\.com/GPX/|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?jitsi\.org/|css-infos\.net/|momentjs\.com/|phrogz\.net/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|(?:www\.)?unicode\.org/copyright|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
 targets = ["code", "config"]
 description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
 remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
@@ -40,7 +40,13 @@ safe = ['String url = "https://api.example.org/v1";',
         '{comment:"added, http://help.dottoro.com/lcrthhhv.php",syntax:"always"}',
         'standard colors",references:["http://cssdot.ru/color-i3"]',
         "{jid:e,xmlns:`http://jitsi.org/jitmeet/${i}`}",
-        'throw Error("Read more at http://fb.me/use-check-prop-types")']
+        'throw Error("Read more at http://fb.me/use-check-prop-types")',
+        'let or="http://json-schema.org/";function sr(e){return e}',
+        'jsx("a",{href:"http://docs.excalidraw.com/docs"})',
+        'License & terms of use: http://www.unicode.org/copyright.html',
+        '<kml xmlns:gx="http://www.opengis.net/kml/2.3">',
+        'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd"',
+        'xmlns:topografix="http://www.topografix.com/GPX/Private/TopoGrafix/0/1"']
 
 [[rule]]
 id = "NET-002"
@@ -190,17 +196,24 @@ severity = "low"
 owasp = "M5"
 cwe = "CWE-1051"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?i)\bhttps?://(?!docs?\.)(?!www\.googleapis\.com/auth/)(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?!(?:[^\s'\"<>]*/)?docs?/)(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
+pattern = '''(?i)(?<!xmlns=["'])(?<!targetNamespace=["'])\bhttps?://(?!docs?\.)(?!api\.flutter\.dev/)(?![^\s'\"<>]*(?:/xmlschemas?/|\.dtd\b))(?!www\.googleapis\.com/auth/)(?!(?:schemas\.android\.com|www\.w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|ns\.adobe\.com|schemas\.microsoft\.com|xmlpull\.org)[:/])(?:[a-z0-9.-]*\bapis?[.-][a-z0-9.-]+\.[a-z]{2,}|[a-z0-9.-]*apis\.[a-z]{2,}|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/(?!(?:[^\s'\"<>]*/)?docs?/)(?:[^\s'\"<>]*/)?(?:api|rest|graphql|rpc|v\d+(?:\.\d+)?)(?=[/?#'\"\s]|$))[^\s'\"<>]*'''
 description = "A backend endpoint is hardcoded. Hardcoded endpoints complicate environment management and may point to staging servers."
 remediation = "Centralize endpoint configuration (e.g. build config, remote config) and version the API."
 
 [rule.test]
-vulnerable = ['String u = "https://api.vulnbank.com/v1/accounts";']
+vulnerable = ['String u = "https://api.vulnbank.com/v1/accounts";',
+              'String u = "https://www.vulnbank.com/schema/v1";']
 safe = ['String docs = "https://developer.android.com/reference";',
         '"as shown here http://docs.telerik.com/kendo-ui/api/javascript/ui/dropdownlist"',
         'String scope = "https://www.googleapis.com/auth/drive.file";',
         'See https://realm.io/docs/objc/latest/api/Classes/RLMObject.html for more information.',
-        '(https://developer.mozilla.org/en-US/docs/Web/API/Document/write)']
+        '(https://developer.mozilla.org/en-US/docs/Web/API/Document/write)',
+        '"http://www.garmin.com/xmlschemas/TrackPointExtension/v2"',
+        '<kml xmlns:gx="http://www.opengis.net/kml/2.3" xmlns:o="http://opentracksapp.com/xmlschemas/v1">',
+        'elementFormDefault="qualified" targetNamespace="http://mina.apache.org/ftpserver/spring/v1"',
+        'xmlns="http://mina.apache.org/ftpserver/spring/v1"',
+        'http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd',
+        'https://api.flutter.dev/flutter/material/Scaffold/of.html']
 
 [[rule]]
 id = "NET-012"

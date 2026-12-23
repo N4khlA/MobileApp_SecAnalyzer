@@ -6,6 +6,18 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- NET-001 checks where a dex uses the URL. One that is only compared, opened
+  in the browser, logged, used as an XML attribute namespace, or kept in a
+  constant nothing reads is no longer reported. Any use masa does not
+  recognise still is.
+- Brotli's built-in dictionary (in Cronet, .NET and Java decoders) is no longer
+  scanned as the app's own strings.
+- NET-010 skips XML schema names, DTDs and Flutter's API docs; NET-001 skips
+  JSON Schema, KML and GPX identifiers and Unicode's license link.
+- Benchmark precision goes from 93% to 96%, with no labelled true finding lost.
+
 ## [2.11.0] - 2026-12-23
 
 ### Added

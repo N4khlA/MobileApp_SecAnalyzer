@@ -343,6 +343,7 @@ masa/
 ├── plist.py          # Dependency-free Binary Plist (bplist00) parser & builder
 ├── dex.py            # Android classes.dex string table extractor
 ├── dexcode.py        # Dalvik bytecode reader and value tracking (code checks)
+├── urlflow.py        # Where a dex uses its http:// URLs (request, link, comparison)
 ├── native.py         # ELF (.so) and Mach-O binary security inspection
 ├── dotnet.py         # Finds Xamarin/.NET MAUI/Unity assemblies and scans them
 ├── cil.py            # .NET metadata and IL reader, certificate check (C#)

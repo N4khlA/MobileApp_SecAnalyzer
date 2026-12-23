@@ -357,6 +357,7 @@ class DexAsm:
         self.strings, self.types, self.protos = {}, {}, {}
         self.fields, self.methods_ = {}, {}
         self.classes = {}         # class -> [(method index, flags, insns)]
+        self.statics = {}         # class -> {field index: string index}
 
     @staticmethod
     def _intern(pool, key):
@@ -386,6 +387,12 @@ class DexAsm:
                                            tuple(self.type(t) for t in params)))
         return self._intern(self.methods_, (self.type(cls), proto,
                                             self.string(name)))
+
+    def static_string(self, ref, value):
+        """A static final String field with its value in the class data."""
+        self.classes.setdefault(ref[0], [])
+        self.statics.setdefault(ref[0], {})[self.field(ref)] = \
+            self.string(value)
 
     def method(self, cls, name, shorty, regs, code, static=False, ins=None,
                catch=None):
@@ -508,10 +515,18 @@ class DexAsm:
             if key[2]:
                 param_offs[key] = put(struct.pack(
                     "<I%dH" % len(key[2]), len(key[2]), *key[2]), 4)
-        class_data = {}
+        class_data, values_off = {}, {}
         for cls, methods in self.classes.items():
-            blob = bytearray(_uleb(0) + _uleb(0) + _uleb(len(methods)) +
-                             _uleb(0))
+            statics = sorted(self.statics.get(cls, {}).items())
+            if statics:                 # encoded_array of VALUE_STRINGs
+                values_off[cls] = put(_uleb(len(statics)) + b"".join(
+                    b"\x37" + struct.pack("<H", v) for _f, v in statics))
+            blob = bytearray(_uleb(len(statics)) + _uleb(0) +
+                             _uleb(len(methods)) + _uleb(0))
+            prev = 0
+            for f, _v in statics:
+                blob += _uleb(f - prev) + _uleb(0x19)
+                prev = f
             prev = 0
             for m, flags, regs, ins, insns, tries in sorted(methods):
                 pad = b"\x00\x00" if tries and len(insns) % 2 else b""
@@ -543,7 +558,8 @@ class DexAsm:
             tables += struct.pack("<HHI", c, p, n)
         for cls in self.classes:
             tables += struct.pack("<8I", self.types[cls], 1, 0xffffffff, 0,
-                                  0xffffffff, 0, class_data[cls], 0)
+                                  0xffffffff, 0, class_data[cls],
+                                  values_off.get(cls, 0))
         return bytes(h) + bytes(tables) + bytes(data)
 
 
