@@ -147,6 +147,21 @@ _ENTRY = {"onReceive": 1, "onNewIntent": 0, "onStartCommand": 0,
 _WEB_FILE = {"setAllowFileAccess": "NET-012", "setAllowContentAccess": "NET-012",
              "setAllowFileAccessFromFileURLs": "NET-013",
              "setAllowUniversalAccessFromFileURLs": "NET-013"}
+# what a picker answers: onActivityResult(request, result, Intent), or the
+# Activity Result API's onActivityResult(result)
+_RESULT = {"VIIL": 2, "VL": 0}
+# asking in a way any app can answer; ACTION_OPEN_DOCUMENT is the system's
+_ASKS = {"android.intent.action.PICK", "android.intent.action.GET_CONTENT"}
+_ASK_CONTRACTS = {
+    "Landroidx/activity/result/contract/ActivityResultContracts$GetContent;",
+    "Landroidx/activity/result/contract/ActivityResultContracts$"
+    "GetMultipleContents;"}
+_SHARED_DIRS = {"getExternalCacheDir", "getExternalCacheDirs",
+                "getExternalFilesDir", "getExternalFilesDirs",
+                "getExternalMediaDirs", "getExternalStorageDirectory",
+                "getExternalStoragePublicDirectory"}
+_URI_CHECKS = {"getScheme", "getAuthority", "getHost", "getCanonicalPath",
+               "getCanonicalFile"}
 _FRAMEWORK_BIOMETRIC = "Landroid/hardware/biometrics/BiometricPrompt;"
 _BIOMETRIC = {"Landroidx/biometric/BiometricPrompt;": "VL",       # no CryptoObject
               _FRAMEWORK_BIOMETRIC: "VLLL"}
@@ -158,7 +173,8 @@ _SINK_NAMES = (_LOG | _DB_OPEN | _LAUNCH | _SQL | _SQL_WHERE | set(_WEB_FILE) |
                 "registerReceiver", "addAction", "put", "setReadable",
                 "setWritable", "putExtra", "setPackage", "setComponent",
                 "setClass", "setClassName", "setSelector", "setResult",
-                "addFlags", "setFlags"})
+                "addFlags", "setFlags", "openInputStream",
+                "openFileDescriptor"})
 
 
 def _short(desc):
@@ -507,6 +523,8 @@ def _sink(ref):
         return cls.endswith(("/SQLiteDatabase;", "/SQLiteQueryBuilder;"))
     if name == "loadUrl":
         return shorty.startswith("VL")
+    if name in ("openInputStream", "openFileDescriptor"):
+        return cls == "Landroid/content/ContentResolver;"
     if name in _LOG:
         return cls == "Landroid/util/Log;"
     if name in _DB_OPEN:
@@ -986,6 +1004,9 @@ class _Checks:
         self._seen = set()
         self.where = ""
         self.name = ""           # current method's name
+        self.shorty = ""         # its return and parameter types
+        self.cls = ""            # its outermost class
+        self._asking = None      # classes that ask any app for a file
         self.code = 0            # its code offset
         self.own = True          # in the app's own package
         self.debuggable = False  # android:debuggable="true": debug paths run
@@ -1066,6 +1087,18 @@ class _Checks:
                 is None:
             return None
         return self.tainted(v)
+
+    def picked(self, v):
+        """The file another app returned to an activity that asked any app
+        for one."""
+        k = _RESULT.get(self.shorty)
+        if self.name != "onActivityResult" or k is None or _find(
+                v, lambda x: isinstance(x, Param) and int(x) == k,
+                stop=_SANITIZER) is None:
+            return None
+        if self._asking is None:
+            self._asking = _asking(self.dex)
+        return "the picked file" if self.cls in self._asking else None
 
     def __call__(self, m, ref, recv, args):
         for rid, k, text, test, deep in self.summaries.get(m, ()):
@@ -1228,6 +1261,12 @@ class _Checks:
                 if t == "Ljava/lang/String;" and self.track("INP-001", a, "%s.%s(%%s)" % (_short(cls), name),
                               self.tainted, True):
                     break
+        elif name in ("openInputStream", "openFileDescriptor") and args:
+            used = _called(self.dex, self.dex.insns(self.code)[2])
+            shared = sorted(used & _SHARED_DIRS)
+            if shared and not used & _URI_CHECKS:
+                self.track("INP-008", args[0], "%s(%%s) copied to %s()"
+                           % (name, shared[0]), self.picked, True)
         elif name == "loadUrl" and args:
             self.track("INP-004", args[0], "loadUrl(%s)", self.tainted, True)
         elif cls == _FILE:
@@ -1520,6 +1559,48 @@ def own_refs(data, app_package, patterns, launchers=()):
             for t in refs}
 
 
+def _called(dex, ins):
+    """The names of the methods this code calls."""
+    out, pc = set(), 0
+    while pc < len(ins):
+        op = ins[pc] & 0xff
+        if op == 0 and ins[pc]:
+            pc += _payload_len(ins, pc)
+            continue
+        if 0x6e <= op <= 0x78 and op != 0x73:
+            out.add(dex.method(ins[pc + 1])[1])
+        pc += _UNITS[op]
+    return out
+
+
+def _asking(dex):
+    """The outermost classes that ask any app for a file: they name one of
+    _ASKS, or create a contract of _ASK_CONTRACTS."""
+    actions = {i for i in range(dex.n_str) if dex.string(i) in _ASKS}
+    contracts = {i for i in range(dex.n_type)
+                 if dex.type(i) in _ASK_CONTRACTS}
+    out = set()
+    if not actions | contracts:
+        return out
+    probe = _probe({i & 0xffff for i in actions | contracts})
+    for cls, _m, _acc, code in dex.methods():
+        n = struct.unpack_from("<I", dex.data, code + 12)[0]
+        if not probe.search(dex.data, code + 16, code + 16 + 2 * n):
+            continue
+        ins, pc = dex.insns(code)[2], 0
+        while pc < len(ins):
+            op = ins[pc] & 0xff
+            if op == 0 and ins[pc]:
+                pc += _payload_len(ins, pc)
+                continue
+            if op == 0x1a and ins[pc + 1] in actions or \
+                    op == 0x1b and ins[pc + 1] | ins[pc + 2] << 16 in actions \
+                    or op == 0x22 and ins[pc + 1] in contracts:
+                out.add(_outer(cls))
+            pc += _UNITS[op]
+    return out
+
+
 def _outer(cls):
     """'Lcom/x/Main$1;' -> 'Lcom/x/Main;' (inner classes act for it)."""
     return cls.split("$", 1)[0] + ";" if "$" in cls else cls
@@ -1577,7 +1658,8 @@ def analyze(data, filename, rules, exported=None, app_package=None,
                 ref = dex.method(m)
                 checks.where = "%s.%s" % (cls[1:-1].replace("/", "."), ref[1])
                 checks.method = m
-                checks.name = ref[1]
+                checks.name, checks.shorty = ref[1], ref[2]
+                checks.cls = outer
                 checks.code = code
                 checks.own = _own(cls, app_package)
                 checks.entry_ok = exported is None or outer in exported

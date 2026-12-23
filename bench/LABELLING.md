@@ -859,3 +859,27 @@ precision 96% (1541/1608).
 
 Missed: a link opened by a helper function, and SwiftUI's `Link` and `openURL`
 environment value. Both stay reported.
+
+## A picked file copied to shared storage (2026-12-23)
+
+OVAA's documented "file theft by intercepting ACTION_PICK" is now INP-008, tp:
+`MainActivity.onActivityResult` hands the returned URI to
+`FileUtils.copyToCache`, which opens it and writes it to `getExternalCacheDir()`.
+An app that answers the Intent with a `file:` path gets OVAA's private files.
+
+Four things must hold: the class asks with an Intent any app can answer, the
+URI comes from `onActivityResult`, the method that opens it also uses a shared
+directory, and nothing there reads the URI's scheme or authority. Loop Habit
+Tracker (`org.isoron.uhabits`) copies a picked file to the same directory but
+asks with `ACTION_OPEN_DOCUMENT`, which only the system answers, so it is not
+reported. No other app in the corpus has the pattern, so the rule has one true
+positive and its false-positive rate elsewhere is not known.
+
+Documented weaknesses found: 89/90, with 32 more no rule covers. Precision 96%
+(1542/1609); no other finding changed.
+
+Missed: an Intent built by a helper class, a copy written by a different method
+than the one that opens the file, and lambdas passed to
+`registerForActivityResult` that R8 renamed. Not considered: Android 11 and
+later hide an app's shared directories from other apps, so the risk is to
+devices up to Android 10.

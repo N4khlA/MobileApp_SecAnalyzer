@@ -292,6 +292,74 @@ class TaintTest(unittest.TestCase):
         self.assertEqual(rules(asm), ["INP-002"])
 
 
+RESOLVER = "Landroid/content/ContentResolver;"
+OPEN_IN = (RESOLVER, "openInputStream", "LL", "Ljava/io/InputStream;")
+GET_DATA = ("Landroid/content/Intent;", "getData", "L", "Landroid/net/Uri;")
+EXT_CACHE = ("Landroid/content/Context;", "getExternalCacheDir", "L",
+             "Ljava/io/File;")
+INT_CACHE = ("Landroid/content/Context;", "getCacheDir", "L", "Ljava/io/File;")
+SCHEME = ("Landroid/net/Uri;", "getScheme", "L", STR)
+PICK, GET = "android.intent.action.PICK", "android.intent.action.GET_CONTENT"
+OPEN_DOC = "android.intent.action.OPEN_DOCUMENT"
+CONTRACT = "Landroidx/activity/result/contract/ActivityResultContracts$"
+
+
+class PickedFileTest(unittest.TestCase):
+    """INP-008: a file another app returned, copied to shared storage."""
+
+    def app(self, action=PICK, folder=EXT_CACHE, extra=(), asker="Lcom/demo/A$1;",
+            contract=None):
+        asm = DexAsm()
+        asm.method(asker, "onClick", "VL", 3, [
+            ("new-instance", 0, CONTRACT + contract) if contract else
+            ("const-string", 0, action), ("return-void",)])
+        # copy(context, uri): File f = context.getExternalCacheDir(); ...
+        copy = ("Lcom/demo/Files;", "copy", "VLL", "V")
+        asm.method(copy[0], "copy", "VLL", 5, [
+            *call(folder, [3], result=0), *extra,
+            *call(OPEN_IN, [2, 4], result=1), ("return-void",)], static=True)
+        if contract:         # ActivityResultCallback.onActivityResult(uri)
+            asm.method(A, "onActivityResult", "VL", 2, [
+                *call(copy, [0, 1], "static"), ("return-void",)])
+        else:
+            asm.method(A, "onActivityResult", "VIIL", 5, [
+                *call(GET_DATA, [4], result=0),
+                *call(copy, [1, 0], "static"), ("return-void",)])
+        return asm
+
+    def test_picked_file_copied_to_shared_storage(self):
+        for action in (PICK, GET):
+            with self.subTest(action=action):
+                self.assertEqual(rules(self.app(action)), ["INP-008"])
+
+    def test_through_the_activity_result_api(self):
+        self.assertEqual(rules(self.app(contract="GetContent;")), ["INP-008"])
+        self.assertEqual(rules(self.app(contract="OpenDocument;")), [])
+
+    def test_the_system_picker_cannot_be_replaced(self):
+        self.assertEqual(rules(self.app(OPEN_DOC)), [])
+
+    def test_another_class_asks(self):
+        self.assertEqual(rules(self.app(asker="Lcom/demo/Other;")), [])
+
+    def test_copied_to_private_storage(self):
+        self.assertEqual(rules(self.app(folder=INT_CACHE)), [])
+
+    def test_uri_checked_first(self):
+        self.assertEqual(rules(self.app(
+            extra=call(SCHEME, [4], result=1))), [])
+
+    def test_the_apps_own_uri(self):
+        # the same helper, called for a file the app chose itself
+        asm = DexAsm()
+        asm.method(A, "ask", "V", 2, [("const-string", 0, PICK),
+                                      ("return-void",)])
+        asm.method(A, "backup", "VL", 5, [
+            *call(EXT_CACHE, [3], result=0), *call(OPEN_IN, [2, 4], result=1),
+            ("return-void",)])
+        self.assertEqual(rules(asm), [])
+
+
 class ProviderTest(unittest.TestCase):
     QB = ("Landroid/database/sqlite/SQLiteQueryBuilder;", "query",
           "LLLLLLLL", "Landroid/database/Cursor;",

@@ -41,8 +41,8 @@
     },
     {
       "weakness": "File theft by intercepting ACTION_PICK",
-      "rule": null,
-      "why": "a returned file URI copied without checks; no rule"
+      "rule": "INP-008",
+      "where": "copyToCache"
     },
     {
       "weakness": "Insecure broadcast with credentials",
@@ -144,6 +144,7 @@
     "1bb071d86b3a": "tp",
     "82efbd63db29": "tp",
     "b5e69c6d3d7a": "tp",
-    "bff46b3fc11d": "tp"
+    "bff46b3fc11d": "tp",
+    "24716965536d": "tp"
   }
 }

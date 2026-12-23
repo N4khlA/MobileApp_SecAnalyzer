@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- INP-008: a file another app returns for `ACTION_PICK`, `ACTION_GET_CONTENT`
+  or the `GetContent` contract is copied to shared storage with no check of its
+  URI, so a malicious app can have this app's private files copied out.
+
 ## [2.11.1] - 2026-12-23
 
 ### Fixed

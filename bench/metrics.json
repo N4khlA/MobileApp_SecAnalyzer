@@ -244,6 +244,13 @@
     "tp": 1,
     "unlabelled": 0
   },
+  "INP-008": {
+    "fp": 0,
+    "hit": 0,
+    "miss": 0,
+    "tp": 1,
+    "unlabelled": 0
+  },
   "IPC-001": {
     "fp": 0,
     "hit": 2,
@@ -592,7 +599,7 @@
     "DVIA-v2": 14,
     "DamnVulnerableBank": 5,
     "InsecureShop": 18,
-    "OVAA": 15,
+    "OVAA": 16,
     "iGoat-Swift": 13
   }
 }

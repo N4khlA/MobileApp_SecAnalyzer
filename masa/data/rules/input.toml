@@ -120,3 +120,14 @@ masvs = "MASVS-PLATFORM-1"
 # no pattern: checked in code (bytecode)
 description = "An exported component saves a URL or host from the incoming Intent or deep link in the app's preferences. A link on a web page or another app can point the app at a server of its choosing, which then receives what the app sends there, such as the credentials of the next login."
 remediation = "Accept only addresses on an allowlist, or show the new address and ask the user before saving it."
+
+[[rule]]
+id = "INP-008"
+title = "Picked File Copied to Shared Storage Unchecked"
+severity = "medium"
+owasp = "M4"
+cwe = "CWE-610"
+masvs = "MASVS-PLATFORM-1"
+# no pattern: checked in code (bytecode)
+description = "The app asks for a file with an Intent any app can answer (ACTION_PICK or ACTION_GET_CONTENT), then copies whatever comes back to shared storage without looking at it. A malicious app can answer with a file: path into this app's own private data, and read the copy (up to Android 10, any app with the storage permission can)."
+remediation = "Reject results whose scheme is not content: and those pointing at your own provider or data directory, copy to getCacheDir() or getFilesDir(), or ask with ACTION_OPEN_DOCUMENT, which only the system answers."

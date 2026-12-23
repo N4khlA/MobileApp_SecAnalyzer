@@ -140,10 +140,10 @@ more weaknesses moved into scope by the new rules).
       `setResult` with a caller's Intent (IPC-008), Cognito identity pool ids
       (SEC-012), world-readable files from `setReadable(true, false)`
       (STO-002). Out of reach drops from 19 to 11 documented weaknesses.
-      *Still out: deserialization, memory corruption, implicit activity
-      Intents, file theft via ACTION_PICK, a deep-link login URL, plaintext
-      credentials in app files, keyboard cache, a promo code, known-vulnerable
-      libraries (needs SCA).*
+      Since then: secrets in implicit activity Intents (IPC-009), a deep-link
+      login URL (INP-007) and file theft via ACTION_PICK (INP-008).
+      *Still out: deserialization, memory corruption, plaintext credentials
+      in app files, keyboard cache, a promo code.*
 
 ## v2.x: cross-platform frameworks (pick by demand)
 
