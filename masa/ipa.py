@@ -14,7 +14,7 @@ import shutil
 import struct
 import tempfile
 
-from . import archive, dotnet, framework, ioscode, jsbundle, native, scanner
+from . import archive, dotnet, framework, ioscode, jsbundle, native, scanner, sdks
 from . import plist as bplist
 from .apk import (
     AnalysisResult,
@@ -206,6 +206,8 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
         scanner_.scan_all(text_files, findings)
         findings.extend(hybrid_csp_findings(files, result.coverage.frameworks))
         result.binaries = [{"file": n, "info": i} for n, i in binaries]
+        result.sdks = sdks.ios(files, [files[n] for n, _i in binaries
+                                       if n in files])
 
         # ---- provisioning profile / entitlements ----
         for name, data in files.items():

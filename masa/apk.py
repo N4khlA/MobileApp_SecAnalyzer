@@ -30,6 +30,7 @@ from . import (
     jsbundle,
     native,
     scanner,
+    sdks,
 )
 from .coverage import TOO_LARGE, UNREADABLE, Coverage, human_size
 from .models import Finding, PositiveCheck, Rule
@@ -478,6 +479,7 @@ class AnalysisResult:
         self.app_name = None
         self.binaries = []
         self.permission_audit = []
+        self.sdks = []           # sdks.android()/ios(): name, category
         self.manifest_path = "AndroidManifest.xml"
         self.coverage = Coverage()
 
@@ -667,6 +669,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         dex_ok = 0
         exported_classes = _exported_classes(result.manifest)
         bytecode_evidence = set()
+        result.sdks = sdks.android(dex_blobs)
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob)
             if not strings:

@@ -187,9 +187,12 @@ self-contained module.
 
 ## Later / optional
 
-- SBOM: list third-party SDKs (Firebase, Facebook, ad SDKs) found by package
+- [~] SBOM: list third-party SDKs (Firebase, Facebook, ad SDKs) found by package
   prefix, and match them against OSV for known-vulnerable versions. This covers
-  OWASP M2 properly.
+  OWASP M2 properly. *Done: the report and `masa diff` list 28 well-known
+  SDKs (analytics, ads, attribution, crash reporting, push, payments,
+  storage, networking) by dex package prefix or iOS framework and class
+  name. Not done: versions and the OSV lookup.*
 - [x] Diff mode: `masa diff v1.apk v2.apk` lists permissions, exported
   components, endpoints and findings added or removed between releases.
 - A small dynamic companion that generates a Frida script that hooks exactly the

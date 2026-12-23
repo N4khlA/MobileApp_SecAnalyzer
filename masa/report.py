@@ -287,6 +287,7 @@ def build_report(result: Any, meta: Optional[Dict[str, Any]] = None,
         "notes": result.notes,
         "coverage": _coverage_of(result),
         "binaries": result.binaries,
+        "sdks": getattr(result, "sdks", []),
         "permission_audit": result.permission_audit,
         "rules_reference": rules_ref or [],
     }
@@ -596,6 +597,9 @@ def _md(data):
                 out.append("```")
             out.append("- **Remediation:** %s  " % f["remediation"])
             out.append("")
+    if data.get("sdks"):
+        out += ["", "## Third-party SDKs", ""]
+        out += ["- %s (%s)" % (s["name"], s["category"]) for s in data["sdks"]]
     out += ["", "## Positive Security Evidence", ""]
     if data["positives"]:
         for p in data["positives"]:

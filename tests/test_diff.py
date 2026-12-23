@@ -66,6 +66,18 @@ class DiffTest(TempTreeMixin, unittest.TestCase):
         self.assertEqual(f["permissions"], {"NSCameraUsageDescription"})
         self.assertEqual(f["exported"], {"URL scheme bank"})
 
+    def test_sdks_added_and_removed(self):
+        def facts(*names):
+            class Result:
+                manifest = None
+                findings = []
+                summary = {}
+                sdks = [{"name": n, "category": "x"} for n in names]
+            return diff.facts(Result())
+        d = diff.compare(facts("Flurry", "OkHttp"), facts("OkHttp", "Adjust"))
+        self.assertEqual(d["sdks"], {"added": ["Adjust"], "removed": ["Flurry"]})
+        self.assertIn("+ Adjust", diff.render(d))
+
     def test_ios_summary_names_permissions_and_schemes(self):
         import plistlib
         from masa.ipa import analyze_ipa

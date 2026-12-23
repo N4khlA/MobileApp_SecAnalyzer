@@ -8,6 +8,10 @@ semantic versioning.
 
 ### Added
 
+- Third-party SDK inventory: the report (JSON `sdks`, a Markdown section)
+  and `masa diff` list well-known analytics, ads, attribution, crash
+  reporting, push, payment, storage and networking SDKs, found by dex
+  package prefix or by iOS framework and class name.
 - `masa diff OLD NEW`: permissions, exported components or URL schemes,
   endpoints and findings added or removed between two versions of an app;
   `--json` writes the changes, `--fail-on-new LEVEL` gates on new findings.
