@@ -67,13 +67,15 @@ severity = "high"
 owasp = "M10"
 cwe = "CWE-327"
 masvs = "MASVS-CRYPTO-1"
-pattern = '(?i)\b(?:AES|DES|DESede|Blowfish)/ECB\b'
+# a provider's catalog names modes it can do, not one in use
+pattern = '(?i)(?<!Alg\.Alias\.Cipher\.)\b(?:AES|DES|DESede|Blowfish)/ECB\b'
 description = "ECB mode encrypts identical plaintext blocks to identical ciphertext, leaking data patterns (classic penguin problem)."
 remediation = "Use GCM/CBC with a random IV (prefer authenticated GCM)."
 
 [rule.test]
 vulnerable = ['Cipher.getInstance("AES/ECB/PKCS5Padding");']
-safe = ['Cipher.getInstance("AES/GCM/NoPadding");']
+safe = ['Cipher.getInstance("AES/GCM/NoPadding");',
+        'Alg.Alias.Cipher.AES/ECB/PKCS7Padding']
 
 [[rule]]
 id = "CRY-006"
@@ -158,13 +160,14 @@ severity = "medium"
 owasp = "M10"
 cwe = "CWE-780"
 masvs = "MASVS-CRYPTO-1"
-pattern = '(?i)RSA/(?:ECB|None)/(?:PKCS1Padding|NoPadding)'
+pattern = '(?i)(?<!Alg\.Alias\.Cipher\.)RSA/(?:ECB|None)/(?:PKCS1Padding|NoPadding)'
 description = "RSA with PKCS#1 v1.5 or no padding is vulnerable to Bleichenbacher and plaintext-recovery attacks."
 remediation = "Use RSA-OAEP (or better, move to ECDH/AES-GCM)."
 
 [rule.test]
 vulnerable = ['Cipher.getInstance("RSA/ECB/PKCS1Padding");']
-safe = ['Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");']
+safe = ['Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");',
+        'Alg.Alias.Cipher.RSA/None/NoPadding']
 
 [[rule]]
 id = "CRY-012"

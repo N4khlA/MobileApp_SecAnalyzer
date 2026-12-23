@@ -100,7 +100,9 @@ class TestFileScoping(unittest.TestCase):
                  "lib.c": "native_source", "res/values/strings.xml": "config",
                  "AndroidManifest.xml (normalized)": "config",
                  "README.md": "doc", "LICENSE": "doc", "x/y.bin": "other",
-                 "META-INF/CERT.SF": "config", "META-INF/MANIFEST.MF": "config"}
+                 "META-INF/CERT.SF": "config", "META-INF/MANIFEST.MF": "config",
+                 "assets/LICENSE_OFL": "doc", "LICENSE-MIT.txt": "doc",
+                 "NOTICE.txt": "doc", "a/License.java": "source"}
         for name, kind in cases.items():
             with self.subTest(name):
                 self.assertEqual(file_kind(name), kind)
@@ -135,7 +137,8 @@ class TestFileScoping(unittest.TestCase):
             return ids(findings)
         weak = ["RC4", "AES/ECB/NoPadding"]
         self.assertTrue({"CRY-004", "CRY-005"} <= native_ids(weak, "lib/arm64-v8a/libapp.so"))
-        for lib in ("libconscrypt_jni.so", "libcrypto.so", "libssl.so.3"):
+        for lib in ("libconscrypt_jni.so", "libcrypto.so", "libssl.so.3",
+                    "libassemblies.blob.so/BouncyCastle.Cryptography.dll"):
             with self.subTest(lib):
                 found = native_ids(weak + ["AKIAIOSFODNN7EXAMPLE"],
                                    "lib/arm64-v8a/" + lib)

@@ -45,6 +45,15 @@ semantic versioning.
   - NET-010 skips documentation links (a `/docs/` path).
   - NET-001 skips dated blog-article links (`/2013/11/...`) and URL templates
     whose host is an Objective-C `%@` placeholder.
+- Android and .NET false positives: benchmark precision 89% to 92%, no true
+  positive lost:
+  - NET-001 skips XML namespace and schema identifiers (`/xmlschemas/`,
+    `/namespaces/`, `/ns#`), one-word hosts with no path (`http://navigation`,
+    text fragments in native libraries) and links in prose (`(http://...)`).
+  - CRY-005 and CRY-011 skip a crypto provider's `Alg.Alias.Cipher.*` catalog.
+  - The weak-crypto string rules skip .NET's `BouncyCastle.*.dll`, like the
+    native crypto libraries.
+  - `LICENSE_OFL`, `NOTICE-ASL` and the like count as documentation.
 
 ## [2.10.1] - 2026-12-22
 

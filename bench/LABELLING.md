@@ -716,3 +716,25 @@ criterion: `PluginDatabase.StorePlugin` and `GetInternalToken` keep a
 plugin's `accessToken` in SharedPreferences, like the Java side's
 `AccessManager.storeAccessToken`. Only Keepass2Android has .NET
 assemblies, so only it was rescanned. Overall precision 89% (1540/1729).
+
+## Android and .NET false positives (2026-12-23)
+
+Each cause was traced from the labelled false positives, then excluded only
+where no true positive matched:
+
+| Rule | Cause | fp before | fp after |
+|---|---|---|---|
+| NET-001 | XML namespace and schema identifiers; one-word hosts in `libcronet.so` text fragments; links in parentheses or after "Read"; `LICENSE_OFL`, `LICENSE_UNICODE` | 101 | 59 |
+| CRY-005 | `Alg.Alias.Cipher.AES/ECB/...`: BouncyCastle's catalog; `BouncyCastle.Cryptography.dll` | 6 | 0 |
+| CRY-011 | `Alg.Alias.Cipher.RSA/None/...`: the same catalog; the same assembly | 11 | 1 |
+| CRY-001, CRY-004 | `BouncyCastle.Cryptography.dll` | 2 each | 0 |
+
+Precision 89% (1540/1729) to 92% (1540/1667); recall 81/82 and documented
+84/85 unchanged; no rule scores worse. The exclusions were chosen on this same
+corpus, so expect a smaller gain on other apps. Two more would have removed
+one more fp but were left out, as they hide real endpoints: `url=http://...`
+(a config file) and `(http://...` without a space before it (CSS `url(...)`).
+
+Left in NET-001: homepages and help links in code (`http://logback.qos.ch/`,
+`http://www.openkeychain.org/`). As strings they look like any endpoint; only
+following where they are used would tell.

@@ -40,7 +40,9 @@ def file_kind(name: str) -> str:
     """Classify a text file by extension: source, native_source, config, doc
     or other. A suffix like "AndroidManifest.xml (normalized)" is ignored."""
     base = name.replace("\\", "/").rsplit("/", 1)[-1].split(" (", 1)[0]
-    if base.upper() in _DOC_NAMES:
+    # LICENSE, LICENSE_OFL, NOTICE-ASL: an upper-case doc name, any suffix
+    stem = re.split(r"[._-]", base, maxsplit=1)[0]
+    if base.upper() in _DOC_NAMES or (stem.isupper() and stem in _DOC_NAMES):
         return "doc"
     ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
     # translated UI text (help text, example URLs), not code or config
@@ -76,7 +78,8 @@ _URL_RULES = {"NET-001", "NET-010"}
 # shortcut: known crypto libraries by file name, for the weak-crypto *string*
 # rules (CRY-*); NAT-002 already uses ELF imports (native.elf_imports)
 _CRYPTO_LIBS = ("libconscrypt", "libcrypto", "libssl", "libboringssl",
-                "libsqlcipher", "libwolfssl", "libmbedcrypto", "libmbedtls")
+                "libsqlcipher", "libwolfssl", "libmbedcrypto", "libmbedtls",
+                "BouncyCastle.")             # .NET BouncyCastle.Cryptography.dll
 
 _COMMENT_STARTS = ("//", "#", "/*", "*", "<!--", ";", "--")
 

@@ -7,14 +7,22 @@ severity = "medium"
 owasp = "M5"
 cwe = "CWE-319"
 masvs = "MASVS-NETWORK-1"
-pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )(?<!will be )(?<!href=["'])(?<![a-z][,;] )(?<!references:\[")\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/(?:19|20)\d\d/[01]\d/)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/ns/)(?!%[s@])(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?jitsi\.org/|css-infos\.net/|momentjs\.com/|phrogz\.net/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
+pattern = '''(?<![Ss]ee )(?<!Check )(?<!xmlns=["'`])(?<!xmlns:["'`])(?<!more at )(?<!also )(?<!here )(?<!refer to )(?<!will be )(?<!href=["'])(?<![a-z][,;] )(?<!references:\[")(?<!\s\()(?<!Read )\bhttp://(?![^\s'\"<>]*\.dtd\b)(?![a-z0-9.-]+/(?:19|20)\d\d/[01]\d/)(?![a-z0-9.-]+/protocols?/)(?![^\s'\"<>]*/(?:ns|namespaces?|xmlschemas?|[Ss]chemas?)(?:[/#'\"\s]|$))(?![A-Za-z0-9][^/\s'\"<>:?#.\]$`{}]*(?![/.:\w${-]))(?!%[s@])(?!localhost|127\.0\.0\.1|10\.0\.2\.2|10\.0\.0\.2|192\.168\.|\[::1\]|0\.0\.0\.0|(?:schemas|ns)\.[a-z0-9.-]+/|(?:www\.)?w3\.org|(?:www\.)?apple\.com/DTDs|xml\.org|(?:www\.)?schema\.org|purl\.org|xmlpull\.org|microformats\.org|javax\.xml\.|dashif\.org|search\.yahoo\.com/mrss|podlove\.org|(?:[a-z0-9-]+\.)?jabber\.org/|(?:www\.)?slf4j\.org/|(?:www\.)?jitsi\.org/|css-infos\.net/|momentjs\.com/|phrogz\.net/|(?:www\.)?webrtc\.org/experiments/|(?:www\.)?ietf\.org/|apache\.org/xml/features|(?:www\.)?example\.(?:com|org|net)\b|(?:www\.)?eclipse\.org/legal|(?:www\.)?(?:apache|gnu|opensource)\.org/licenses|mozilla\.org/MPL)[^\s'\"<>]{5,}'''
 targets = ["code", "config"]
 description = "Plaintext HTTP traffic can be intercepted or modified on the wire (eavesdropping, session hijacking, injection)."
 remediation = "Use HTTPS exclusively and disable cleartext traffic in the network security config."
 
 [rule.test]
-vulnerable = ['String url = "http://api.insecure-bank.com/v1/balance";']
+vulnerable = ['String url = "http://api.insecure-bank.com/v1/balance";',
+              '"http://wpad/wpad.dat"',
+              'url=http://api.insecure-bank.com/v1',
+              'background: url(http://cdn.insecure-bank.com/bg.png)']
 safe = ['String url = "https://api.example.org/v1";',
+        'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"',
+        '"http://www.garmin.com/xmlschemas/PowerExtension/v1"',
+        'xmlns:cc="http://creativecommons.org/ns#"',
+        "such as the influence ofa particularsrc='http://navigation\" half of the",
+        'Disassembler (http://smali.org)',
         'http://highaltitudehacks.com/2013/11/08/ios-application-security-part-21-arm-and-gdb-basics',
         "c('jibri',{xmlns:'http://jitsi.org/jitmeet'})",
         "FEATURE_JIGASI='http://jitsi.org/protocol/jigasi'",

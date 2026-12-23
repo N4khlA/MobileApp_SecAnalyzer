@@ -126,7 +126,7 @@
     "unlabelled": 0
   },
   "CRY-001": {
-    "fp": 2,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
     "tp": 44,
@@ -147,14 +147,14 @@
     "unlabelled": 0
   },
   "CRY-004": {
-    "fp": 2,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
     "tp": 32,
     "unlabelled": 0
   },
   "CRY-005": {
-    "fp": 6,
+    "fp": 0,
     "hit": 1,
     "miss": 0,
     "tp": 26,
@@ -196,7 +196,7 @@
     "unlabelled": 0
   },
   "CRY-011": {
-    "fp": 11,
+    "fp": 1,
     "hit": 0,
     "miss": 0,
     "tp": 28,
@@ -287,7 +287,7 @@
     "unlabelled": 0
   },
   "NET-001": {
-    "fp": 101,
+    "fp": 59,
     "hit": 4,
     "miss": 0,
     "tp": 56,

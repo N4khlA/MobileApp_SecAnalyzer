@@ -5,7 +5,7 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 89% (1540/1729) |
+| Precision (labelled findings) | 92% (1540/1667) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (84/85), and 37 more no rule covers |
 
@@ -13,49 +13,49 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 56 | complete | 3.5 |
+| InsecureBankv2 | vulnerable | 56 | complete | 3.7 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.4 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
 | AndroGoat | vulnerable | 36 | complete | 6.5 |
-| OVAA | vulnerable | 34 | complete | 5.4 |
+| OVAA | vulnerable | 34 | complete | 5.3 |
 | DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
-| InsecureShop | vulnerable | 45 | complete | 4.0 |
-| de.danoeh.antennapod | clean | 44 | complete | 7.9 |
-| org.schabi.newpipe | clean | 64 | complete | 11.8 |
-| org.tasks | clean | 73 | complete | 20.1 |
-| eu.faircode.email | clean | 84 | complete | 32.9 |
-| com.fsck.k9 | clean | 42 | complete | 11.2 |
-| org.fossify.notes | clean | 19 | complete | 5.1 |
-| com.github.libretube | clean | 65 | complete | 5.9 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 4.4 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.2 |
-| org.connectbot | clean | 21 | complete | 6.9 |
-| eu.siacs.conversations | clean | 60 | complete | 9.6 |
+| InsecureShop | vulnerable | 44 | complete | 4.1 |
+| de.danoeh.antennapod | clean | 41 | complete | 8.6 |
+| org.schabi.newpipe | clean | 64 | complete | 12.7 |
+| org.tasks | clean | 69 | complete | 20.4 |
+| eu.faircode.email | clean | 84 | complete | 36.4 |
+| com.fsck.k9 | clean | 42 | complete | 11.8 |
+| org.fossify.notes | clean | 19 | complete | 5.2 |
+| com.github.libretube | clean | 65 | complete | 6.1 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 4.6 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.8 |
+| org.connectbot | clean | 18 | complete | 6.9 |
+| eu.siacs.conversations | clean | 55 | complete | 9.8 |
 | eu.faircode.netguard | clean | 19 | complete | 1.5 |
-| at.bitfire.davdroid | clean | 43 | complete | 11.2 |
-| org.fdroid.fdroid | clean | 48 | complete | 13.5 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 7.8 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.2 |
-| com.amaze.filemanager | clean | 52 | complete | 9.4 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 29.1 |
-| org.quantumbadger.redreader | clean | 31 | complete | 5.9 |
-| com.aurora.store | clean | 21 | complete | 7.0 |
-| de.dennisguse.opentracks | clean | 43 | complete | 9.5 |
-| org.joinmastodon.android | clean | 17 | complete | 2.4 |
-| org.fossify.messages | clean | 23 | complete | 5.4 |
-| dev.imranr.obtainium.fdroid | clean | 71 | complete | 9.9 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.5 |
+| at.bitfire.davdroid | clean | 40 | complete | 11.4 |
+| org.fdroid.fdroid | clean | 46 | complete | 13.6 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 8.4 |
+| me.zhanghai.android.files | clean | 31 | complete | 6.3 |
+| com.amaze.filemanager | clean | 52 | complete | 12.5 |
+| io.github.muntashirakon.AppManager | clean | 78 | complete | 35.9 |
+| org.quantumbadger.redreader | clean | 31 | complete | 7.6 |
+| com.aurora.store | clean | 21 | complete | 7.6 |
+| de.dennisguse.opentracks | clean | 34 | complete | 12.6 |
+| org.joinmastodon.android | clean | 17 | complete | 3.1 |
+| org.fossify.messages | clean | 23 | complete | 7.1 |
+| dev.imranr.obtainium.fdroid | clean | 54 | complete | 11.4 |
+| org.jellyfin.mobile | clean | 14 | complete | 6.6 |
 | com.github.gotify | clean | 16 | complete | 7.7 |
 | org.isoron.uhabits | clean | 22 | complete | 4.9 |
-| com.standardnotes | clean | 47 | complete | 60.5 |
-| org.jitsi.meet | clean | 36 | complete | 30.1 |
-| com.foxdebug.acode | clean | 67 | complete | 59.8 |
-| com.logseq.app | clean | 75 | complete | 63.4 |
-| keepass2android | clean | 89 | complete | 21.9 |
-| iGoat-Swift | vulnerable | 49 | complete | 6.9 |
-| DVIA-v2 | vulnerable | 66 | complete | 12.2 |
+| com.standardnotes | clean | 47 | complete | 61.1 |
+| org.jitsi.meet | clean | 36 | complete | 30.4 |
+| com.foxdebug.acode | clean | 62 | complete | 60.1 |
+| com.logseq.app | clean | 75 | complete | 63.9 |
+| keepass2android | clean | 81 | complete | 22.1 |
+| iGoat-Swift | vulnerable | 49 | complete | 7.1 |
+| DVIA-v2 | vulnerable | 66 | complete | 12.7 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
@@ -149,17 +149,17 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | CFG-011 | Hybrid App WebView Navigates to Any Origin | - | 100% (2/2) | 0 |
 | CFG-012 | Cordova Network Access Open to Any Origin | - | 100% (1/1) | 0 |
 | CFG-014 | Hybrid App Web Layer Without a Content-Security-Policy | - | 100% (2/2) | 0 |
-| CRY-001 | Deprecated DES / 3DES Cipher | - | 96% (44/46) | 0 |
+| CRY-001 | Deprecated DES / 3DES Cipher | - | 100% (44/44) | 0 |
 | CRY-002 | MD5 Hash Function | 100% (1/1) | 100% (37/37) | 0 |
 | CRY-003 | SHA-1 Hash Function | 100% (1/1) | 100% (33/33) | 0 |
-| CRY-004 | RC4 Stream Cipher | - | 94% (32/34) | 0 |
-| CRY-005 | ECB Encryption Mode | 100% (1/1) | 81% (26/32) | 0 |
+| CRY-004 | RC4 Stream Cipher | - | 100% (32/32) | 0 |
+| CRY-005 | ECB Encryption Mode | 100% (1/1) | 100% (26/26) | 0 |
 | CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 95% (19/20) | 0 |
 | CRY-007 | Hardcoded Salt | - | 0% (0/1) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (3/3) | 100% (4/4) | 0 |
 | CRY-009 | Custom XOR Cryptography | 100% (1/1) | 100% (1/1) | 0 |
 | CRY-010 | Seeded Random for Security Use | - | 100% (2/2) | 0 |
-| CRY-011 | RSA Without OAEP Padding | - | 72% (28/39) | 0 |
+| CRY-011 | RSA Without OAEP Padding | - | 97% (28/29) | 0 |
 | INP-001 | SQL Injection in Database Query | 100% (2/2) | 100% (9/9) | 0 |
 | INP-002 | Path Traversal via File Construction | 100% (2/2) | 91% (10/11) | 0 |
 | INP-004 | WebView Loads a URL From an Incoming Intent | 100% (3/3) | 100% (5/5) | 0 |
@@ -172,7 +172,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 91% (10/11) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
 | NAT-009 | No Stack Canary in Native Binary | - | 73% (22/30) | 0 |
-| NET-001 | Cleartext HTTP URL | 100% (4/4) | 36% (56/157) | 0 |
+| NET-001 | Cleartext HTTP URL | 100% (4/4) | 49% (56/115) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (21/21) | 0 |
 | NET-004 | Certificate Validation Disabled (Trust-All) | 100% (1/1) | 100% (5/5) | 0 |
