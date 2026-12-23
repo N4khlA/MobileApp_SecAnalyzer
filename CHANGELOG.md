@@ -6,6 +6,12 @@ semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- .NET IL checks for weak crypto: `DES`/`TripleDES` objects (CRY-001), `MD5`
+  objects (CRY-002) and a cipher's `Mode` set to `CipherMode.ECB` (CRY-005),
+  each reported with the method that does it.
+
 ### Fixed
 
 - iOS false positives on the training apps fall from 28 to 3 (iOS

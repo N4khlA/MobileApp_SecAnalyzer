@@ -53,6 +53,18 @@ def _data(name):
 class TestCode(unittest.TestCase):
     """On assemblies built by the C# compiler, optimized and debug."""
 
+    def test_weak_crypto_calls(self):
+        # tests/data/CryptoChecks.cs: "Bad" methods only
+        asm = cil.Assembly(_data("CryptoChecks.dll"))
+        self.assertEqual(
+            [(rid, where.rsplit(".", 1)[1], text)
+             for rid, where, text in cil.weak_crypto(asm)],
+            [("CRY-002", "BadMd5", "MD5.Create"),
+             ("CRY-002", "BadMd5Provider", "new MD5CryptoServiceProvider"),
+             ("CRY-001", "BadDes", "DES.Create"),
+             ("CRY-001", "BadTripleDes", "TripleDES.Create"),
+             ("CRY-005", "BadEcb", "SymmetricAlgorithm.Mode = CipherMode.ECB")])
+
     def test_accept_all_certificate_checks(self):
         always = " = a callback that always returns true"
         for name in ("CertChecks.dll", "CertChecksDebug.dll"):
@@ -285,6 +297,15 @@ class TestScan(unittest.TestCase):
                 self.assertEqual(found, [(where, "SEC-001")])
                 self.assertTrue(result.coverage.complete)
                 self.assertEqual(result.coverage.degraded, [])
+
+    def test_weak_crypto_end_to_end(self):
+        name = "assemblies/CryptoChecks.dll"
+        result, found = self._scan({name: _lz4(_data("CryptoChecks.dll"))})
+        self.assertEqual(sorted(r for f, r in found if f == name),
+                         ["CRY-001", "CRY-001", "CRY-002", "CRY-002",
+                          "CRY-005"])
+        texts = {f.snippet for f in result.findings if f.file == name}
+        self.assertIn("BankApp.Crypto.BadDes: DES.Create", texts)
 
     def test_code_and_embedded_files_end_to_end(self):
         name = "assemblies/CertChecks.dll"

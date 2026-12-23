@@ -129,14 +129,14 @@
     "fp": 2,
     "hit": 0,
     "miss": 0,
-    "tp": 43,
+    "tp": 44,
     "unlabelled": 0
   },
   "CRY-002": {
     "fp": 0,
     "hit": 1,
     "miss": 0,
-    "tp": 33,
+    "tp": 37,
     "unlabelled": 0
   },
   "CRY-003": {
@@ -157,7 +157,7 @@
     "fp": 6,
     "hit": 1,
     "miss": 0,
-    "tp": 22,
+    "tp": 26,
     "unlabelled": 0
   },
   "CRY-006": {

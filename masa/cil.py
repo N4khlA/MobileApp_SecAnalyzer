@@ -405,3 +405,50 @@ def _accepting(asm: Assembly, code: bytes) -> Iterator[str]:
             yield "%s = a callback that always returns true" % text
         stored = False
         given = arg & 0xFFFFFF if op == _LDFTN and arg >> 24 == 0x06 else None
+
+
+# System.Security.Cryptography: (type, method) -> rule; a provider's
+# constructor counts like the factory
+_WEAK_CALLS = {
+    ("DES", "Create"): "CRY-001", ("TripleDES", "Create"): "CRY-001",
+    ("DESCryptoServiceProvider", ".ctor"): "CRY-001",
+    ("TripleDESCryptoServiceProvider", ".ctor"): "CRY-001",
+    ("MD5", "Create"): "CRY-002", ("MD5", "HashData"): "CRY-002",
+    ("MD5CryptoServiceProvider", ".ctor"): "CRY-002",
+}
+_CIPHERS = ("SymmetricAlgorithm", "Aes", "Rijndael", "DES", "TripleDES", "RC2")
+_ECB = 2                            # CipherMode.ECB
+
+
+def _int(op: int, arg: int) -> Optional[int]:
+    """The constant an ldc.i4 form pushes, None for other instructions."""
+    if 0x15 <= op <= 0x1E:          # ldc.i4.m1 .. ldc.i4.8
+        return op - 0x16
+    if op in (0x1F, 0x20):          # ldc.i4.s, ldc.i4
+        return arg
+    return None
+
+
+def weak_crypto(asm: Assembly) -> List[Tuple[str, str, str]]:
+    """(rule id, method, what) for each DES, 3DES or MD5 object the code
+    makes and each cipher it puts in ECB mode."""
+    out = []
+    for method, where in asm.methods():
+        try:
+            pushed = None
+            for _at, op, arg in instructions(asm.code(method)):
+                if op in (_CALL, _CALLVIRT, _NEWOBJ):
+                    owner, name = asm.called(arg)
+                    rid = _WEAK_CALLS.get((owner, name))
+                    if rid:
+                        out.append((rid, where, "new " + owner
+                                    if name == ".ctor" else
+                                    "%s.%s" % (owner, name)))
+                    elif name == "set_Mode" and pushed == _ECB and \
+                            owner.startswith(_CIPHERS):
+                        out.append(("CRY-005", where,
+                                    "%s.Mode = CipherMode.ECB" % owner))
+                pushed = _int(op, arg)
+        except _BAD:
+            continue                # one odd body does not hide the others
+    return out

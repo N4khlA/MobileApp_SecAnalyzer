@@ -170,10 +170,11 @@ self-contained module.
       (versions 1 to 3) and the stub `.so` files of .NET 9 and later; Unity's
       Mono assemblies too. Embedded files (`appsettings.json`) are scanned,
       and the IL (`masa/cil.py`) shows certificate callbacks that always
-      return true (NET-004). The reader matches .NET's own reflection on
+      return true (NET-004) and DES, 3DES, MD5 and ECB in use (CRY-001,
+      CRY-002, CRY-005). The reader matches .NET's own reflection on
       Microsoft's assemblies (78,101 methods). Keepass2Android is in the benchmark. *Not done:
       an app with the older `assemblies.blob` format there; other code checks (`Preferences` holding
-      secrets, weak ciphers, SQL built from input).*
+      secrets, SQL built from input).*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),

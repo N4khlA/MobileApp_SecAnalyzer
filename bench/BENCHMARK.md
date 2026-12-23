@@ -5,7 +5,7 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 89% (1529/1718) |
+| Precision (labelled findings) | 89% (1538/1727) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (84/85), and 37 more no rule covers |
 
@@ -13,49 +13,49 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 56 | complete | 3.6 |
+| InsecureBankv2 | vulnerable | 56 | complete | 3.5 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
 | UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
-| AndroGoat | vulnerable | 36 | complete | 6.4 |
-| OVAA | vulnerable | 34 | complete | 5.3 |
+| AndroGoat | vulnerable | 36 | complete | 6.5 |
+| OVAA | vulnerable | 34 | complete | 5.4 |
 | DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
-| InsecureShop | vulnerable | 45 | complete | 4.1 |
-| de.danoeh.antennapod | clean | 44 | complete | 8.1 |
+| InsecureShop | vulnerable | 45 | complete | 4.0 |
+| de.danoeh.antennapod | clean | 44 | complete | 7.9 |
 | org.schabi.newpipe | clean | 64 | complete | 11.8 |
-| org.tasks | clean | 73 | complete | 20.3 |
-| eu.faircode.email | clean | 84 | complete | 33.4 |
-| com.fsck.k9 | clean | 42 | complete | 11.4 |
-| org.fossify.notes | clean | 19 | complete | 5.4 |
-| com.github.libretube | clean | 65 | complete | 6.4 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 4.6 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.8 |
-| org.connectbot | clean | 21 | complete | 7.1 |
-| eu.siacs.conversations | clean | 60 | complete | 9.9 |
-| eu.faircode.netguard | clean | 19 | complete | 1.6 |
-| at.bitfire.davdroid | clean | 43 | complete | 11.9 |
-| org.fdroid.fdroid | clean | 48 | complete | 14.8 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 8.3 |
-| me.zhanghai.android.files | clean | 31 | complete | 6.5 |
-| com.amaze.filemanager | clean | 52 | complete | 10.2 |
-| io.github.muntashirakon.AppManager | clean | 80 | complete | 43.0 |
-| org.quantumbadger.redreader | clean | 31 | complete | 10.8 |
-| com.aurora.store | clean | 21 | complete | 10.3 |
-| de.dennisguse.opentracks | clean | 43 | complete | 12.4 |
-| org.joinmastodon.android | clean | 17 | complete | 3.2 |
-| org.fossify.messages | clean | 23 | complete | 6.8 |
-| dev.imranr.obtainium.fdroid | clean | 71 | complete | 13.2 |
-| org.jellyfin.mobile | clean | 14 | complete | 9.0 |
-| com.github.gotify | clean | 16 | complete | 8.7 |
-| org.isoron.uhabits | clean | 22 | complete | 6.5 |
-| com.standardnotes | clean | 47 | complete | 72.6 |
-| org.jitsi.meet | clean | 36 | complete | 38.6 |
-| com.foxdebug.acode | clean | 67 | complete | 60.1 |
-| com.logseq.app | clean | 75 | complete | 63.1 |
-| keepass2android | clean | 78 | complete | 19.8 |
-| iGoat-Swift | vulnerable | 49 | complete | 7.0 |
-| DVIA-v2 | vulnerable | 66 | complete | 12.3 |
+| org.tasks | clean | 73 | complete | 20.1 |
+| eu.faircode.email | clean | 84 | complete | 32.9 |
+| com.fsck.k9 | clean | 42 | complete | 11.2 |
+| org.fossify.notes | clean | 19 | complete | 5.1 |
+| com.github.libretube | clean | 65 | complete | 5.9 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 4.4 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.2 |
+| org.connectbot | clean | 21 | complete | 6.9 |
+| eu.siacs.conversations | clean | 60 | complete | 9.6 |
+| eu.faircode.netguard | clean | 19 | complete | 1.5 |
+| at.bitfire.davdroid | clean | 43 | complete | 11.2 |
+| org.fdroid.fdroid | clean | 48 | complete | 13.5 |
+| org.kde.kdeconnect_tp | clean | 54 | complete | 7.8 |
+| me.zhanghai.android.files | clean | 31 | complete | 6.2 |
+| com.amaze.filemanager | clean | 52 | complete | 9.4 |
+| io.github.muntashirakon.AppManager | clean | 80 | complete | 29.1 |
+| org.quantumbadger.redreader | clean | 31 | complete | 5.9 |
+| com.aurora.store | clean | 21 | complete | 7.0 |
+| de.dennisguse.opentracks | clean | 43 | complete | 9.5 |
+| org.joinmastodon.android | clean | 17 | complete | 2.4 |
+| org.fossify.messages | clean | 23 | complete | 5.4 |
+| dev.imranr.obtainium.fdroid | clean | 71 | complete | 9.9 |
+| org.jellyfin.mobile | clean | 14 | complete | 6.5 |
+| com.github.gotify | clean | 16 | complete | 7.7 |
+| org.isoron.uhabits | clean | 22 | complete | 4.9 |
+| com.standardnotes | clean | 47 | complete | 60.5 |
+| org.jitsi.meet | clean | 36 | complete | 30.1 |
+| com.foxdebug.acode | clean | 67 | complete | 59.8 |
+| com.logseq.app | clean | 75 | complete | 63.4 |
+| keepass2android | clean | 87 | complete | 20.8 |
+| iGoat-Swift | vulnerable | 49 | complete | 6.9 |
+| DVIA-v2 | vulnerable | 66 | complete | 12.2 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
 ## Documented weaknesses
@@ -149,11 +149,11 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | CFG-011 | Hybrid App WebView Navigates to Any Origin | - | 100% (2/2) | 0 |
 | CFG-012 | Cordova Network Access Open to Any Origin | - | 100% (1/1) | 0 |
 | CFG-014 | Hybrid App Web Layer Without a Content-Security-Policy | - | 100% (2/2) | 0 |
-| CRY-001 | Deprecated DES / 3DES Cipher | - | 96% (43/45) | 0 |
-| CRY-002 | MD5 Hash Function | 100% (1/1) | 100% (33/33) | 0 |
+| CRY-001 | Deprecated DES / 3DES Cipher | - | 96% (44/46) | 0 |
+| CRY-002 | MD5 Hash Function | 100% (1/1) | 100% (37/37) | 0 |
 | CRY-003 | SHA-1 Hash Function | 100% (1/1) | 100% (33/33) | 0 |
 | CRY-004 | RC4 Stream Cipher | - | 94% (32/34) | 0 |
-| CRY-005 | ECB Encryption Mode | 100% (1/1) | 79% (22/28) | 0 |
+| CRY-005 | ECB Encryption Mode | 100% (1/1) | 81% (26/32) | 0 |
 | CRY-006 | Hardcoded Initialization Vector | 100% (1/1) | 95% (19/20) | 0 |
 | CRY-007 | Hardcoded Salt | - | 0% (0/1) | 0 |
 | CRY-008 | Raw Password Used as Crypto Key | 100% (3/3) | 100% (4/4) | 0 |

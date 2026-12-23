@@ -686,3 +686,22 @@ longer NET-010), whose effect on the Android apps had not been rescanned.
 Still fp: iGoat's `URL(string: "http://www.github.com/OWASP/iGoat")`, built
 only to ask `cookiesForURL:`, and DVIA's two site roots handed to a segue.
 Telling them apart needs where the URL goes, not where it is made.
+
+## .NET weak crypto from the IL (2026-12-23)
+
+The IL now shows `DES`/`TripleDES` and `MD5` objects being made (their
+`Create` factories or `...CryptoServiceProvider` constructors) and a cipher's
+`Mode` set to `CipherMode.ECB`. On Keepass2Android this adds 9 findings, all
+tp (each is the class that runs the algorithm):
+
+| Rule | Where |
+|---|---|
+| CRY-001 | SMBLibrary's NTLM `CreateWeakDesEncryptor` (NTLMv1 needs DES) |
+| CRY-002 | SMBLibrary's NTLM signing, sealing and v1 session keys; FluentFTP's `FtpHash.Verify` |
+| CRY-005 | KeePassLib's AES-KDF (`TransformKeyManaged`, `GetBestParameters`), its Rijndael self-test, the Twofish wrapper's constructor |
+
+The AES-KDF rounds encrypt one block at a time, so ECB leaks nothing there;
+the finding is still true as the rule words it (ECB in use).
+
+Keepass2Android: 87 findings, 64 tp, 18 fp, 5 unlabelled (STO-003). Overall
+precision 89% (1538/1727); no other app changed.

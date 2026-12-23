@@ -332,13 +332,15 @@ def scan(containers, files, scanner_, findings, coverage, rules) -> List[str]:
             try:
                 everything.extend(_scan_resources(
                     asm, path, known, scanner_, findings, coverage))
-                rule = rules.get("NET-004")
-                for where, text in cil.accept_all_checks(asm) if rule else ():
+                code = [("NET-004", where, text)
+                        for where, text in cil.accept_all_checks(asm)]
+                code += cil.weak_crypto(asm)
+                for rid, where, text in code:
                     key = "%s: %s" % (where, text)
-                    if key not in known:
+                    if rid in rules and key not in known:
                         known.add(key)
                         findings.append(Finding(
-                            rule, file=path, snippet=key, match=text,
+                            rules[rid], file=path, snippet=key, match=text,
                             evidence_type="bytecode", extra={"method": where}))
             except ValueError as exc:
                 coverage.degrade(path, "%s; string literals only" % exc)
