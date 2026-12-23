@@ -2,12 +2,13 @@
 
 import argparse
 import hashlib
+import json
 import os
 import sys
 import zipfile
 from typing import Any, Dict, Optional, Sequence
 
-from . import __version__, policy
+from . import __version__, diff, policy
 from .apk import analyze_apk
 from .ipa import analyze_ipa
 from .models import SEVERITY_ORDER
@@ -71,15 +72,16 @@ def _load_policy(args: argparse.Namespace):
     return config, baseline
 
 
+def _analyze(path: str, no_decompile: bool, rules) -> Any:
+    if detect_platform(path) == "android":
+        return analyze_apk(path, use_decompiler=not no_decompile, rules=rules)
+    return analyze_ipa(path, rules=rules)
+
+
 def cmd_analyze(args: argparse.Namespace) -> Dict[str, Any]:
     config, baseline = _load_policy(args)
     rules = merge(ALL_RULES, load_rules(getattr(args, "rules", None) or ()))
-    platform = detect_platform(args.input)
-    if platform == "android":
-        result = analyze_apk(args.input, use_decompiler=not args.no_decompile,
-                             rules=rules)
-    else:
-        result = analyze_ipa(args.input, rules=rules)
+    result = _analyze(args.input, args.no_decompile, rules)
     meta: Dict[str, Any] = {"path": os.path.abspath(args.input)}
     try:
         meta["sha256"] = _sha256(args.input)
@@ -172,6 +174,20 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_diff(args: argparse.Namespace) -> int:
+    rules = merge(ALL_RULES, load_rules(args.rules or ()))
+    sides = [diff.facts(_analyze(p, args.no_decompile, rules))
+             for p in (args.old, args.new)]
+    d = diff.compare(*sides)
+    print(diff.render(d))
+    if args.json:
+        folder = os.path.dirname(os.path.abspath(args.json))
+        os.makedirs(folder, exist_ok=True)
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=2)
+    return diff.gate(d, args.fail_on_new)
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="masa",
@@ -207,6 +223,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="extra rule file or directory of *.toml rules "
                          "(repeatable; format in docs/RULES.md)")
     pa.set_defaults(func=cmd_analyze)
+
+    pf = sub.add_parser("diff", help="what changed between two versions of "
+                                     "an app")
+    pf.add_argument("old", help="the earlier .apk, .ipa or app directory")
+    pf.add_argument("new", help="the later one")
+    pf.add_argument("--json", metavar="PATH", help="also write the changes "
+                                                   "as JSON")
+    pf.add_argument("--fail-on-new", choices=SEVERITY_ORDER + ["none"],
+                    default="none", metavar="LEVEL",
+                    help="exit 1 when a new finding is at or above LEVEL")
+    pf.add_argument("--no-decompile", action="store_true",
+                    help="skip apktool/jadx decompilation even if installed")
+    pf.add_argument("--rules", metavar="PATH", action="append",
+                    help="extra rule file or directory (repeatable)")
+    pf.set_defaults(func=cmd_diff)
 
     pr = sub.add_parser("rules", help="list (or --test) detection rules")
     pr.add_argument("paths", nargs="*", metavar="PATH",

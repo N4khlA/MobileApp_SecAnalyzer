@@ -193,6 +193,21 @@ grade, which describes the app rather than the diff.
 `--fail-on` accepts `critical`, `high`, `medium`, `low`, `info` or `none`
 (default). The reason for a failed gate is printed to stderr.
 
+### Comparing two releases
+
+`masa diff` scans two versions of an app and lists what changed: Android
+permissions (iOS usage descriptions), what other apps can reach (exported
+components, URL schemes), endpoints (without their query strings) and
+findings that are new or fixed.
+
+```bash
+masa diff app-1.4.apk app-1.5.apk --json diff.json --fail-on-new high
+```
+
+`--fail-on-new` exits 1 when a new finding is at or above the level. Findings
+are matched by the same fingerprint as baselines, so a finding whose snippet
+names an obfuscated class may show as fixed and new when R8 renames it.
+
 ### Scan coverage
 
 A scanner that silently drops a file reports fewer findings than the app really

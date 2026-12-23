@@ -138,6 +138,13 @@ def analyze_ipa(input_path, out_dir=None, rules=ALL_RULES):
             "build": info.get("CFBundleVersion"),
             "minimum_os": info.get("MinimumOSVersion"),
             "platforms": info.get("CFBundleSupportedPlatforms"),
+            "usage_descriptions": sorted(
+                k for k in info if k.startswith("NS") and
+                k.endswith("UsageDescription")),
+            "url_schemes": sorted({
+                str(s) for t in info.get("CFBundleURLTypes") or []
+                if isinstance(t, dict)
+                for s in t.get("CFBundleURLSchemes") or []}),
         }
         result.app_name = info.get("CFBundleIdentifier") or \
             info.get("CFBundleName")
