@@ -78,6 +78,20 @@ class DiffTest(TempTreeMixin, unittest.TestCase):
         self.assertEqual(d["sdks"], {"added": ["Adjust"], "removed": ["Flurry"]})
         self.assertIn("+ Adjust", diff.render(d))
 
+    def test_library_versions(self):
+        def facts(*libs):
+            class Result:
+                manifest = None
+                findings = []
+                summary = {}
+                libraries = [{"name": n, "version": v} for n, v in libs]
+            return diff.facts(Result())
+        d = diff.compare(facts(("com.squareup.okhttp3:okhttp", "3.8.0")),
+                         facts(("com.squareup.okhttp3:okhttp", "4.12.0")))
+        self.assertEqual(d["libraries"], {
+            "added": ["com.squareup.okhttp3:okhttp 4.12.0"],
+            "removed": ["com.squareup.okhttp3:okhttp 3.8.0"]})
+
     def test_ios_summary_names_permissions_and_schemes(self):
         import plistlib
         from masa.ipa import analyze_ipa

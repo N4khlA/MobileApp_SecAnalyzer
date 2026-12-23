@@ -36,12 +36,14 @@ def facts(result: Any) -> Dict[str, Any]:
     return {"permissions": permissions, "exported": exported,
             "endpoints": endpoints,
             "sdks": {s["name"] for s in getattr(result, "sdks", None) or ()},
+            "libraries": {"%s %s" % (lib["name"], lib["version"]) for lib in
+                          getattr(result, "libraries", None) or ()},
             "findings": found}
 
 
 def compare(old: Dict[str, Any], new: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
-    for key in ("permissions", "exported", "endpoints", "sdks"):
+    for key in ("permissions", "exported", "endpoints", "sdks", "libraries"):
         out[key] = {"added": sorted(new[key] - old[key]),
                     "removed": sorted(old[key] - new[key])}
 
@@ -60,7 +62,8 @@ def render(d: Dict[str, Any]) -> str:
     titles = (("permissions", "Permissions"),
               ("exported", "Reachable by other apps"),
               ("endpoints", "Endpoints"),
-              ("sdks", "Third-party SDKs"))
+              ("sdks", "Third-party SDKs"),
+              ("libraries", "Library versions"))
     lines: List[str] = []
     for key, title in titles:
         added, removed = d[key]["added"], d[key]["removed"]
