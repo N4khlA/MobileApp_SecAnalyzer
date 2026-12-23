@@ -65,6 +65,16 @@ class TestCode(unittest.TestCase):
              ("CRY-001", "BadTripleDes", "TripleDES.Create"),
              ("CRY-005", "BadEcb", "SymmetricAlgorithm.Mode = CipherMode.ECB")])
 
+    def test_secrets_in_preferences(self):
+        # tests/data/PrefChecks.cs: "Bad" methods only; a secret-named
+        # flag (a bool) is no secret
+        asm = cil.Assembly(_data("PrefChecks.dll"))
+        self.assertEqual(
+            [(where.rsplit(".", 1)[1], text)
+             for where, text in cil.preference_secrets(asm)],
+            [("BadEssentials", 'Preferences.Set("user_password")'),
+             ("BadEditor", 'ISharedPreferencesEditor.PutString("auth_token")')])
+
     def test_accept_all_certificate_checks(self):
         always = " = a callback that always returns true"
         for name in ("CertChecks.dll", "CertChecksDebug.dll"):
@@ -306,6 +316,11 @@ class TestScan(unittest.TestCase):
                           "CRY-005"])
         texts = {f.snippet for f in result.findings if f.file == name}
         self.assertIn("BankApp.Crypto.BadDes: DES.Create", texts)
+
+    def test_preference_secrets_end_to_end(self):
+        name = "assemblies/PrefChecks.dll"
+        _result, found = self._scan({name: _lz4(_data("PrefChecks.dll"))})
+        self.assertEqual([r for f, r in found if f == name], ["STO-001"] * 2)
 
     def test_code_and_embedded_files_end_to_end(self):
         name = "assemblies/CertChecks.dll"

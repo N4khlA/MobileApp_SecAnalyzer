@@ -5,6 +5,7 @@ Only the metadata masa needs is decoded. The string literals never depend on
 the tables: when those are damaged, only code and embedded files are lost.
 """
 
+import re
 import struct
 from typing import Dict, Iterator, List, Optional, Tuple
 
@@ -194,6 +195,12 @@ class Assembly:
         except _BAD:
             return ""
 
+    def user_string(self, token: int) -> str:
+        """The literal an `ldstr` with this token loads, "" when unreadable."""
+        heap = self.streams.get("#US", b"")
+        found = _user_strings(heap[(token & 0xFFFFFF) - 1:], limit=1)
+        return found[0] if found else ""
+
     def strings(self) -> List[str]:
         """Every literal the C# code loads (`ldstr`)."""
         return _user_strings(self.streams.get("#US", b""))
@@ -275,11 +282,11 @@ class Assembly:
         return owner, self._string(name)
 
 
-def _user_strings(heap: bytes) -> List[str]:
+def _user_strings(heap: bytes, limit: int = -1) -> List[str]:
     """Every literal the C# code loads (`ldstr`), from the #US heap: blobs
     of UTF-16 with a compressed length and one trailing flag byte."""
     out, pos, end = [], 1, len(heap)
-    while pos < end:
+    while pos < end and len(out) != limit:
         first = heap[pos]
         if first < 0x80:
             size, pos = first, pos + 1
@@ -451,4 +458,38 @@ def weak_crypto(asm: Assembly) -> List[Tuple[str, str, str]]:
                 pushed = _int(op, arg)
         except _BAD:
             continue                # one odd body does not hide the others
+    return out
+
+
+# where a phone app keeps settings: SharedPreferences on Android, in
+# plain XML (Xamarin.Essentials and MAUI Preferences write there too)
+_PREF_SETTERS = {("Preferences", "Set"), ("IPreferences", "Set"),
+                 ("ISharedPreferencesEditor", "PutString")}
+_LDSTR = 0x72
+# the secret names of masa/dexcode.py's putString check
+SECRET_NAME = re.compile(r"(?i)pass(?:word|wd|phrase|code)|pwd|secret|"
+                         r"token(?!iz)|api_?key|credential")
+
+
+def preference_secrets(asm: Assembly) -> List[Tuple[str, str]]:
+    """(method, what) for each string kept in preferences under a key that
+    names a secret; the key is the first literal loaded after the last call."""
+    out = []
+    for method, where in asm.methods():
+        try:
+            key, last = None, None
+            for _at, op, arg in instructions(asm.code(method)):
+                if op == _LDSTR and key is None:
+                    key = asm.user_string(arg)
+                elif op in (_CALL, _CALLVIRT, _NEWOBJ):
+                    owner, name = asm.called(arg)
+                    # a flag or number pushed last is no stored secret
+                    if (owner, name) in _PREF_SETTERS and key and \
+                            SECRET_NAME.search(key) and _int(*last) is None:
+                        out.append((where, '%s.%s("%s")' % (owner, name,
+                                                             key[:40])))
+                    key = None
+                last = (op, arg)
+        except _BAD:
+            continue
     return out

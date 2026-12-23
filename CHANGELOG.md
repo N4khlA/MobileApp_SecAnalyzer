@@ -11,6 +11,10 @@ semantic versioning.
 - .NET IL checks for weak crypto: `DES`/`TripleDES` objects (CRY-001), `MD5`
   objects (CRY-002) and a cipher's `Mode` set to `CipherMode.ECB` (CRY-005),
   each reported with the method that does it.
+- .NET IL check for secrets kept in preferences (STO-001): a string stored
+  with `Preferences.Set` (Xamarin.Essentials, MAUI) or
+  `ISharedPreferencesEditor.PutString` under a key that names a password,
+  token, API key or credential.
 
 ### Fixed
 

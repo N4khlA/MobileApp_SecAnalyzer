@@ -5,7 +5,7 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 89% (1538/1727) |
+| Precision (labelled findings) | 89% (1540/1729) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (84/85), and 37 more no rule covers |
 
@@ -53,7 +53,7 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | org.jitsi.meet | clean | 36 | complete | 30.1 |
 | com.foxdebug.acode | clean | 67 | complete | 59.8 |
 | com.logseq.app | clean | 75 | complete | 63.4 |
-| keepass2android | clean | 87 | complete | 20.8 |
+| keepass2android | clean | 89 | complete | 21.9 |
 | iGoat-Swift | vulnerable | 49 | complete | 6.9 |
 | DVIA-v2 | vulnerable | 66 | complete | 12.2 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
@@ -207,7 +207,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | SEC-010 | Hardcoded Username | - | 0% (0/3) | 0 |
 | SEC-011 | Hardcoded Firebase Project URL | - | 100% (4/4) | 0 |
 | SEC-012 | Hardcoded AWS Cognito Identity Pool ID | 100% (1/1) | 100% (2/2) | 0 |
-| STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (3/3) | 96% (27/28) | 0 |
+| STO-001 | Sensitive Data in SharedPreferences (Android) | 100% (3/3) | 97% (29/30) | 0 |
 | STO-002 | World-Readable/World-Writable File Mode | - | 100% (3/3) | 0 |
 | STO-003 | External Storage Used for App Data | 100% (2/2) | 91% (109/120) | 11 |
 | STO-004 | Plaintext SQLite Database | 100% (4/4) | 100% (51/51) | 0 |

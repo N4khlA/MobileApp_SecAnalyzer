@@ -705,3 +705,14 @@ the finding is still true as the rule words it (ECB in use).
 
 Keepass2Android: 87 findings, 64 tp, 18 fp, 5 unlabelled (STO-003). Overall
 precision 89% (1538/1727); no other app changed.
+
+## .NET secrets in preferences (2026-12-23)
+
+The IL now shows a string kept with `Preferences.Set` or
+`ISharedPreferencesEditor.PutString` under a key naming a secret (the
+first literal after the previous call; a flag or number stored last is
+skipped). On Keepass2Android it adds 2 findings, both tp by the STO-001
+criterion: `PluginDatabase.StorePlugin` and `GetInternalToken` keep a
+plugin's `accessToken` in SharedPreferences, like the Java side's
+`AccessManager.storeAccessToken`. Only Keepass2Android has .NET
+assemblies, so only it was rescanned. Overall precision 89% (1540/1729).

@@ -335,6 +335,8 @@ def scan(containers, files, scanner_, findings, coverage, rules) -> List[str]:
                 code = [("NET-004", where, text)
                         for where, text in cil.accept_all_checks(asm)]
                 code += cil.weak_crypto(asm)
+                code += [("STO-001", where, text)
+                         for where, text in cil.preference_secrets(asm)]
                 for rid, where, text in code:
                     key = "%s: %s" % (where, text)
                     if rid in rules and key not in known:
