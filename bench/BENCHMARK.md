@@ -5,7 +5,7 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 | | |
 |---|---|
 | Recall (expected weaknesses found) | 99% (81/82) |
-| Precision (labelled findings) | 92% (1540/1667) |
+| Precision (labelled findings) | 93% (1536/1653) |
 | Findings not labelled yet | 11 |
 | Documented weaknesses found (training apps) | 99% (84/85), and 37 more no rule covers |
 
@@ -13,48 +13,48 @@ masa 2.10.1, scanned without a decompiler (dex and binary strings, resources, ma
 
 | App | Kind | Findings | Coverage | Seconds |
 |---|---|---:|---|---:|
-| InsecureBankv2 | vulnerable | 56 | complete | 3.7 |
+| InsecureBankv2 | vulnerable | 55 | complete | 3.7 |
 | UnCrackable-Android-L1 | vulnerable | 4 | complete | 0.0 |
 | UnCrackable-Android-L2 | hardened | 3 | complete | 0.5 |
-| UnCrackable-Android-L3 | hardened | 8 | complete | 1.4 |
+| UnCrackable-Android-L3 | hardened | 8 | complete | 1.3 |
 | UnCrackable-iOS-L1 | hardened | 4 | complete | 0.1 |
 | AndroGoat | vulnerable | 36 | complete | 6.5 |
-| OVAA | vulnerable | 34 | complete | 5.3 |
-| DamnVulnerableBank | vulnerable | 21 | complete | 1.7 |
-| InsecureShop | vulnerable | 44 | complete | 4.1 |
-| de.danoeh.antennapod | clean | 41 | complete | 8.6 |
-| org.schabi.newpipe | clean | 64 | complete | 12.7 |
-| org.tasks | clean | 69 | complete | 20.4 |
-| eu.faircode.email | clean | 84 | complete | 36.4 |
-| com.fsck.k9 | clean | 42 | complete | 11.8 |
-| org.fossify.notes | clean | 19 | complete | 5.2 |
+| OVAA | vulnerable | 34 | complete | 5.7 |
+| DamnVulnerableBank | vulnerable | 21 | complete | 1.8 |
+| InsecureShop | vulnerable | 44 | complete | 4.0 |
+| de.danoeh.antennapod | clean | 41 | complete | 8.1 |
+| org.schabi.newpipe | clean | 64 | complete | 12.3 |
+| org.tasks | clean | 69 | complete | 26.8 |
+| eu.faircode.email | clean | 84 | complete | 38.9 |
+| com.fsck.k9 | clean | 42 | complete | 11.3 |
+| org.fossify.notes | clean | 19 | complete | 5.3 |
 | com.github.libretube | clean | 65 | complete | 6.1 |
-| com.beemdevelopment.aegis | clean | 8 | complete | 4.6 |
-| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.8 |
+| com.beemdevelopment.aegis | clean | 8 | complete | 4.4 |
+| com.kunzisoft.keepass.libre | clean | 29 | complete | 14.6 |
 | org.connectbot | clean | 18 | complete | 6.9 |
-| eu.siacs.conversations | clean | 55 | complete | 9.8 |
-| eu.faircode.netguard | clean | 19 | complete | 1.5 |
+| eu.siacs.conversations | clean | 55 | complete | 9.7 |
+| eu.faircode.netguard | clean | 18 | complete | 1.5 |
 | at.bitfire.davdroid | clean | 40 | complete | 11.4 |
-| org.fdroid.fdroid | clean | 46 | complete | 13.6 |
-| org.kde.kdeconnect_tp | clean | 54 | complete | 8.4 |
+| org.fdroid.fdroid | clean | 46 | complete | 13.8 |
+| org.kde.kdeconnect_tp | clean | 53 | complete | 8.0 |
 | me.zhanghai.android.files | clean | 31 | complete | 6.3 |
-| com.amaze.filemanager | clean | 52 | complete | 12.5 |
-| io.github.muntashirakon.AppManager | clean | 78 | complete | 35.9 |
-| org.quantumbadger.redreader | clean | 31 | complete | 7.6 |
-| com.aurora.store | clean | 21 | complete | 7.6 |
-| de.dennisguse.opentracks | clean | 34 | complete | 12.6 |
-| org.joinmastodon.android | clean | 17 | complete | 3.1 |
-| org.fossify.messages | clean | 23 | complete | 7.1 |
-| dev.imranr.obtainium.fdroid | clean | 54 | complete | 11.4 |
-| org.jellyfin.mobile | clean | 14 | complete | 6.6 |
-| com.github.gotify | clean | 16 | complete | 7.7 |
-| org.isoron.uhabits | clean | 22 | complete | 4.9 |
-| com.standardnotes | clean | 47 | complete | 61.1 |
+| com.amaze.filemanager | clean | 48 | complete | 9.7 |
+| io.github.muntashirakon.AppManager | clean | 78 | complete | 29.9 |
+| org.quantumbadger.redreader | clean | 31 | complete | 6.0 |
+| com.aurora.store | clean | 21 | complete | 7.4 |
+| de.dennisguse.opentracks | clean | 34 | complete | 9.9 |
+| org.joinmastodon.android | clean | 17 | complete | 2.4 |
+| org.fossify.messages | clean | 22 | complete | 5.5 |
+| dev.imranr.obtainium.fdroid | clean | 54 | complete | 10.0 |
+| org.jellyfin.mobile | clean | 13 | complete | 6.6 |
+| com.github.gotify | clean | 16 | complete | 7.8 |
+| org.isoron.uhabits | clean | 22 | complete | 5.0 |
+| com.standardnotes | clean | 47 | complete | 61.5 |
 | org.jitsi.meet | clean | 36 | complete | 30.4 |
-| com.foxdebug.acode | clean | 62 | complete | 60.1 |
-| com.logseq.app | clean | 75 | complete | 63.9 |
-| keepass2android | clean | 81 | complete | 22.1 |
-| iGoat-Swift | vulnerable | 49 | complete | 7.1 |
+| com.foxdebug.acode | clean | 62 | complete | 60.3 |
+| com.logseq.app | clean | 71 | complete | 64.0 |
+| keepass2android | clean | 80 | complete | 23.1 |
+| iGoat-Swift | vulnerable | 49 | complete | 7.0 |
 | DVIA-v2 | vulnerable | 66 | complete | 12.7 |
 | UnCrackable-iOS-L2 | hardened | 6 | complete | 0.1 |
 
@@ -171,7 +171,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | IPC-008 | Activity Result Returns an Untrusted Intent | 100% (2/2) | 100% (2/2) | 0 |
 | LOG-001 | Sensitive Data Written to Logs | 100% (7/7) | 91% (10/11) | 0 |
 | NAT-007 | No RELRO in Native Library | - | 100% (2/2) | 0 |
-| NAT-009 | No Stack Canary in Native Binary | - | 73% (22/30) | 0 |
+| NAT-009 | No Stack Canary in Native Binary | - | 100% (22/22) | 0 |
 | NET-001 | Cleartext HTTP URL | 100% (4/4) | 49% (56/115) | 0 |
 | NET-002 | Cleartext Traffic Enabled in Manifest | - | 100% (10/10) | 0 |
 | NET-003 | Cleartext Permitted in Network Security Config | 100% (1/1) | 100% (21/21) | 0 |
@@ -190,7 +190,7 @@ Each training app's published weaknesses, scored one by one (a finding of the ru
 | PERM-002 | Dangerous Permission Declared But Unused | - | 100% (2/2) | 0 |
 | PERM-003 | Dangerous Permission Combination | - | 85% (11/13) | 0 |
 | PERM-004 | High-Risk Privilege Escalation Permission | - | 100% (29/29) | 0 |
-| PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 83% (10/12) | 0 |
+| PRI-001 | Device Identifiers Collected (IMEI/MAC/IDFA) | - | 100% (6/6) | 0 |
 | PRI-002 | Analytics/Tracking SDK Present | 100% (1/1) | 90% (9/10) | 0 |
 | PRI-004 | Sensitive Data Copied to Clipboard | 100% (1/1) | 100% (4/4) | 0 |
 | PRI-005 | No Screenshot Protection (FLAG_SECURE) | - | 100% (28/28) | 0 |

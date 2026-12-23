@@ -291,8 +291,12 @@ def analyze_binary(data, filename):
                                         evidence_type="binary",
                                         extra={"binary_protection": "exec_stack"}))
             if not no_c:
+                # rustc emits no stack canaries. C code linked into a Rust
+                # library is missed: the NDK's startup files leave a clang
+                # stamp in every one, so the two look the same
                 _hardening_findings(info.get("strings", []), filename,
-                                    findings, check_arc=False)
+                                    findings, check_arc=False,
+                                    canary=b"rustc version" not in data)
             # a library that implements DES exports DES_*; one that uses it
             # imports DES_* from a crypto library
             for name in info["imports"]:
@@ -337,12 +341,13 @@ def is_dart_aot(strings, imports=None):
     return "_malloc" not in strings
 
 
-def _hardening_findings(strings, filename, findings, check_arc):
+def _hardening_findings(strings, filename, findings, check_arc,
+                        canary=True):
     """Compiler hardening is visible through imported symbol names:
     -fstack-protector imports __stack_chk_fail, ARC imports objc_release.
     Neither applies to Dart AOT code (is_dart_aot), which no C compiler
     produced."""
-    if not _has_symbol(strings, "__stack_chk_fail") and \
+    if canary and not _has_symbol(strings, "__stack_chk_fail") and \
             not _has_symbol(strings, "__stack_chk_guard"):
         findings.append(Finding(_STRUCTURAL_RULES["no_canary"],
                                 file=filename, evidence_type="binary",

@@ -749,3 +749,26 @@ positive on a real app yet; it is tested on compiled C# only
 (`tests/data/SqlChecks.cs`, 13 unsafe and 11 safe methods, optimized and debug).
 The stack depth is right at all 64,368 returns in the app's own and
 third-party assemblies, and the check adds about a second to its scan.
+
+## Identifier methods and Rust libraries (2026-12-23)
+
+**Four labels corrected, tp to fp**: PRI-001 `getDeviceId` in InsecureBankv2,
+NetGuard, KDE Connect and Fossify Messages. The criterion had been "the exact
+name, in an app that holds `READ_PHONE_STATE`". The dex method tables show
+the only `getDeviceId` there is `KeyEvent`'s, `MotionEvent`'s or one of the
+app's or Play services' own classes; no `TelephonyManager` method of that name
+is referenced and no code loads the name as a string for reflection. MobSF had
+already found no device-ID code in NetGuard. The criterion is now: the method
+belongs to a class in `android.telephony` or `android.net.wifi`.
+
+| Rule | Change | tp | fp |
+|---|---|---|---|
+| PRI-001 | in a dex, only when telephony or Wi-Fi has the method (or no method has the name: reflection) | 10 to 6 (the corrected labels) | 2 to 0 |
+| NAT-009 | Rust libraries (`rustc version` stamp) skipped: Logseq's `librsapi.so`, Amaze's `librootoperations.so` | 22 | 8 to 0 |
+
+Precision 92% (1536/1667 with the corrected labels) to 93% (1536/1653).
+Recall and documented weaknesses unchanged. No rule scores worse than in
+v2.7.0.
+
+Missed on purpose: unprotected C code linked into a Rust library. The NDK's
+startup files leave a clang stamp in every library, so the two look the same.

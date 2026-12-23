@@ -50,8 +50,7 @@ semantic versioning.
   - NET-010 skips documentation links (a `/docs/` path).
   - NET-001 skips dated blog-article links (`/2013/11/...`) and URL templates
     whose host is an Objective-C `%@` placeholder.
-- Android and .NET false positives: benchmark precision 89% to 92%, no true
-  positive lost:
+- Android and .NET false positives: benchmark precision 89% to 93%:
   - NET-001 skips XML namespace and schema identifiers (`/xmlschemas/`,
     `/namespaces/`, `/ns#`), one-word hosts with no path (`http://navigation`,
     text fragments in native libraries) and links in prose (`(http://...)`).
@@ -59,6 +58,9 @@ semantic versioning.
   - The weak-crypto string rules skip .NET's `BouncyCastle.*.dll`, like the
     native crypto libraries.
   - `LICENSE_OFL`, `NOTICE-ASL` and the like count as documentation.
+  - PRI-001 in a dex needs the method to be telephony's or Wi-Fi's:
+    `KeyEvent.getDeviceId` is a keyboard's number, not the phone's.
+  - NAT-009 skips Rust libraries: rustc emits no stack canaries.
 
 ## [2.10.1] - 2026-12-22
 

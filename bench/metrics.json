@@ -280,7 +280,7 @@
     "unlabelled": 0
   },
   "NAT-009": {
-    "fp": 8,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
     "tp": 22,
@@ -413,10 +413,10 @@
     "unlabelled": 0
   },
   "PRI-001": {
-    "fp": 2,
+    "fp": 0,
     "hit": 0,
     "miss": 0,
-    "tp": 10,
+    "tp": 6,
     "unlabelled": 0
   },
   "PRI-002": {

@@ -410,6 +410,11 @@ class TestNativeHardening(unittest.TestCase):
         _info, findings = native.analyze_binary(data, "bin")
         return {f.rule.id for f in findings}
 
+    def test_rust_library_has_no_c_stack_canary(self):
+        rust = make_elf64(b"puts\x00rustc version 1.98.1 (48a229cea)\x00")
+        self.assertNotIn("NAT-009", self.rule_ids(rust))
+        self.assertIn("NAT-007", self.rule_ids(rust))     # RELRO still counts
+
     def test_elf_without_stack_canary_is_flagged(self):
         self.assertIn("NAT-009", self.rule_ids(make_elf64(b"puts\x00")))
         self.assertNotIn("NAT-009",
@@ -615,6 +620,32 @@ class TestAppContext(TempTreeMixin, unittest.TestCase):
             {"AndroidManifest.xml": manifest(""), "src/A.java": java}))
         self.assertIn("PRI-001", self.analyze(
             {"AndroidManifest.xml": manifest("", perm), "src/A.java": java}))
+
+    def test_dex_identifier_methods_of_other_classes(self):
+        # KeyEvent.getDeviceId names a keyboard, a log record's
+        # getMacAddress a server's device: neither reads this phone's
+        from masa.samples import DexAsm, make_dex
+        text = "Ljava/lang/String;"
+        perm = '<uses-permission android:name="android.permission.READ_PHONE_STATE"/>'
+        cases = [
+            (("Landroid/telephony/TelephonyManager;", "getDeviceId"), True),
+            (("Landroid/net/wifi/WifiInfo;", "getMacAddress"), True),
+            (("Landroid/view/KeyEvent;", "getDeviceId"), False),
+            (("Lcom/demo/LogInfo;", "getMacAddress"), False)]
+        for (cls, name), reads in cases:
+            asm = DexAsm()
+            asm.method("Lcom/demo/A;", "run", "VL", 3, [
+                ("invoke", "virtual", (cls, name, "L", text), [2]),
+                ("return-void",)])
+            with self.subTest(cls):
+                found = self.analyze({
+                    "AndroidManifest.xml": manifest("", perm),
+                    "classes.dex": asm.build()})
+                self.assertEqual("PRI-001" in found, reads)
+        # a name no method has: called through reflection
+        self.assertIn("PRI-001", self.analyze({
+            "AndroidManifest.xml": manifest("", perm),
+            "classes.dex": make_dex(["getDeviceId"])}))
 
     def test_permission_usage_keywords_are_prefixes(self):
         from masa.samples import make_dex

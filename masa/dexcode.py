@@ -282,6 +282,11 @@ def _secret_name(v, pat=_SECRET, depth=0):
     return None
 
 
+# the methods PRI-001 looks for, on TelephonyManager and WifiInfo
+_ID_METHODS = {"getDeviceId", "getImei", "getSubscriberId",
+               "getSimSerialNumber", "getMacAddress"}
+
+
 class Dex:
     """Lazy view of one classes*.dex file."""
 
@@ -332,6 +337,19 @@ class Dex:
         n = struct.unpack_from("<I", self.data, off)[0]
         return [self.type(t) for t in
                 struct.unpack_from("<%dH" % n, self.data, off + 4)]
+
+    def foreign_ids(self):
+        """Names of phone-identifier methods that only other classes have
+        here: KeyEvent.getDeviceId is a keyboard's. A name no method has is
+        left out, as reflection could call it."""
+        owners = {}
+        for i in range(self.n_meth):
+            cls, name = self.method(i)[:2]
+            if name in _ID_METHODS:
+                owners.setdefault(name, set()).add(cls)
+        return {name for name, classes in owners.items() if not any(
+            c.startswith(("Landroid/telephony/", "Landroid/net/wifi/"))
+            for c in classes)}
 
     def field(self, i):
         cls, _typ, name = struct.unpack_from("<HHI", self.data,

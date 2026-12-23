@@ -674,6 +674,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         result.libraries = sdks.libraries(files)
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob)
+            foreign = set()
             if not strings:
                 strings = dex.extract_naive(blob, 5)
                 result.coverage.degrade(
@@ -690,7 +691,12 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
                 except (ValueError, IndexError, struct.error) as exc:
                     result.coverage.degrade(
                         name, "bytecode not analysed (%s); strings only" % exc)
-            scanner_.scan_strings(strings, name, findings)
+                try:
+                    foreign = dexcode.Dex(blob).foreign_ids()
+                except (ValueError, IndexError, struct.error):
+                    pass            # already reported above
+            scanner_.scan_strings([s for s in strings if s not in foreign],
+                                  name, findings)
 
         # ---- compiled resources (strings.xml values live here) ----
         for name, blob in arsc_blobs:
