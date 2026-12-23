@@ -98,3 +98,32 @@ def ios(files: Dict[str, bytes], binaries: Iterable[bytes]) -> List[Dict[str, st
         found.update(_BY_MARKER[m.group(1).decode()]
                      for m in _IOS.finditer(data))
     return _entries(found)
+
+
+# Gradle copies each AndroidX/Google library's version into
+# META-INF/<group>_<artifact>.version; jars keep Maven's pom.properties
+_VERSION_FILE = re.compile(r"^META-INF/([A-Za-z0-9.-]+)_([A-Za-z0-9._-]+)"
+                           r"\.version$")
+_POM = re.compile(r"^META-INF/maven/[^/]+/[^/]+/pom\.properties$")
+_VERSION = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+_-]{0,40}$")
+
+
+def libraries(files: Dict[str, bytes]) -> List[Dict[str, str]]:
+    """Maven libraries (group:artifact) and their versions, as the build
+    recorded them in the package."""
+    found: Dict[str, str] = {}
+    for path, data in files.items():
+        m = _VERSION_FILE.match(path)
+        if m:
+            version = data.decode("utf-8", "replace").strip()
+            if _VERSION.match(version):
+                found["%s:%s" % m.groups()] = version
+        elif _POM.match(path):
+            props = dict(line.split("=", 1) for line in
+                         data.decode("utf-8", "replace").splitlines()
+                         if "=" in line and not line.startswith("#"))
+            group, artifact = props.get("groupId"), props.get("artifactId")
+            version = (props.get("version") or "").strip()
+            if group and artifact and _VERSION.match(version):
+                found["%s:%s" % (group.strip(), artifact.strip())] = version
+    return [{"name": n, "version": v} for n, v in sorted(found.items())]

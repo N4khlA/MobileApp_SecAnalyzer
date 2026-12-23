@@ -35,6 +35,21 @@ class SdkTest(unittest.TestCase):
         self.assertEqual([s["name"] for s in sdks.ios({}, [b"\x00_sqlite3_key\x00"])],
                          ["SQLCipher"])
 
+    def test_maven_libraries_and_versions(self):
+        files = {
+            "META-INF/androidx.activity_activity-ktx.version": b"1.13.0\n",
+            "META-INF/com.squareup.okhttp3_okhttp.version": b"4.9.0",
+            "META-INF/maven/com.google.code.gson/gson/pom.properties":
+                b"#Generated\nversion=2.8.5\ngroupId=com.google.code.gson\n"
+                b"artifactId=gson\n",
+            "META-INF/broken.version": b"",
+            "res/raw/x.version": b"9.9",
+        }
+        self.assertEqual(sdks.libraries(files), [
+            {"name": "androidx.activity:activity-ktx", "version": "1.13.0"},
+            {"name": "com.google.code.gson:gson", "version": "2.8.5"},
+            {"name": "com.squareup.okhttp3:okhttp", "version": "4.9.0"}])
+
     def test_report_lists_sdks(self):
         class Result:
             pass
@@ -55,6 +70,8 @@ class SdkTest(unittest.TestCase):
         result = analyze_apk(build_apk(tempfile.mkdtemp(prefix="masa_sdk_")),
                              use_decompiler=False)
         self.assertIsInstance(result.sdks, list)
+        self.assertIsInstance(result.libraries, list)
+        self.assertIn("libraries", build_report(result))
 
 
 if __name__ == "__main__":

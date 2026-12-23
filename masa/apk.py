@@ -480,6 +480,7 @@ class AnalysisResult:
         self.binaries = []
         self.permission_audit = []
         self.sdks = []           # sdks.android()/ios(): name, category
+        self.libraries = []      # sdks.libraries(): Maven name, version
         self.manifest_path = "AndroidManifest.xml"
         self.coverage = Coverage()
 
@@ -670,6 +671,7 @@ def analyze_apk(input_path, out_dir=None, use_decompiler=True,
         exported_classes = _exported_classes(result.manifest)
         bytecode_evidence = set()
         result.sdks = sdks.android(dex_blobs)
+        result.libraries = sdks.libraries(files)
         for name, blob in dex_blobs:
             strings = dex.dex_strings(blob)
             if not strings:

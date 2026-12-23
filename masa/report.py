@@ -288,6 +288,7 @@ def build_report(result: Any, meta: Optional[Dict[str, Any]] = None,
         "coverage": _coverage_of(result),
         "binaries": result.binaries,
         "sdks": getattr(result, "sdks", []),
+        "libraries": getattr(result, "libraries", []),
         "permission_audit": result.permission_audit,
         "rules_reference": rules_ref or [],
     }

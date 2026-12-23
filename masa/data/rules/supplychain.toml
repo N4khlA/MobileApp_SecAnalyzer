@@ -51,3 +51,14 @@ masvs = "MASVS-CODE-1"
 # no pattern: checked in code (manifest, binary or bytecode)
 description = "The app supports very old OS versions (MinimumOSVersion below the security baseline), inheriting legacy platform security weaknesses."
 remediation = "Raise MinimumOSVersion and require recent platform security patches."
+
+[[rule]]
+id = "SCP-005"
+title = "Library With Known Vulnerabilities"
+severity = "high"
+owasp = "M2"
+cwe = "CWE-1395"
+masvs = "MASVS-CODE-3"
+# no pattern: checked in code (an opt-in OSV.dev lookup of the library versions)
+description = "A library the app ships, at the exact version the build recorded, has published vulnerabilities in the OSV database (GitHub advisories, CVEs)."
+remediation = "Upgrade the library to a fixed version, or confirm the vulnerable code path is unreachable and record why."

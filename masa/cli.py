@@ -8,7 +8,7 @@ import sys
 import zipfile
 from typing import Any, Dict, Optional, Sequence
 
-from . import __version__, diff, frida, policy
+from . import __version__, diff, frida, osv, policy
 from .apk import analyze_apk
 from .ipa import analyze_ipa
 from .models import SEVERITY_ORDER
@@ -82,6 +82,12 @@ def cmd_analyze(args: argparse.Namespace) -> Dict[str, Any]:
     config, baseline = _load_policy(args)
     rules = merge(ALL_RULES, load_rules(getattr(args, "rules", None) or ()))
     result = _analyze(args.input, args.no_decompile, rules)
+    if getattr(args, "osv", False):
+        found, note = osv.check(getattr(result, "libraries", []),
+                                {r.id: r for r in rules})
+        result.findings.extend(found)
+        if note:
+            result.notes.append(note)
     meta: Dict[str, Any] = {"path": os.path.abspath(args.input)}
     try:
         meta["sha256"] = _sha256(args.input)
@@ -218,6 +224,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="skip apktool/jadx decompilation even if installed")
     pa.add_argument("--sarif", metavar="PATH",
                     help="write a SARIF 2.1.0 report for CI/code scanning")
+    pa.add_argument("--osv", action="store_true",
+                    help="look up the library versions in OSV.dev (sends "
+                         "only library names and versions)")
     pa.add_argument("--frida", metavar="PATH",
                     help="write a Frida script that hooks the APIs the "
                          "findings point at (masa does not run it)")

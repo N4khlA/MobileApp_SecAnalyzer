@@ -8,6 +8,11 @@ semantic versioning.
 
 ### Added
 
+- Library versions and an opt-in OSV lookup: the report lists Android's Maven
+  libraries with the versions the build recorded (`META-INF/*.version`,
+  `pom.properties`), and `masa analyze --osv` checks them in OSV.dev; a
+  version with published vulnerabilities is SCP-005 (new rule, 118 in all).
+  Only library names and versions are sent.
 - `masa analyze --frida PATH` writes a Frida script that hooks the APIs the
   findings point at (ciphers and their keys and IVs, digests, preferences,
   logs, SQL, web views, TLS trust, Intent extras, clipboard, biometrics;

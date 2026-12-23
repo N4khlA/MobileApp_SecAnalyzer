@@ -86,6 +86,12 @@ masa analyze path/to/app.apk --frida hooks.js
 frida -U -f com.example.app -l hooks.js
 ```
 
+The report lists the app's third-party SDKs and, for Android, the Maven
+libraries and exact versions the build recorded (`META-INF/*.version`,
+`pom.properties`). `--osv` looks those versions up in
+[OSV.dev](https://osv.dev) and reports known vulnerabilities (SCP-005); it
+sends only library names and versions, and only when asked.
+
 masa writes the script and never runs it: each hook logs what the static
 finding claims (an ECB cipher's key and IV, the value stored under a
 password key, an `http://` URL) and is preceded by the findings it checks.
