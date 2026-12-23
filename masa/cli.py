@@ -8,7 +8,7 @@ import sys
 import zipfile
 from typing import Any, Dict, Optional, Sequence
 
-from . import __version__, diff, policy
+from . import __version__, diff, frida, policy
 from .apk import analyze_apk
 from .ipa import analyze_ipa
 from .models import SEVERITY_ORDER
@@ -107,6 +107,17 @@ def cmd_analyze(args: argparse.Namespace) -> Dict[str, Any]:
         os.makedirs(os.path.dirname(sarif_path), exist_ok=True)
         write_sarif(report, sarif_path)
         print("\nSARIF written to %s" % sarif_path)
+    if getattr(args, "frida", None):
+        js = frida.script([f for f in result.findings if not f.suppression],
+                          result.platform)
+        if js is None:
+            print("\nNo finding has a Frida hook; no script written")
+        else:
+            path = os.path.abspath(args.frida)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(js)
+            print("\nFrida script written to %s" % path)
     args.exit_code = gate(report, getattr(args, "fail_on", "none"),
                           getattr(args, "strict", False))
     return report
@@ -207,6 +218,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="skip apktool/jadx decompilation even if installed")
     pa.add_argument("--sarif", metavar="PATH",
                     help="write a SARIF 2.1.0 report for CI/code scanning")
+    pa.add_argument("--frida", metavar="PATH",
+                    help="write a Frida script that hooks the APIs the "
+                         "findings point at (masa does not run it)")
     pa.add_argument("--fail-on", choices=SEVERITY_ORDER + ["none"],
                     default="none", metavar="LEVEL",
                     help="exit 1 when a finding at or above LEVEL exists "

@@ -8,6 +8,11 @@ semantic versioning.
 
 ### Added
 
+- `masa analyze --frida PATH` writes a Frida script that hooks the APIs the
+  findings point at (ciphers and their keys and IVs, digests, preferences,
+  logs, SQL, web views, TLS trust, Intent extras, clipboard, biometrics;
+  CCCrypt, NSUserDefaults, keychain, file writes, NSURL, NSLog and SQLite
+  on iOS), each hook headed by the findings it checks. masa does not run it.
 - Third-party SDK inventory: the report (JSON `sdks`, a Markdown section)
   and `masa diff` list well-known analytics, ads, attribution, crash
   reporting, push, payment, storage and networking SDKs, found by dex

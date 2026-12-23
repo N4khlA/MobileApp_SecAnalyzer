@@ -79,7 +79,16 @@ masa analyze path/to/app.ipa -o output_dir/
 # Analyze an unpacked directory (apktool output or a Gradle project;
 # the manifest is found at the root or under src/main/)
 masa analyze path/to/AndroidProject/ -o output_dir/
+
+# Also write a Frida script that hooks the APIs the findings point at
+# (the cipher, preference, URL or log call), to confirm them on a device
+masa analyze path/to/app.apk --frida hooks.js
+frida -U -f com.example.app -l hooks.js
 ```
+
+masa writes the script and never runs it: each hook logs what the static
+finding claims (an ECB cipher's key and IV, the value stored under a
+password key, an `http://` URL) and is preceded by the findings it checks.
 
 ### 3. List Detection Rules
 ```bash

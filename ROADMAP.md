@@ -195,8 +195,8 @@ self-contained module.
   name. Not done: versions and the OSV lookup.*
 - [x] Diff mode: `masa diff v1.apk v2.apk` lists permissions, exported
   components, endpoints and findings added or removed between releases.
-- A small dynamic companion that generates a Frida script that hooks exactly the
-  APIs the static findings point at.
+- [x] A small dynamic companion that generates a Frida script that hooks exactly
+  the APIs the static findings point at (`masa analyze --frida hooks.js`).
 
 ---
 
