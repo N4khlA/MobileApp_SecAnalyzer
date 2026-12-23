@@ -8,6 +8,11 @@ semantic versioning.
 
 ### Added
 
+- .NET IL check for SQL built from input (INP-001): text fields (Forms, MAUI,
+  Android, iOS), Intent extras and URI parameters are followed through string
+  building, helper methods, fields and `async` code into sqlite-net, ADO.NET,
+  Dapper, EF Core raw SQL and Android's `SQLiteDatabase`. Bound parameters,
+  numbers and `Replace("'", "''")` are not reported.
 - Library versions and an opt-in OSV lookup: the report lists Android's Maven
   libraries with the versions the build recorded (`META-INF/*.version`,
   `pom.properties`), and `masa analyze --osv` checks them in OSV.dev; a

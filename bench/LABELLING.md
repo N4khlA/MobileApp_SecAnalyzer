@@ -732,9 +732,20 @@ where no true positive matched:
 Precision 89% (1540/1729) to 92% (1540/1667); recall 81/82 and documented
 84/85 unchanged; no rule scores worse. The exclusions were chosen on this same
 corpus, so expect a smaller gain on other apps. Two more would have removed
-one more fp but were left out, as they hide real endpoints: `url=http://...`
+two more fp but were left out, as they hide real endpoints: `url=http://...`
 (a config file) and `(http://...` without a space before it (CSS `url(...)`).
 
 Left in NET-001: homepages and help links in code (`http://logback.qos.ch/`,
 `http://www.openkeychain.org/`). As strings they look like any endpoint; only
 following where they are used would tell.
+
+## .NET SQL built from input (2026-12-23)
+
+INP-001 now follows input through the IL (`masa/ilflow.py`). Keepass2Android,
+the corpus's only .NET app, gets no finding, and that is right: of its three
+`ExecSQL` calls two run constants and one (`FileDbHelper.DeleteAllBut`)
+appends a timestamp read back from the database. So the check has no true
+positive on a real app yet; it is tested on compiled C# only
+(`tests/data/SqlChecks.cs`, 11 unsafe and 9 safe methods, optimized and debug).
+The stack depth is right at all 64,368 returns in the app's own and
+third-party assemblies, and the check adds about a second to its scan.

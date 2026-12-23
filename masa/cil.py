@@ -188,6 +188,17 @@ class Assembly:
             raise ValueError("metadata string out of range")
         return self._names[at:end].decode("utf-8", "replace")
 
+    def blob(self, at: int) -> bytes:
+        """An entry of the #Blob heap, such as a method's signature."""
+        heap = self.streams.get("#Blob", b"")
+        first = heap[at]
+        if first < 0x80:
+            return heap[at + 1:at + 1 + first]
+        skip = 2 if first < 0xC0 else 4
+        size = int.from_bytes(heap[at:at + skip], "big") & \
+            (0x3FFF if skip == 2 else 0x1FFFFFFF)
+        return heap[at + skip:at + skip + size]
+
     def _module_name(self) -> str:
         """The file name it was compiled as; "" when the tables are bad."""
         try:

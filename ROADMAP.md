@@ -171,9 +171,12 @@ self-contained module.
       Mono assemblies too. Embedded files (`appsettings.json`) are scanned,
       and the IL (`masa/cil.py`) shows certificate callbacks that always
       return true (NET-004), DES, 3DES, MD5 and ECB in use (CRY-001,
-      CRY-002, CRY-005) and secrets kept in preferences (STO-001). The reader matches .NET's own reflection on
-      Microsoft's assemblies (78,101 methods). Keepass2Android is in the benchmark. *Not done:
-      an app with the older `assemblies.blob` format there; other code checks (SQL built from input).*
+      CRY-002, CRY-005), secrets kept in preferences (STO-001) and input
+      followed into SQL (INP-001, `masa/ilflow.py`). The reader matches
+      .NET's own reflection on Microsoft's assemblies (78,101 methods).
+      Keepass2Android is in the benchmark. *Not done: an app with the older
+      `assemblies.blob` format there; input that arrives through XAML
+      bindings, interface calls or another assembly.*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),

@@ -21,7 +21,7 @@ import re
 import struct
 from typing import Dict, List, Optional, Set, Tuple
 
-from . import cil, jsbundle, native, scanner
+from . import cil, ilflow, jsbundle, native, scanner
 from .coverage import TOO_LARGE, UNREADABLE, human_size, is_media
 from .models import Finding
 
@@ -337,6 +337,8 @@ def scan(containers, files, scanner_, findings, coverage, rules) -> List[str]:
                 code += cil.weak_crypto(asm)
                 code += [("STO-001", where, text)
                          for where, text in cil.preference_secrets(asm)]
+                code += [("INP-001", where, text)
+                         for where, text in ilflow.sql_from_input(asm)]
                 for rid, where, text in code:
                     key = "%s: %s" % (where, text)
                     if rid in rules and key not in known:
