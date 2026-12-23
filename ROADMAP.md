@@ -1,13 +1,13 @@
 # masa roadmap
 
-Where masa is today (v2.11.0, on PyPI as `masa-scan`): 120 rules, the
+Where masa is today (v2.11.1, on PyPI as `masa-scan`): 120 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
 and ships as a GitHub Action. On a labelled benchmark of 44 real apps its
-findings are 93% precise. Recall is measured on the published weakness
+findings are 96% precise. Recall is measured on the published weakness
 lists of training apps: 100% (61/61) on the four Android ones, 96% (27/28) on
 iGoat-Swift and DVIA-v2.
 

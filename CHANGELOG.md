@@ -6,6 +6,8 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-23
+
 ### Fixed
 
 - NET-001 checks where a dex uses the URL. One that is only compared, opened

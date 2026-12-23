@@ -141,7 +141,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - run: ./gradlew assembleRelease
-  - uses: N4khlA/MobileApp_SecAnalyzer@v2.11.0
+  - uses: N4khlA/MobileApp_SecAnalyzer@v2.11.1
     with:
       target: app/build/outputs/apk/release/app-release.apk
       fail-on: high
@@ -264,7 +264,7 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **93%** (1,540/1,657) |
+| Precision (findings that are true) | **96%** (1,541/1,608) |
 | Documented weaknesses found, one by one (four Android training apps) | **100%** (61/61) |
 | ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 96% (27/28) |
 | ... and documented weaknesses no masa rule covers | 33 more |
@@ -273,11 +273,11 @@ written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 Since 2026-12 masa reads iOS arm64 code and follows values to the calls that
 receive them, across functions, closures and properties: a literal password
 passed to RNCryptor, a PIN key in NSUserDefaults, a store opened with no key,
-an `http://` URL. iOS precision went from 56% to 98%, and documented recall on
+an `http://` URL. iOS precision on four training apps went from 56% to 100%, and documented recall on
 iGoat-Swift and DVIA-v2 from 3 of 27 to 27 of 28
 ([bench/LABELLING.md](bench/LABELLING.md)).
 
-Those numbers are for version 2.11.0. The false-positive fixes were chosen on
+Those numbers are for version 2.11.1. The false-positive fixes were chosen on
 this same corpus, so expect somewhat lower precision on other apps.
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
