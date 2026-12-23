@@ -9,11 +9,12 @@ later use. Fields, returned labels and the arguments that reach a query are
 shared by all methods, and rounds repeat until none of them grows; that is
 what follows helpers and the state machines `async` methods compile to.
 
-Not followed: loops back to an earlier line, calls into another assembly,
-interface calls and values bound in XAML.
+Not followed: loops back to an earlier line, calls into another assembly and
+values bound in XAML.
 """
 
 import re
+import struct
 from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from .cil import (
@@ -199,6 +200,7 @@ class _Flow:
     def __init__(self, asm: Assembly) -> None:
         self.asm = asm
         self.callees: Dict[int, Optional[_Callee]] = {}
+        self.overrides = _overrides(asm)
         self.fields: Dict[int, Cell] = {}
         self.returns: Dict[int, Cell] = {}
         # (method, argument) -> the (method, query call) it reaches
@@ -324,14 +326,15 @@ class _Flow:
             args.insert(0, this)
         out: Cell = set()
         if to.method:
-            for label in list(self.returns.get(to.method, ())):
-                if label[:2] == ("arg", to.method):
-                    out |= args[label[2]] if label[2] < len(args) else set()
-                else:
-                    out.add(label)
-            for i, cell in enumerate(args):
-                for where in list(self.reach.get((to.method, i), ())):
-                    self.hit(cell, where)
+            for target in (to.method, *self.overrides.get(to.method, ())):
+                for label in list(self.returns.get(target, ())):
+                    if label[:2] != ("arg", target):
+                        out.add(label)
+                    elif label[2] < len(args):
+                        out |= args[label[2]]
+                for i, cell in enumerate(args):
+                    for where in list(self.reach.get((target, i), ())):
+                        self.hit(cell, where)
         elif (to.owner, to.name) in _SOURCES:
             out = {("in", _shown(to.owner, to.name))}
         elif _is_sink(to.owner, to.name):
@@ -361,6 +364,36 @@ class _Flow:
                 self.found.setdefault(where, set()).add(label[1])
             else:
                 self.reach.setdefault(label[1:], set()).add(where)
+
+
+def _overrides(asm: Assembly) -> Dict[int, List[int]]:
+    """The methods a call to an interface's or base class's method may run:
+    same name and signature, in a type that names the other as its parent."""
+    tables = asm.tables
+    types, total = tables.count.get(0x02, 0), tables.count.get(0x06, 0)
+    parents = []                    # (type, its interface or base) rows
+    for i in range(1, tables.count.get(0x09, 0) + 1):
+        child, coded = tables.row(0x09, i)
+        parents.append((child, coded))
+    methods: Dict[int, Dict[Tuple[int, bytes], int]] = {}
+    for t in range(1, types + 1):
+        row = tables.row(0x02, t)
+        parents.append((t, row[3]))
+        end = tables.row(0x02, t + 1)[5] if t < types else total + 1
+        own = methods[t] = {}
+        for m in range(row[5], min(end, total + 1)):
+            cells = tables.row(0x06, m)
+            if cells[2] & 0x40:     # virtual, as every interface method is
+                own[cells[3], asm.blob(cells[4])] = m
+    out: Dict[int, List[int]] = {}
+    for child, coded in parents:
+        kind, parent = _decode(coded, "TypeDefOrRef")
+        if kind != 0x02:            # declared in another assembly
+            continue
+        for key, m in methods.get(parent, {}).items():
+            if key in methods.get(child, {}):
+                out.setdefault(m, []).append(methods[child][key])
+    return out
 
 
 def _targets(code: bytes, listing: List) -> Dict[int, List[int]]:
@@ -428,7 +461,15 @@ def _names(asm: Assembly) -> Dict[int, str]:
 
 
 def sql_from_input(asm: Assembly) -> List[Tuple[str, str]]:
-    """(method, what) for each query whose SQL text holds input."""
+    """(method, what) for each query whose SQL text holds input. Raises
+    ValueError when the metadata tables are damaged."""
+    try:
+        return _sql_from_input(asm)
+    except (struct.error, IndexError, OverflowError) as exc:
+        raise ValueError("metadata tables are not readable") from exc
+
+
+def _sql_from_input(asm: Assembly) -> List[Tuple[str, str]]:
     if not _runs_sql(asm):
         return []
     flow = _Flow(asm)

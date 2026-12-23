@@ -68,6 +68,24 @@ using Xamarin.Forms;
 
 namespace BankApp
 {
+    public interface IRepo { void Find(string who); void Count(string who); }
+    public class Repo : IRepo
+    {
+        SQLiteConnection db = new SQLiteConnection();
+        public void Find(string who) { db.Execute("SELECT * FROM t WHERE n='" + who + "'"); }
+        public void Count(string who) { db.Execute("SELECT COUNT(*) FROM t WHERE n=?", who); }
+    }
+    public abstract class Store { public abstract void Drop(string table); }
+    public class SqlStore : Store
+    {
+        SQLiteConnection db = new SQLiteConnection();
+        public override void Drop(string table) { db.Execute("DROP TABLE " + table); }
+    }
+    public class Unrelated      // the same method name, but not a Store
+    {
+        SQLiteConnection db = new SQLiteConnection();
+        public void Drop(string table) { db.Execute("DROP TABLE " + table); }
+    }
     public class Page
     {
         Entry name = new Entry();
@@ -125,6 +143,10 @@ namespace BankApp
         public void BadField() { db.Execute("DELETE FROM t WHERE n=" + last); }
         static string Where(string v) { return " WHERE n='" + v + "'"; }
         public void BadReturn() { db.Execute("DELETE FROM t" + Where(name.Text)); }
+
+        public void CallsInterface(IRepo repo) { repo.Find(name.Text); }
+        public void CallsAbstract(Store store) { store.Drop(name.Text); }
+        public void CallsSafely(IRepo repo) { repo.Count(name.Text); }
 
         // ---- safe
         public void GoodBound() { db.Execute("DELETE FROM t WHERE n=?", name.Text); }

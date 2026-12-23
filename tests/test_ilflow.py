@@ -30,6 +30,8 @@ EXPECTED = {
     "BadAsync": ("SQLiteAsyncConnection.QueryAsync", FORMS),
     "BadField": ("SQLiteConnection.Execute", FORMS),
     "BadReturn": ("SQLiteConnection.Execute", FORMS),
+    "Repo.Find": ("SQLiteConnection.Execute", FORMS),        # by interface
+    "SqlStore.Drop": ("SQLiteConnection.Execute", FORMS),    # by base class
 }
 
 
@@ -45,7 +47,8 @@ class TestSql(unittest.TestCase):
             with self.subTest(name):
                 found = ilflow.sql_from_input(cil.Assembly(_data(name)))
                 self.assertEqual(
-                    {where.rsplit(".", 1)[1]: text for where, text in found},
+                    {where.replace("BankApp.", "").replace("Page.", ""): text
+                     for where, text in found},
                     {m: "%s with %s in the SQL" % (sink, src)
                      for m, (sink, src) in EXPECTED.items()})
                 self.assertEqual(len(found), len(EXPECTED))
@@ -56,7 +59,7 @@ class TestSql(unittest.TestCase):
 
     def test_damaged_code_does_not_raise(self):
         good = _data("SqlChecks.dll")
-        for at in range(0x200, len(good), 97):
+        for at in range(0x200, len(good), 13):
             bad = good[:at] + b"\xff\xff\xff" + good[at + 3:]
             try:
                 ilflow.sql_from_input(cil.Assembly(bad))

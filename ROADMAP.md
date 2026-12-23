@@ -176,7 +176,7 @@ self-contained module.
       .NET's own reflection on Microsoft's assemblies (78,101 methods).
       Keepass2Android is in the benchmark. *Not done: an app with the older
       `assemblies.blob` format there; input that arrives through XAML
-      bindings, interface calls or another assembly.*
+      bindings or another assembly.*
 - [x] **Cordova/Capacitor**: `www/` is scanned as source; `config.xml`
       (decoded when compiled into `res/xml/`) and `capacitor.config.json` are
       checked for open navigation (CFG-011), `<access origin="*">` (CFG-012),

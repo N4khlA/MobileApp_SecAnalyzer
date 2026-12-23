@@ -746,6 +746,6 @@ the corpus's only .NET app, gets no finding, and that is right: of its three
 `ExecSQL` calls two run constants and one (`FileDbHelper.DeleteAllBut`)
 appends a timestamp read back from the database. So the check has no true
 positive on a real app yet; it is tested on compiled C# only
-(`tests/data/SqlChecks.cs`, 11 unsafe and 9 safe methods, optimized and debug).
+(`tests/data/SqlChecks.cs`, 13 unsafe and 11 safe methods, optimized and debug).
 The stack depth is right at all 64,368 returns in the app's own and
 third-party assemblies, and the check adds about a second to its scan.
