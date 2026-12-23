@@ -141,7 +141,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   - run: ./gradlew assembleRelease
-  - uses: N4khlA/MobileApp_SecAnalyzer@v2.10.1
+  - uses: N4khlA/MobileApp_SecAnalyzer@v2.11.0
     with:
       target: app/build/outputs/apk/release/app-release.apk
       fail-on: high
@@ -252,36 +252,33 @@ scan is not proof that an app is secure.
 
 ## Benchmark
 
-masa is measured on 43 real apps: twelve deliberately vulnerable apps
+masa is measured on 44 real apps: twelve deliberately vulnerable apps
 (InsecureBankv2, the five OWASP UnCrackable apps, AndroGoat, OVAA, Damn
-Vulnerable Bank, InsecureShop, and for iOS iGoat-Swift and DVIA-v2) and 31
-F-Droid apps (among them two React
+Vulnerable Bank, InsecureShop, and for iOS iGoat-Swift and DVIA-v2) and 32
+open-source apps, most from F-Droid (among them two React
 Native apps, Jitsi Meet with a plain JS bundle and Standard Notes with
 Hermes, a Flutter app, Obtainium, a Cordova app, Acode, and a Capacitor
-app, Logseq),
+app, Logseq, and a .NET one, Keepass2Android),
 scanned without a decompiler as in CI. Every finding is labelled against
 written criteria ([bench/LABELLING.md](bench/LABELLING.md)):
 
 | | |
 |---|---|
-| Precision (findings that are true) | **87%** (1,497/1,726) |
-| Documented weaknesses found, one by one (four Android training apps) | **100%** (59/59) |
-| ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 96% (25/26) |
-| ... and documented weaknesses no masa rule covers | 37 more |
+| Precision (findings that are true) | **93%** (1,540/1,657) |
+| Documented weaknesses found, one by one (four Android training apps) | **100%** (61/61) |
+| ... the same for two iOS training apps (iGoat-Swift, DVIA-v2) | 96% (27/28) |
+| ... and documented weaknesses no masa rule covers | 33 more |
 | Recall per app and rule (all vulnerable apps) | 99% (81/82) |
 
 Since 2026-12 masa reads iOS arm64 code and follows values to the calls that
 receive them, across functions, closures and properties: a literal password
 passed to RNCryptor, a PIN key in NSUserDefaults, a store opened with no key,
-an `http://` URL. iOS precision went from 56% to 81%, and documented recall on
-iGoat-Swift and DVIA-v2 from 3 of 27 to 25 of 26
+an `http://` URL. iOS precision went from 56% to 98%, and documented recall on
+iGoat-Swift and DVIA-v2 from 3 of 27 to 27 of 28
 ([bench/LABELLING.md](bench/LABELLING.md)).
 
-Those numbers are for version 2.10.0. Since then the corpus has a 44th app
-and its first .NET one, Keepass2Android (156 C# assemblies): 78 findings, 55
-true, 18 false, 5 the evidence cannot settle. The false ones are mostly
-library strings: BouncyCastle's table of cipher names and the test
-certificates of Google's API client.
+Those numbers are for version 2.11.0. The false-positive fixes were chosen on
+this same corpus, so expect somewhat lower precision on other apps.
 
 The documented-weakness number is the honest recall: AndroGoat, OVAA, Damn
 Vulnerable Bank and InsecureShop each publish their list of weaknesses, and
@@ -292,9 +289,8 @@ what masa couldn't see in a compiled app (string resources in
 WebView file-access settings, an `onReceivedSslError` that proceeds) and
 are now found, as are the last two, which needed tracking across
 components (an OVAA deep link handing its URL to a non-exported WebView, and
-a logged object whose `toString()` reads the password). The 11 Android ones out of
-reach (deserialization, memory corruption, implicit activity Intents,
-plaintext credentials in app files, a known-vulnerable library) are listed in
+a logged object whose `toString()` reads the password). The 9 Android ones out of
+reach (deserialization, memory corruption, plaintext credentials in app files, a known-vulnerable library) are listed in
 [bench/BENCHMARK.md](bench/BENCHMARK.md) rather than left out.
 
 Per-rule numbers are in [bench/BENCHMARK.md](bench/BENCHMARK.md); a

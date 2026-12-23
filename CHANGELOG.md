@@ -6,6 +6,8 @@ semantic versioning.
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-23
+
 ### Added
 
 - INP-007: an exported component saves a URL or host from the incoming Intent

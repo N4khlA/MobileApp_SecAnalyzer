@@ -1,19 +1,19 @@
 # masa roadmap
 
-Where masa is today (v2.10.1, on PyPI as `masa-scan`): 117 rules, the
+Where masa is today (v2.11.0, on PyPI as `masa-scan`): 120 rules, the
 pattern ones as TOML data with fixtures, plus manifest, plist, binary and
 Dalvik bytecode checks (value tracking and Intent/provider taint, no
 decompiler), each tagged with CWE and MASVS ids. It is zero-dependency,
 reports in SARIF, JSON, Markdown and HTML, has a coverage-honest
 "incomplete scan" signal, supports suppressions, baselines and custom rules,
-and ships as a GitHub Action. On a labelled benchmark of 43 real apps its
-findings are 87% precise. Recall is measured on the published weakness
-lists of training apps: 100% (59/59) on the four Android ones, 96% (25/26) on
+and ships as a GitHub Action. On a labelled benchmark of 44 real apps its
+findings are 93% precise. Recall is measured on the published weakness
+lists of training apps: 100% (61/61) on the four Android ones, 96% (27/28) on
 iGoat-Swift and DVIA-v2.
 
 What holds it back: apps built with Flutter or Unity are read as
-strings only, and Xamarin/.NET ones as strings, embedded files and one code
-check (the report's coverage block now names the framework and says
+strings only, and Xamarin/.NET ones as strings, embedded files and four code
+checks: TLS validation, weak crypto, stored secrets and SQL (the report's coverage block now names the framework and says
 so; React Native bundles are scanned, Hermes ones as strings only), and data is followed into another
 component only through explicit Intent extras (not through implicit
 Intents, services' binders or shared storage).
